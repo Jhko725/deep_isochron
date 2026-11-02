@@ -509,7 +509,7 @@ requires-dist = [
     { name = "h5netcdf", specifier = ">=1.4" },
     { name = "h5py", specifier = ">=3.16.0" },
     { name = "hydra-core", specifier = ">=1.3.4" },
-    { name = "imageio-ffmpeg", marker = "extra == 'video'", specifier = ">=0.7.0" },
+    { name = "imageio-ffmpeg", marker = "extra == 'video'", specifier = ">=0.5" },
     { name = "jax", specifier = ">=0.10.2" },
     { name = "jax", extras = ["cuda12"], marker = "extra == 'cuda'", specifier = ">=0.10.2" },
     { name = "jaxtyping", specifier = ">=0.3.11" },
