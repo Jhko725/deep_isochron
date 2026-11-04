@@ -61,7 +61,7 @@ def plot_phase_field(
     ys: Float[np.ndarray, " ny"],
     field: Float[np.ndarray, "ny nx"],
     cycle: LimitCycle,
-    isochrons: tuple[Isochron, ...] = (),
+    isochrons: tuple[Isochron, ...] | None = None,
     *,
     every: int = 10,
     cmap: Colormap = PHASE_CMAP,
@@ -88,8 +88,9 @@ def plot_phase_field(
     """
     ax.set_facecolor(MASKED_COLOR)
     image = ax.pcolormesh(xs, ys, field, cmap=cmap, norm=norm, shading="nearest")
-    for iso in isochrons[::every]:
-        ax.plot(*iso.points.T, color="w", lw=0.6)
+    if isochrons is not None:
+        for iso in isochrons[::every]:
+            ax.plot(*iso.points.T, color="w", lw=0.6)
     ax.plot(*cycle_curve(cycle).T, color="k", lw=1.2)
     ax.plot(*np.asarray(cycle.x0s[0]), "ko")
     ax.set(xlabel="$x$", ylabel="$y$", aspect="equal")

@@ -25,7 +25,7 @@ results/
 
 # Phase D runs and datasets (scripts/train.py, scripts/generate_data.py)
 runs/
-data/**/*.nc
+/data/
 ci-data/
 ci-run/
 
