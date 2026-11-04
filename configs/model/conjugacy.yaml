@@ -16,7 +16,7 @@ inn:
     _target_: deep_isochron.model.invertible.CouplingFlow
     dim: 2
     bijection:
-      _target_: deep_isochron.model.invertible.MonotonicRQSpline
+      _target_: deep_isochron.model.invertible.CubicBSpline
       num_bins: 9
       xy_range: [-4.0, 4.0]
     mlp_width: 32

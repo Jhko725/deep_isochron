@@ -4,15 +4,15 @@
 name: fitzhugh_nagumo
 out_dir: data
 seed: 0
-n_trajectories: 500
+n_trajectories: 1000
 
 system:
   _target_: deep_isochron.systems.FitzhughNagumo
 
 ic_sampler:
   _target_: deep_isochron.data.UniformBox
-  lo: [-3.0, -3.0]
-  hi: [3.0, 3.0]
+  lo: [-1.5, -1.5]
+  hi: [1.5, 1.5]
 
 time:
   t0: 0.0
