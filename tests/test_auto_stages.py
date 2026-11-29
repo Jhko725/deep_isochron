@@ -250,7 +250,11 @@ def test_the_guides_stage_table_is_what_the_stages_pass(auto, monkeypatch):
         box = stages.bounding_box(cycle, settings.box_scale)
         stages.isochron(run, rotated[0.25], cycle, 0.25, settings, box)
     assert len(calls) == len(RUN_ROWS)
-    table = GUIDE.read_text().split("## What each stage sets")[1].split("\n## ")[0]
+    table = (
+        GUIDE.read_text()
+        .split("## The constants each stage passes")[1]
+        .split("\n## ")[0]
+    )
     rows = [
         line for line in table.splitlines() if line.startswith("| ") and "`" in line
     ]

@@ -218,10 +218,15 @@ def one_thread() -> Generator[None]:
 
 
 def bvp(ndim: int, nbc: int) -> dict[str, int]:
-    """The run constants of the staged boundary value problem with `ndim` components
-    and `nbc` boundary conditions. AUTO's ``run`` applies the constants file first and
-    every keyword passed to the call on top, and nothing survives from the run before,
-    so a stage states what differs from the file on every run, these included."""
+    """The four constants that every run of the pipeline passes: ``IPS = 4`` (a
+    boundary value problem), ``NDIM = ndim``, ``NBC = nbc`` and ``NINT = 0``.
+
+    A stage passes them on each of its runs because AUTO keeps no constant from one
+    run to the next. Each ``run`` reads the constants file and then applies the
+    keywords of that call, and a keyword replaces the file's value for the same
+    constant. The file's ``IPS``, ``NDIM`` and ``NBC`` are placeholders, so a run that
+    left these keywords out would use the placeholders.
+    """
     return {"IPS": 4, "NDIM": ndim, "NBC": nbc, "NINT": 0}
 
 

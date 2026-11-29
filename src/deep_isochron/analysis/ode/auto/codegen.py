@@ -249,13 +249,18 @@ def indices_block(idx: Idx, indent: str = "        ") -> str:
 
 
 def constants_file(sym: SymbolicODE, idx: Idx, tolerances: AutoTolerances) -> str:
-    """The text of the base constants file ``c.<name>``.
+    """The text of the base constants file ``c.<name>``, which every AUTO run reads
+    before it applies its own keywords.
 
-    It carries the discretization of the coworker's reproduction (``NTST`` 300,
-    ``NCOL`` 5), the `tolerances`, ``NDIM`` from `sym`, ``NPAR`` covering the slot
-    block of `idx`, and ``THL`` zero-weighting the time slots. The constants specific
-    to a run, such as ``IPS``, ``ICP`` and ``UZSTOP``, are passed per ``run``;
-    ``docs/guides/auto-pipeline.md`` lists the file and what each stage passes.
+    The file fixes the values that are the same for every run. The mesh is that of
+    the coworker's reproduction (``NTST`` 300, ``NCOL`` 5). The convergence tolerances
+    are `tolerances`. ``NDIM`` is the dimension of `sym`, and ``NPAR`` is large enough
+    for the slot block of `idx`. ``THL`` gives the three time slots weight zero in the
+    arclength.
+
+    A stage passes the constants that differ between runs, such as ``IPS``, ``ICP``
+    and ``UZSTOP``, as keywords of each run. ``docs/guides/auto-pipeline.md`` shows the
+    file and lists the keywords of every stage.
     """
     thl = ", ".join(f"{k}: 0.0" for k in (idx.period, idx.seg1, idx.seg2))
     return (
