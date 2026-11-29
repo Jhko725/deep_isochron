@@ -28,6 +28,14 @@ def configure_rcparams():
     plt.rc("savefig", dpi=600)
 
 
+def pale(color: ColorType, amount: float = 0.55) -> tuple[float, float, float]:
+    """`color` blended `amount` of the way toward white, opaque, for a band under a
+    line of the full color: pre-blended rather than translucent, so that overlapping
+    bands do not stack to a darker tone."""
+    rgb = np.asarray(to_rgba(color)[:3])
+    return tuple(rgb + amount * (1.0 - rgb))
+
+
 def colored_curve(
     ax: Axes,
     points: Float[np.ndarray, "n 2"],

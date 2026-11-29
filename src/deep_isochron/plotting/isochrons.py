@@ -35,7 +35,7 @@ from ..model.base import AbstractPhaseAmplitudeModel
 from ..model.conjugacy import ConjugateLatentDynamics
 from ..training.evaluation import align_phases, PhaseAlignment
 from ..utils.numerics import phase_difference, wrap_phase
-from .style import colored_curve
+from .style import colored_curve, pale
 from .trajectories import cycle_curve
 
 
@@ -160,7 +160,7 @@ def plot_phase_comparison(
     fig, axes = plt.subplots(
         1, 3, figsize=(12, 4), constrained_layout=True, sharey=True
     )
-    prefix = f"{name}: " if name else ""
+    # prefix = f"{name}: " if name else ""
     bound = float(np.nanpercentile(np.abs(residual), 99.5))
     panels = (
         (
@@ -181,11 +181,11 @@ def plot_phase_comparison(
     for ax, (title, data, cmap, norm) in zip(axes, panels, strict=True):
         images.append(plot_phase_field(ax, xs, ys, data, cycle, cmap=cmap, norm=norm))
         ax.plot(*_learned_curve(model).T, color="lightgrey", lw=1.0, ls="--")
-        ax.set(title=f"{prefix}{title}")
+        ax.set(title=f"{title}")
     fig.colorbar(images[0], ax=axes[:2], shrink=0.8, label="Phase (turns)")
     fig.colorbar(images[2], ax=axes[2], shrink=0.8, label="Phase error (turns)")
-    fig.supxlabel("$x$")
-    fig.supylabel("$y$")
+    # fig.supxlabel("$x$")
+    # fig.supylabel("$y$")
 
     gaps = []
     for iso in isochrons:
@@ -202,6 +202,7 @@ def plot_isochron_match(
     *,
     n_radii: int = 400,
     name: str = "",
+    every: int = 1,
 ) -> tuple[plt.Figure, Float[np.ndarray, " k"]]:
     r"""The reference isochrons in the plane, colored by phase on the cyclic map, and
     the model's isochrons of the same phases dashed in the same colors.
@@ -227,7 +228,7 @@ def plot_isochron_match(
     cycle = foliation.cycle
     fig, ax = plt.subplots(figsize=(5.5, 5), constrained_layout=True)
     ax.plot(*cycle_curve(cycle).T, color="k", lw=1.5)
-    points = np.concatenate([iso.points for iso in foliation.isochrons])
+    points = np.concatenate([iso.points for iso in foliation.isochrons[::every]])
     lo, hi = points.min(axis=0), points.max(axis=0)
     gaps: list[float] = []
     if model is not None:
@@ -243,15 +244,19 @@ def plot_isochron_match(
                 jnp.geomspace(1.0, r_max, n_radii),
             )
         )
-    for iso in foliation.isochrons:
+    for iso in foliation.isochrons[::every]:
         color = PHASE_CMAP(PHASE_NORM(iso.phase))
-        ax.plot(*iso.points.T, color=color, lw=1.2)
+        ax.plot(
+            *iso.points.T, color=pale(color), lw=4.0, solid_capstyle="round", zorder=2
+        )
+
         if model is not None:
             theta = wrap_phase(sense * iso.phase + offset)
             learned = np.array(model.isochron(theta, radii))
             outside = ((learned < lo) | (learned > hi)).any(axis=1)
             learned[outside] = np.nan
-            ax.plot(*learned.T, color=color, lw=1.2, ls="--")
+            ax.plot(*learned.T, color=color, lw=1.2, zorder=3)
+
             phase = np.asarray(jax.vmap(model.phase)(jnp.asarray(iso.points)))
             gaps.append(float(np.abs(phase_difference(phase, theta)).max()))
     ax.plot(*np.asarray(cycle.x0s[0]), "ko")  # phase 0, on the reference section

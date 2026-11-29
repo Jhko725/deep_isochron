@@ -14,7 +14,7 @@ system:
 
 ic_sampler:
   _target_: deep_isochron.data.UniformAnnulus
-  r_min: 0.0            # > max(a, 0): inside the basin, off the degenerate region
+  r_min: 0.05            # > max(a, 0): inside the basin, off the degenerate region
   r_max: 2.5
 
 time:
