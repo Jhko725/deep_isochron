@@ -10,7 +10,9 @@ forward integration of the traced points; both ways with the full settings (also
 ``slow``). The stages' own oracles are in ``test_auto_stages.py``.
 """
 
+import dataclasses
 import os
+from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -92,6 +94,18 @@ def test_settings_defaults_scale_the_mesh_and_use_the_allowed_cores():
     assert IsochronSettings(max_workers=3).workers == 3
     assert IsochronSettings().tolerances == AutoTolerances()
     assert IsochronSettings(epss=1e-12).tolerances == AutoTolerances(epss=1e-12)
+
+
+def test_the_guides_settings_rows_are_the_fields():
+    """Every field of `IsochronSettings` has a row in the configuration table of
+    ``docs/guides/isochrons.md`` that states its default; a new field or a changed
+    default fails here until the guide follows."""
+    guide = (Path(__file__).parents[1] / "docs/guides/isochrons.md").read_text()
+    for field in dataclasses.fields(IsochronSettings):
+        default = field.default
+        cell = "null" if default is None else format(default, "g").replace("e-0", "e-")
+        row = f"| `settings.{field.name}` | `{cell}` |"
+        assert row in guide, row
 
 
 def test_phases_are_wrapped_and_refused_when_not_finite_or_repeated():

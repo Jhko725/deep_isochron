@@ -50,8 +50,9 @@ class IsochronSettings:
         ``os.process_cpu_count()``, the cores this process may use.
     - `max_steps`: The bound on the continuation steps of a half (AUTO's ``NMX``).
     - `ds`: The first continuation step in $\eta$ (AUTO's ``DS``).
-    - `epsl`, `epsu`, `epss`: AUTO's convergence tolerances (`AutoTolerances`), in
-        force on every run of every stage; the defaults are the coworker's.
+    - `epsl`, `epsu`, `epss`: AUTO's convergence tolerances, which apply to every run
+        of every stage. The defaults equal those of `AutoTolerances`, which are the
+        coworker's.
     """
 
     n_periods: int = 5
@@ -61,9 +62,9 @@ class IsochronSettings:
     max_workers: int | None = None
     max_steps: int = 8000
     ds: float = 1e-5
-    epsl: float = AutoTolerances.epsl
-    epsu: float = AutoTolerances.epsu
-    epss: float = AutoTolerances.epss
+    epsl: float = 1e-10
+    epsu: float = 1e-10
+    epss: float = 1e-9
 
     def __post_init__(self):
         if self.n_periods < 1:
