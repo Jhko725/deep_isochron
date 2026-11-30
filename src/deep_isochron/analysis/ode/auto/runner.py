@@ -1,11 +1,12 @@
 """Running AUTO-07p on a system's generated problem, from a session.
 
 ``auto_session(ode)`` loads AUTO, writes the problem files of `ode` into a temporary
-directory, makes that directory the working directory and yields a `Runner`, which
-runs AUTO on one thread with its output captured. Every stage of the pipeline goes
-through the runner, and every run passes the constants of `bvp`, because AUTO reloads
-the constants file on each run. An `AutoSolution` is an AUTO solution as plain arrays,
-the one shape that the stages exchange and that crosses a process boundary.
+directory (kept when the block raises), makes it the working directory and yields a
+`Runner`, which runs AUTO on one thread with its output captured. Every stage of the
+pipeline goes through the runner, and every run passes the constants of `bvp`,
+because AUTO reloads the constants file on each run. An `AutoSolution` is an AUTO
+solution as plain arrays, the one shape that the stages exchange and that crosses a
+process boundary.
 
 AUTO writes its files into the working directory, which belongs to the whole process,
 so a session is not thread-safe; the pipeline runs its sessions in processes.
@@ -17,6 +18,7 @@ import contextlib
 import io
 import logging
 import os
+import shutil
 import tempfile
 from collections.abc import Generator
 from dataclasses import dataclass
@@ -29,7 +31,7 @@ from jaxtyping import Float
 
 from ...errors import NotConvergedError
 from ._env import AutoHandle, load_auto
-from .codegen import AutoProblem, Idx, write_problem
+from .codegen import AutoProblem, AutoTolerances, Idx, write_problem
 
 
 logger = logging.getLogger(__name__)
@@ -151,11 +153,27 @@ class Runner:
 
 
 @contextlib.contextmanager
-def auto_session(ode, name: str = "isochron") -> Generator[Runner]:
+def auto_session(
+    ode,
+    name: str = "isochron",
+    tolerances: AutoTolerances = AutoTolerances(),
+    keep: bool = False,
+) -> Generator[Runner]:
     """A `Runner` on the AUTO problem of `ode`, written into a temporary directory that
-    is the working directory for the duration of the block and deleted afterward. JAX
-    runs in float64 inside the block, whatever the calling process's setting, since
-    the stages integrate with O1's solver at its tolerances.
+    is the working directory for the duration of the block. The directory is deleted
+    afterward unless `keep` is set or the block raises, when it stays for inspection
+    (the generated files, AUTO's ``fort.*`` and its ``b.``, ``s.``, ``d.`` files) and
+    the runner's ``problem.workdir`` names it. JAX runs in float64 inside the block,
+    whatever the calling process's setting, since the stages integrate with O1's
+    solver at its tolerances.
+
+    **Arguments:**
+
+    - `ode`: The system, a symbolic ODE.
+    - `name`: The equation name of the generated files.
+    - `tolerances`: AUTO's convergence tolerances, written into the constants file
+        and so in force on every run of the session.
+    - `keep`: Keep the directory after a block that does not raise.
 
     **Raises:**
 
@@ -163,14 +181,19 @@ def auto_session(ode, name: str = "isochron") -> Generator[Runner]:
     """
     auto = load_auto()
     previous = Path.cwd()
-    with tempfile.TemporaryDirectory(prefix="deep_isochron_auto_") as tmp:
-        problem = write_problem(ode, tmp, name=name)
-        os.chdir(tmp)
-        try:
-            with jax.enable_x64(True):
-                yield Runner(auto, problem)
-        finally:
-            os.chdir(previous)
+    tmp = tempfile.mkdtemp(prefix="deep_isochron_auto_")
+    problem = write_problem(ode, tmp, name=name, tolerances=tolerances)
+    os.chdir(tmp)
+    try:
+        with jax.enable_x64(True):
+            yield Runner(auto, problem)
+    except BaseException:
+        keep = True
+        raise
+    finally:
+        os.chdir(previous)
+        if not keep:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 @contextlib.contextmanager
@@ -195,9 +218,15 @@ def one_thread() -> Generator[None]:
 
 
 def bvp(ndim: int, nbc: int) -> dict[str, int]:
-    """The run constants of the staged boundary value problem with `ndim` components
-    and `nbc` boundary conditions. Every run passes them, because each run reloads the
-    constants file and nothing carries over from the run before."""
+    """The four constants that every run of the pipeline passes: ``IPS = 4`` (a
+    boundary value problem), ``NDIM = ndim``, ``NBC = nbc`` and ``NINT = 0``.
+
+    A stage passes them on each of its runs because AUTO keeps no constant from one
+    run to the next. Each ``run`` reads the constants file and then applies the
+    keywords of that call, and a keyword replaces the file's value for the same
+    constant. The file's ``IPS``, ``NDIM`` and ``NBC`` are placeholders, so a run that
+    left these keywords out would use the placeholders.
+    """
     return {"IPS": 4, "NDIM": ndim, "NBC": nbc, "NINT": 0}
 
 
