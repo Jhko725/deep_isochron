@@ -5,11 +5,12 @@ planar bijection, each drawn from the bijection's layers and a batch of trajecto
 and the trajectories and default the rest: the box from the trajectories, the `AREA`
 metric, a `SheetConfig` and a `SheetStyle`. Each builds the `Sheet`, maps it through the
 stages, evaluates the metric from each stage's composed map at the cell centers and
-pools the drawn stages into one `clipped_norm`, so every panel of a figure shares one
-colorbar, ticked from the range by a 1–3–10 or 1–2–5 rule. With `inverse=True` each
-figure plays the forward stages backward, from the deformed sheet to the regular mesh.
-`draw_sheet` draws one sheet on an axes, for a custom figure or a metric defined
-outside the package; a `SheetStyle` holds the drawing constants.
+pools the drawn stages, the identity stage 0 left out, into one `clipped_norm`, so
+every panel of a figure shares one colorbar, ticked from the range by a 1–3–10 or
+1–2–5 rule. With `inverse=True` each figure plays the forward stages backward, from
+the deformed sheet to the regular mesh. `draw_sheet` draws one sheet on an axes, for a
+custom figure or a metric defined outside the package; a `SheetStyle` holds the drawing
+constants.
 
 The design and its decisions are in `docs/changes/2026-10-30-deformation-plots.md`.
 """
@@ -17,7 +18,6 @@ The design and its decisions are in `docs/changes/2026-10-30-deformation-plots.m
 import math
 from collections.abc import Sequence
 
-import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 from jaxtyping import Array, Float
@@ -31,10 +31,10 @@ from matplotlib.transforms import Affine2D
 
 from ...model.invertible import AbstractBijection
 from ..scales import clipped_norm
-from ..style import add_colorbar, set_limits
+from ..style import add_colorbar, resolve_colors, set_limits
 from .metrics import AREA, CellMetric
 from .sheet import _stage_sequence, Sheet, sheet_limits, SheetConfig
-from .style import _curve_colors, SheetStyle
+from .style import SheetStyle
 
 
 def draw_sheet(
@@ -73,15 +73,13 @@ def draw_sheet(
 
     The fill, for a colorbar.
     """
-    subdivisions = sheet.config.subdivisions
     rgb = metric.cmap(np.linspace(0.0, 1.0, 256))[:, :3]
     blended = ListedColormap(1.0 - style.fill_alpha * (1.0 - rgb))
-    fine = np.repeat(np.repeat(values, subdivisions, axis=0), subdivisions, axis=1)
     fill_nodes = np.asarray(sheet.fill_nodes)
     fill = ax.pcolormesh(
         fill_nodes[..., 0],
         fill_nodes[..., 1],
-        fine,
+        sheet.fill_values(values),
         shading="flat",
         cmap=blended,
         norm=norm,
@@ -114,16 +112,15 @@ def draw_sheet(
                 zorder=2.5,
             )
         )
-    halo = [pe.withStroke(linewidth=style.halo_width, foreground="white")]
     trajectories = np.asarray(sheet.trajectories)
     for trajectory, color in zip(
-        trajectories, _curve_colors(style.curve_colors, len(trajectories)), strict=True
+        trajectories, resolve_colors(style.curve_colors, len(trajectories)), strict=True
     ):
         ax.plot(
             *trajectory.T,
             color=color,
             linewidth=style.curve_width,
-            path_effects=halo,
+            path_effects=style.halo,
             zorder=3,
         )
         dx, dy = trajectory[1] - trajectory[0]
@@ -176,7 +173,8 @@ def _stages(
     **Returns:**
 
     The sheet, the cell values and the `stage_labels` entry of each stage in `stages`,
-    and their `clipped_norm` at `style.color_limit_quantile`.
+    and the `clipped_norm` at `style.color_limit_quantile` of the values of the stages
+    after stage 0, or of stage 0's when it is the only stage drawn.
 
     **Raises:**
 
@@ -197,7 +195,10 @@ def _stages(
     sheet = Sheet(box, trajectories, curves=curves, config=config)
     sheets, maps, labels = _stage_sequence(layers, sheet, inverse)
     values = tuple(np.asarray(metric.fn(maps[k], sheets[0].centers)) for k in stages)
-    norm = clipped_norm(values, style.color_limit_quantile, metric.symmetric)
+    # Stage 0 is the identity relative to itself in either direction, so its values are
+    # all zero; it joins the pool only when it is the one stage drawn.
+    pool = [v for k, v in zip(stages, values, strict=True) if k != 0] or list(values)
+    norm = clipped_norm(pool, style.color_limit_quantile, metric.symmetric)
     return (
         tuple(sheets[k] for k in stages),
         values,
@@ -297,9 +298,9 @@ def plot_deformation(
     under every layer on the right, both filled by the metric of the whole map.
 
     Forward, the domain panel spans the box and the image panel the image's
-    `sheet_limits`, with axes $x$, $y$ and $u$, $v$. With `inverse`, the pair is the
+    `Sheet.limits`, with axes $x$, $y$ and $u$, $v$. With `inverse`, the pair is the
     forward pair reversed: the domain panel holds the deformed sheet over its
-    `sheet_limits`, with axes $u$, $v$, and the image panel the regular mesh over the
+    `Sheet.limits`, with axes $u$, $v$, and the image panel the regular mesh over the
     box, with axes $x$, $y$; the fill is the metric of the inverse map at the deformed
     sheet. Both panels are at equal aspect and titled `"domain"` and `"image"`. One
     colorbar at the right shows the metric.
@@ -343,8 +344,8 @@ def plot_deformation(
     fill = draw_sheet(domain, reference, values, norm, metric, style)
     draw_sheet(image, deformed, values, norm, metric, style)
     # The regular mesh fills its box exactly; the deformed sheet gets the default pad.
-    set_limits(domain, sheet_limits([reference], pad=0.05 if inverse else 0.0))
-    set_limits(image, sheet_limits([deformed], pad=0.0 if inverse else 0.05))
+    set_limits(domain, reference.limits(pad=0.05 if inverse else 0.0))
+    set_limits(image, deformed.limits(pad=0.0 if inverse else 0.05))
     data_axes, image_axes = ("$x$", "$y$"), ("$u$", "$v$")
     if inverse:
         data_axes, image_axes = image_axes, data_axes

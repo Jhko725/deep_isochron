@@ -1,7 +1,9 @@
 """The project's matplotlib style, and the drawing helpers the figures share: a curve
-colored by a value, a panel's box and format, and a colorbar with chosen ticks."""
+colored by a value, one color per curve from a color specification, a panel's box and
+format, and a colorbar with chosen ticks."""
 
 from collections.abc import Sequence
+from typing import cast
 
 import colorcet as cc
 import matplotlib.pyplot as plt
@@ -11,8 +13,9 @@ from jaxtyping import Float
 from matplotlib.axes import Axes
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import LineCollection
-from matplotlib.colors import Colormap, Normalize
+from matplotlib.colors import Colormap, ListedColormap, Normalize, to_rgba
 from matplotlib.ticker import MaxNLocator, NullLocator
+from matplotlib.typing import ColorType
 
 
 def configure_rcparams():
@@ -48,6 +51,43 @@ def colored_curve(
     collection.set_array(0.5 * (values[:-1] + values[1:]))
     ax.add_collection(collection)
     return collection
+
+
+def resolve_colors(colors: object, n: int) -> list:
+    """Give one color per curve for `n` curves from `colors`, such as a
+    `SheetStyle.curve_colors`.
+
+    **Arguments:**
+
+    - `colors`: One matplotlib color, repeated for every curve; a sequence of colors,
+        cycled from its first entry; or a `ListedColormap`, whose colors are cycled
+        the same way.
+    - `n`: The number of curves.
+
+    **Returns:**
+
+    A list of `n` colors.
+
+    **Raises:**
+
+    `ValueError` if `colors` is none of the three forms.
+    """
+    if isinstance(colors, ListedColormap):
+        # type-level only: the stubs type `colors` as `ArrayLike`; it is a list here.
+        colors = list(cast(Sequence[ColorType], colors.colors))
+    else:
+        try:
+            # type-level only: the trial is what decides whether `colors` is one color.
+            to_rgba(cast(ColorType, colors))
+            return [colors] * n
+        except (ValueError, TypeError):  # a sequence of colors raises one or the other
+            if (
+                isinstance(colors, str)
+                or not isinstance(colors, Sequence)
+                or not colors
+            ):
+                raise ValueError(f"curve_colors={colors!r} is not a color") from None
+    return [colors[i % len(colors)] for i in range(n)]
 
 
 def set_limits(ax: Axes, limits: Sequence[float]) -> None:

@@ -1,7 +1,7 @@
 ---
 type: change
-status: landed 2026-11-02 (units 1–3, the review of 2026-10-31, units 5–8, the documents); review of units 5–8 and the documents pending
-updated: 2026-11-02
+status: landed 2026-11-30 (units 1–3, the review of 2026-10-31, units 5–8, the review of 2026-11-30 as unit 9); review of unit 9 pending
+updated: 2026-11-30
 ---
 
 # `deformation-plots` — rubber-sheet figures of a planar bijection
@@ -135,6 +135,28 @@ Reversible: one `git revert` per commit; no data, hash or checkpoint changes. Th
   `.style`.
 - `tests/test_plotting.py` — `test_curve_colors_forms` on the three forms and a rejected
   value; the custom-metric test passes `SheetStyle(fill_alpha=0.25)` explicitly.
+- `src/deep_isochron/plotting/deformation/metrics.py` — `ANISOTROPY` takes the log
+  ratio of the largest and smallest singular values by `max` and `min`, so it does not
+  rest on the order of `jnp.linalg.svd`'s output.
+- `src/deep_isochron/plotting/scales.py` — `clipped_norm` pools every entry, zeros
+  included, and widens a degenerate range to a unit range.
+- `src/deep_isochron/plotting/deformation/figures.py` — the stages after stage 0 form
+  the color pool when another stage is drawn, since stage 0 is the identity; the
+  trajectories' colors from `resolve_colors`, their halo from `SheetStyle.halo`, the
+  fill from `Sheet.fill_values` and the pair's limits from `Sheet.limits`.
+- `src/deep_isochron/plotting/style.py` — the public `resolve_colors`, moved from
+  `deformation/style.py`'s `_curve_colors` unchanged in behavior.
+- `src/deep_isochron/plotting/__init__.py` — `resolve_colors` exported.
+- `src/deep_isochron/plotting/deformation/style.py` — `_curve_colors` removed;
+  `SheetStyle.halo`, the trajectories' path effects.
+- `src/deep_isochron/plotting/deformation/sheet.py` — `Sheet.__init__` on the private
+  builders `_mesh_lines` and `_circles`, with bit-identical point sets; `Sheet.limits`
+  and `Sheet.fill_values`, with `sheet_limits` and `Sheet.limits` on one private
+  padding helper.
+- `tests/test_plotting.py` — the clipped-norm test pins a quantile with zeros included
+  and the unit ranges of degenerate input; the strip test pins its norm to the pool of
+  stage 2 alone; `test_resolve_colors_forms` on the public name; the new
+  `test_sheet_limits_and_fill_values`.
 
 ## Design
 
@@ -152,6 +174,7 @@ The ledger of the change, in the order the commits will follow. Each item become
 6. `plotting/deformation/figures.py`, `plotting/style.py`: the figures on the new API — `plot_deformation`, `plot_deformation_strip`, `animate_deformation` on `transforms` and `trajectories`, public `draw_sheet`, `SheetStyle` with `color_limit_quantile`, `set_limits` and `add_colorbar` as shared helpers; the notebook cells follow — done.
 7. Coworker's review of the FHN flipbook (2026-11-02): colorbar ticks by a 1–3–10 / 1–2–5 rule with a tunable layout; `inverse=True` plays the forward sequence backward from the deformed sheet; MP4 export at 24 fps with `imageio-ffmpeg` as the `video` extra — done.
 8. `curve_colors` as one color, a sequence or a `ListedColormap`; defaults `fill_alpha=0.5`, `curve_colors="0.1"` (Joon's pick of the style experiment, 2026-11-02); `SheetStyle` moved to `deformation/style.py` for the module limit — done.
+9. Review of units 5–8 (2026-11-30): anisotropy by max/min of the singular values; `clipped_norm` without the zero exclusion, the figures leaving the identity stage out of the pool; `resolve_colors` public in `plotting/style.py`; `SheetStyle.halo`; `Sheet.__init__` on two private builders; `Sheet.limits` and `Sheet.fill_values` — done.
 
 The decisions, each with the alternative that was rejected:
 
@@ -315,3 +338,11 @@ None.
 | `src/deep_isochron/plotting/deformation/figures.py` — `SheetStyle` imported, `draw_sheet` on `_curve_colors` | Confirmed | None |
 | `src/deep_isochron/plotting/deformation/__init__.py` — `SheetStyle` from `.style` | Confirmed | None |
 | `tests/test_plotting.py` — `test_curve_colors_forms`, the explicit `fill_alpha` | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/metrics.py` — `ANISOTROPY` by `max` and `min` of the singular values | | |
+| `src/deep_isochron/plotting/scales.py` — `clipped_norm` with zeros pooled and a degenerate range widened | | |
+| `src/deep_isochron/plotting/deformation/figures.py` — stage 0 out of the pool, `resolve_colors`, `style.halo`, `Sheet.fill_values`, `Sheet.limits` | | |
+| `src/deep_isochron/plotting/style.py` — the public `resolve_colors` | | |
+| `src/deep_isochron/plotting/__init__.py` — `resolve_colors` exported | | |
+| `src/deep_isochron/plotting/deformation/style.py` — `_curve_colors` removed, `SheetStyle.halo` | | |
+| `src/deep_isochron/plotting/deformation/sheet.py` — `_mesh_lines`, `_circles`, `Sheet.limits`, `Sheet.fill_values` | | |
+| `tests/test_plotting.py` — the clipped-norm, strip-pool, color-form and two-method tests | | |

@@ -32,6 +32,7 @@ from .style import (
     add_colorbar as add_colorbar,
     colored_curve as colored_curve,
     configure_rcparams as configure_rcparams,
+    resolve_colors as resolve_colors,
     set_limits as set_limits,
 )
 from .trajectories import plot_source_trajectories as plot_source_trajectories
