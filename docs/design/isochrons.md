@@ -317,6 +317,10 @@ The mapping is:
 | `createMultSegPeriodCopy2D` | the start of stage 4 | on AUTO's stored grid: `U(1:8)` as stored, `U(9:10)` integrated by O1's solver; no splines (D2) |
 | the two isochron runs | stage 4, `_isochron` | stop when the traced point leaves a box relative to the cycle (decision 15) |
 | the loop over phases | `isochron_foliation` | a process pool (decision 17) |
+
+The `PAR` slots, the base constants file and the constants each stage passes are
+tabulated in [`guides/auto-pipeline.md`](../guides/auto-pipeline.md), with the
+coworker's numbering beside ours.
 ### 3.1 The stable direction
 
 The isochron segment of §2.3 ends on the line through the base point along a direction
@@ -538,7 +542,9 @@ a larger `n_periods` or Langfield's staged extension (D4).
 
 **Collocation and Newton set the accuracy of each solution.** The orbit, the bundle and
 the segments are piecewise polynomials on `NTST = 300` intervals of degree `NCOL = 5`,
-corrected to `EPSU = 1e-10`. The isochron segment winds $n$ times around the cycle on
+corrected to `EPSU = 1e-10` by default (`IsochronSettings.epsl`, `epsu` and `epss` set
+the three tolerances for every run; the coworker prefers $10^{-12}$). The isochron
+segment winds $n$ times around the cycle on
 the same number of intervals, so its mesh is $n$ times coarser per period than the
 orbit's; the adaptive mesh redistributes the intervals, and the coworker's results show
 that this is enough for FitzHugh–Nagumo. D6 keeps that resolution per period when

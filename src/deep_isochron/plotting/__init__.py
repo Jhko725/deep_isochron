@@ -34,11 +34,12 @@ from .phase_portrait import (
     animate_phase_field as animate_phase_field,
     PortraitStyle as PortraitStyle,
 )
-from .scales import clipped_norm as clipped_norm
+from .scales import clipped_norm as clipped_norm, factor_ticks as factor_ticks
 from .style import (
     add_colorbar as add_colorbar,
     colored_curve as colored_curve,
     configure_rcparams as configure_rcparams,
+    resolve_colors as resolve_colors,
     set_limits as set_limits,
 )
 from .trajectories import plot_source_trajectories as plot_source_trajectories

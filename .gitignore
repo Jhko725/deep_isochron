@@ -23,9 +23,11 @@ multirun/
 # Results (checkpoints, etc.)
 results/
 
-# Phase D runs and datasets (scripts/train.py, scripts/generate_data.py)
+# Phase D runs and datasets (scripts/train.py, scripts/generate_data.py), and the Hydra
+# logs that scripts/compute_isochrons.py writes under its out_dir
 runs/
 data/**/*.nc
+data/**/logs/
 ci-data/
 ci-run/
 

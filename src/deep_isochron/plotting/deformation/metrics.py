@@ -74,7 +74,7 @@ def _log_anisotropy(
     $\log(\sigma_{\max} / \sigma_{\min})$ of $J$: 0 where `f` keeps shapes up to
     scale."""
     singular = jnp.linalg.svd(cell_jacobians(f, centers), compute_uv=False)
-    return jnp.log(singular[..., 0] / singular[..., -1])
+    return jnp.log(singular.max(axis=-1) / singular.min(axis=-1))
 
 
 AREA = CellMetric(
