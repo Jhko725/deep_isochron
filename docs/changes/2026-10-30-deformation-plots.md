@@ -368,22 +368,22 @@ None.
 | `src/deep_isochron/plotting/deformation/figures.py` — `SheetStyle` imported, `draw_sheet` on `_curve_colors` | Confirmed | None |
 | `src/deep_isochron/plotting/deformation/__init__.py` — `SheetStyle` from `.style` | Confirmed | None |
 | `tests/test_plotting.py` — `test_curve_colors_forms`, the explicit `fill_alpha` | Confirmed | None |
-| `src/deep_isochron/plotting/deformation/metrics.py` — `ANISOTROPY` by `max` and `min` of the singular values | | |
-| `src/deep_isochron/plotting/scales.py` — `clipped_norm` with zeros pooled and a degenerate range widened | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — stage 0 out of the pool, `resolve_colors`, `style.halo`, `Sheet.fill_values`, `Sheet.limits` | | |
-| `src/deep_isochron/plotting/style.py` — the public `resolve_colors` | | |
-| `src/deep_isochron/plotting/__init__.py` — `resolve_colors` exported | | |
-| `src/deep_isochron/plotting/deformation/style.py` — `_curve_colors` removed, `SheetStyle.halo` | | |
-| `src/deep_isochron/plotting/deformation/sheet.py` — `_mesh_lines`, `_circles`, `Sheet.limits`, `Sheet.fill_values` | | |
-| `tests/test_plotting.py` — the clipped-norm, strip-pool, color-form and two-method tests | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — `_Stages`, `_start_marker`, the style fields, `reverse` | | |
-| `src/deep_isochron/plotting/deformation/style.py` — `SheetStyle.tint` and seven drawing fields | | |
-| `src/deep_isochron/plotting/scales.py` — the public `factor_ticks` | | |
-| `src/deep_isochron/plotting/__init__.py` — `factor_ticks` exported | | |
-| `tests/test_plotting.py` — `factor_ticks`, the reversed pair's labels, the tint literal | | |
-| `prototype_analysis.ipynb` — the three calls on `reverse=True` | | |
-| `docs/architecture.md` — the public names of units 9 and 10 | | |
-| `src/deep_isochron/plotting/deformation/sheet.py` — `_stage_sequence` on `inverse` and `reverse` | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — `inverse` on the three figures, `_plane_labels`, the `_Stages` docstring | | |
-| `tests/test_plotting.py` — `test_stage_sequence_directions`, the pair's labels under `inverse` | | |
-| `prototype_analysis.ipynb` — the two latent-trajectory calls on `inverse=True` | | |
+| `src/deep_isochron/plotting/deformation/metrics.py` — `ANISOTROPY` by `max` and `min` of the singular values | Confirmed | None |
+| `src/deep_isochron/plotting/scales.py` — `clipped_norm` with zeros pooled and a degenerate range widened | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/figures.py` — stage 0 out of the pool, `resolve_colors`, `style.halo`, `Sheet.fill_values`, `Sheet.limits` | Confirmed | None |
+| `src/deep_isochron/plotting/style.py` — the public `resolve_colors` | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — `resolve_colors` exported | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/style.py` — `_curve_colors` removed, `SheetStyle.halo` | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/sheet.py` — `_mesh_lines`, `_circles`, `Sheet.limits`, `Sheet.fill_values` | Confirmed | None |
+| `tests/test_plotting.py` — the clipped-norm, strip-pool, color-form and two-method tests | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/figures.py` — `_Stages`, `_start_marker`, the style fields, `reverse` | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/style.py` — `SheetStyle.tint` and seven drawing fields | Confirmed | None |
+| `src/deep_isochron/plotting/scales.py` — the public `factor_ticks` | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — `factor_ticks` exported | Confirmed | None |
+| `tests/test_plotting.py` — `factor_ticks`, the reversed pair's labels, the tint literal | Confirmed | None |
+| `prototype_analysis.ipynb` — the three calls on `reverse=True` | Confirmed | None |
+| `docs/architecture.md` — the public names of units 9 and 10 | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/sheet.py` — `_stage_sequence` on `inverse` and `reverse` | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/figures.py` — `inverse` on the three figures, `_plane_labels`, the `_Stages` docstring | Confirmed | None |
+| `tests/test_plotting.py` — `test_stage_sequence_directions`, the pair's labels under `inverse` | Confirmed | None |
+| `prototype_analysis.ipynb` — the two latent-trajectory calls on `inverse=True` | Confirmed | None |
