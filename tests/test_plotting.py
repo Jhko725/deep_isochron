@@ -9,9 +9,9 @@ are zero and those of a linear map are the logarithms of its determinant and con
 number by NumPy's SVD of the matrix, the stages and stage maps of a two-layer model end
 at the model's own map in both directions, and the limits are the padded union box.
 ``plotting.scales.clipped_norm`` is pinned on hand-made values with literal ends. The
-deformation figures are pinned by their panels, the strip's stage selection and range
-check, the animation's frames through a saved GIF, and ``draw_sheet`` by a custom
-metric's fill; ``plotting.style.set_limits`` by its length check.
+deformation figures are pinned by their panels, the strip's stage selection, color pool
+and range check, the animation's frames through a saved GIF, and ``draw_sheet`` by a
+custom metric's fill; ``plotting.style.set_limits`` by its length check.
 """
 
 from collections.abc import Callable
@@ -36,6 +36,7 @@ from deep_isochron.plotting import (
     plot_isochron_match,
     plot_phase_comparison,
     plot_phase_field,
+    resolve_colors,
     set_limits,
 )
 from deep_isochron.plotting.deformation import (
@@ -54,10 +55,8 @@ from deep_isochron.plotting.deformation import (
     stage_maps,
     stage_sheets,
 )
-from deep_isochron.plotting.deformation.figures import _factor_ticks
 from deep_isochron.plotting.deformation.sheet import _stage_sequence
-from deep_isochron.plotting.deformation.style import _curve_colors
-from deep_isochron.plotting.scales import clipped_norm
+from deep_isochron.plotting.scales import clipped_norm, factor_ticks
 from hypothesis import given
 from jaxtyping import Array, Float
 from matplotlib.animation import PillowWriter
@@ -351,21 +350,37 @@ def test_sheet_limits_pad_the_union(square_sheet):
     )
 
 
-def test_clipped_norm_symmetric_and_excludes_zeros():
-    """At quantile 1 the range is the extreme of the pooled entries, with an identity
-    stage's zeros left out: symmetric about 0 at the largest magnitude, otherwise the
-    smallest and largest entry; an empty pool gives the default range."""
-    zeros = np.zeros((4, 4))
-    spread = jnp.linspace(-2.0, 1.0, 16).reshape(4, 4)
-    symmetric = clipped_norm([zeros, spread], 1.0, symmetric=True)
-    assert (symmetric.vmin, symmetric.vmax) == (-2.0, 2.0) and symmetric.clip
+def test_sheet_limits_and_fill_values(square_sheet):
+    """The undeformed sheet's limits without a pad are its box, and the fill values of
+    an `arange` of cell values repeat each cell's value over its `4 × 4` sub-quads."""
+    assert square_sheet.limits(0.0) == (-1.0, -1.0, 1.0, 1.0)
+    values = np.arange(64.0).reshape(8, 8)
+    fine = square_sheet.fill_values(values)
+    assert fine.shape == (32, 32)
+    np.testing.assert_array_equal(fine[0:4, 0:4], values[0, 0])
+
+
+def test_clipped_norm_pools_zeros_and_widens_a_degenerate_range():
+    """The zeros of the pool count: the magnitudes `0, 0, 0, 0, 1, 2, 3, 4` have the
+    linearly interpolated 0.75 quantile 2.25 (3.25 without the zeros). A degenerate
+    range is widened to a unit range: `(-1, 1)` and `(0, 1)` for all zeros, and
+    `(c, c + 1)` for a constant `c` that is not symmetric."""
+    zeros = np.zeros(4)
+    spread = jnp.array([-4.0, 3.0, -2.0, 1.0])
+    symmetric = clipped_norm([zeros, spread], 0.75, symmetric=True)
+    np.testing.assert_allclose(
+        (symmetric.vmin, symmetric.vmax), (-2.25, 2.25), rtol=0.0, atol=TOL["identity"]
+    )
+    assert symmetric.clip
     stretched = np.linspace(0.1, 1.5, 16).reshape(4, 4)
-    sequential = clipped_norm([zeros, stretched], 1.0, symmetric=False)
+    sequential = clipped_norm(stretched, 1.0, symmetric=False)
     assert (sequential.vmin, sequential.vmax) == (0.1, 1.5) and sequential.clip
-    empty_symmetric = clipped_norm(zeros, 0.98, symmetric=True)
-    assert (empty_symmetric.vmin, empty_symmetric.vmax) == (-1.0, 1.0)
-    empty = clipped_norm(zeros, 0.98, symmetric=False)
-    assert (empty.vmin, empty.vmax) == (0.0, 1.0)
+    all_zero_symmetric = clipped_norm(np.zeros((4, 4)), 0.98, symmetric=True)
+    assert (all_zero_symmetric.vmin, all_zero_symmetric.vmax) == (-1.0, 1.0)
+    all_zero = clipped_norm(np.zeros((4, 4)), 0.98, symmetric=False)
+    assert (all_zero.vmin, all_zero.vmax) == (0.0, 1.0)
+    constant = clipped_norm(np.full((4, 4), 0.25), 0.98, symmetric=False)
+    assert (constant.vmin, constant.vmax) == (0.25, 1.25)
 
 
 def test_clipped_norm_rejects_a_bad_quantile():
@@ -378,7 +393,10 @@ def test_clipped_norm_rejects_a_bad_quantile():
 
 def test_plot_deformation_draws_both_panels(layers, trajectories):
     """At the default keywords: the domain and image panels and a colorbar, the domain
-    panel holding one fill and one halo'd line per trajectory."""
+    panel holding one fill and one halo'd line per trajectory. With `reverse`, the
+    domain panel holds the deformed sheet, in $u$, $v$. With `inverse`, the domain panel
+    holds the regular latent sheet, in $u$, $v$, and the image panel its pullback, in
+    $x$, $y$; with both, the reverse."""
     fig = plot_deformation(layers, trajectories)
     assert len(fig.axes) == 3
     domain, image = fig.axes[:2]
@@ -388,6 +406,16 @@ def test_plot_deformation_draws_both_panels(layers, trajectories):
     assert len(halos) == len(trajectories)
     assert fig.axes[2].get_title(loc="right") == AREA.label
     plt.close(fig)
+    fig = plot_deformation(layers, trajectories, reverse=True)
+    assert (fig.axes[0].get_xlabel(), fig.axes[0].get_ylabel()) == ("$u$", "$v$")
+    plt.close(fig)
+    for reverse, expected in [
+        (False, [("$u$", "$v$"), ("$x$", "$y$")]),
+        (True, [("$x$", "$y$"), ("$u$", "$v$")]),
+    ]:
+        fig = plot_deformation(layers, trajectories, inverse=True, reverse=reverse)
+        assert [(ax.get_xlabel(), ax.get_ylabel()) for ax in fig.axes[:2]] == expected
+        plt.close(fig)
 
 
 def test_add_colorbar_label_placement():
@@ -419,29 +447,34 @@ def test_add_colorbar_label_placement():
 def test_factor_ticks_rule():
     """A wide range is ticked by the 1–3–10 series, a range with fewer than three of
     those by the 1–2–5 series, and a range with fewer than two of those by at least two
-    located ticks inside it; each tick sits at its factor's logarithm, labeled with a
-    `×` only for a symmetric metric."""
-    ticks, labels = _factor_ticks(Normalize(-2.5, 2.5), symmetric=True)
+    located ticks inside it; each tick sits at its factor's logarithm, labeled by the
+    factor after the given prefix."""
+    ticks, labels = factor_ticks(Normalize(-2.5, 2.5), "×")
     assert labels == ("×0.1", "×0.3", "×1", "×3", "×10")
     np.testing.assert_allclose(
         ticks, np.log([0.1, 0.3, 1.0, 3.0, 10.0]), rtol=0.0, atol=TOL["identity"]
     )
-    ticks, labels = _factor_ticks(Normalize(-0.8, 0.8), symmetric=True)
+    ticks, labels = factor_ticks(Normalize(-0.8, 0.8), "×")
     assert labels == ("×0.5", "×1", "×2")
-    _, labels = _factor_ticks(Normalize(-0.8, 0.8), symmetric=False)
+    _, labels = factor_ticks(Normalize(-0.8, 0.8))
     assert labels == ("0.5", "1", "2")
-    ticks, labels = _factor_ticks(Normalize(-0.2, 0.2), symmetric=True)
+    ticks, labels = factor_ticks(Normalize(-0.2, 0.2), "×")
     assert len(ticks) >= 2 and len(labels) == len(ticks)
     assert all(-0.2 <= t <= 0.2 for t in ticks)
 
 
-def test_inverse_sequence_is_the_forward_reversed(square_sheet, layers):
-    """Inverted, the stage sequence is the forward sheets in reverse order, leaf by
-    leaf, and the area metric at its last stage, evaluated at the deformed sheet's
+def test_stage_sequence_directions(square_sheet, layers):
+    """Reversed, the forward stage sequence is the forward sheets in reverse order, leaf
+    by leaf, and the area metric at its last stage, evaluated at the deformed sheet's
     centers, is the negated forward metric of the same cells: the log area factor of an
-    inverse is the negative."""
-    forward, forward_maps, _ = _stage_sequence(layers, square_sheet, inverse=False)
-    sheets, maps, labels = _stage_sequence(layers, square_sheet, inverse=True)
+    inverse is the negative. Inverted, the last stage is the sheet mapped by the
+    composed inverse, and the labels are the inverted ones."""
+    forward, forward_maps, _ = _stage_sequence(
+        layers, square_sheet, inverse=False, reverse=False
+    )
+    sheets, maps, labels = _stage_sequence(
+        layers, square_sheet, inverse=False, reverse=True
+    )
     assert len(sheets) == len(forward) == len(labels) == len(layers) + 1
     for actual, desired in zip(sheets, stage_sheets(layers, square_sheet)[::-1]):
         for a, d in zip(jax.tree.leaves(actual), jax.tree.leaves(desired), strict=True):
@@ -454,16 +487,35 @@ def test_inverse_sequence_is_the_forward_reversed(square_sheet, layers):
         rtol=0.0,
         atol=TOL["cell_metric_affine"],
     )
+    pulled, _, pulled_labels = _stage_sequence(
+        layers, square_sheet, inverse=True, reverse=False
+    )
+    _assert_sheets_close(
+        pulled[-1],
+        square_sheet.map(SequentialINN(layers).inverse),
+        TOL["jit_eager"],
+    )
+    assert pulled_labels == stage_labels(layers, inverse=True)
 
 
 def test_plot_deformation_strip_stages(layers, trajectories):
-    """Two selected stages give two panels titled by their stage labels and a colorbar;
+    """Two selected stages give two panels titled by their stage labels and a colorbar,
+    colored by the `clipped_norm` of the drawn stages after the identity stage 0 alone;
     a stage past the last layer raises with its index."""
-    fig = plot_deformation_strip(layers, trajectories, stages=(0, 2))
+    box = (-1.0, -1.0, 1.0, 1.0)
+    fig = plot_deformation_strip(layers, trajectories, stages=(0, 2), box=box)
     assert len(fig.axes) == 3
     titles = [ax.get_title() for ax in fig.axes[:2]]
     labels = stage_labels(layers)
     assert titles == [labels[k].replace(" — ", "\n", 1) for k in (0, 2)]
+    (fill,) = [c for c in fig.axes[0].collections if isinstance(c, QuadMesh)]
+    centers = Sheet(box, trajectories).centers
+    expected = clipped_norm(
+        np.asarray(AREA.fn(stage_maps(layers)[2], centers)),
+        SheetStyle().color_limit_quantile,
+        AREA.symmetric,
+    )
+    assert (fill.norm.vmin, fill.norm.vmax) == (expected.vmin, expected.vmax)
     plt.close(fig)
     with pytest.raises(ValueError, match="5"):
         plot_deformation_strip(layers, trajectories, stages=(0, 5))
@@ -491,7 +543,8 @@ def _center_x(
 def test_draw_sheet_with_a_custom_metric(square_sheet):
     """A metric defined outside the package fills each cell with its value, repeated
     over the cell's sub-quads, in the metric's colormap blended over white; the mesh,
-    the circles and the extra curve are one line collection each."""
+    the circles and the extra curve are one line collection each. The blend of
+    `SheetStyle.tint` at the colormap's low end is the hand-blended literal."""
     metric = CellMetric(
         fn=_center_x,
         cmap=cc.cm.CET_L17,
@@ -515,9 +568,16 @@ def test_draw_sheet_with_a_custom_metric(square_sheet):
     )
     assert len([c for c in ax.collections if isinstance(c, LineCollection)]) == 3
     plt.close(fig)
+    two_colors = matplotlib.colors.ListedColormap([(0.2, 0.6, 1.0), (1.0, 1.0, 1.0)])
+    np.testing.assert_allclose(
+        SheetStyle(fill_alpha=0.25).tint(two_colors)(0.0),
+        (0.8, 0.9, 1.0, 1.0),
+        rtol=0.0,
+        atol=TOL["identity"],
+    )
 
 
-def test_curve_colors_forms():
+def test_resolve_colors_forms():
     """One color is repeated, a sequence and a listed colormap are cycled from their
     first entry, and a value that is none of the three raises `ValueError`."""
     n = 5
@@ -526,11 +586,11 @@ def test_curve_colors_forms():
         (("r", "g"), "r"),
         (cc.cm.glasbey_dark, cc.cm.glasbey_dark.colors[0]),
     ]:
-        colors = _curve_colors(curve_colors, n)
+        colors = resolve_colors(curve_colors, n)
         assert len(colors) == n
         assert colors[0] == first
     with pytest.raises(ValueError):
-        _curve_colors(object(), n)
+        resolve_colors(object(), n)
 
 
 def test_set_limits_rejects_three_floats():

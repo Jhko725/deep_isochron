@@ -10,8 +10,8 @@ the map if it wants. `stage_sheets` maps a sheet through a sequence of layers,
 `stage_maps` gives the composed map of each stage, and `stage_labels` names the
 stages. `cell_jacobians` evaluates a map's Jacobian at the cell centers, which is what
 the metrics of `metrics.py` color the cells by, and `sheet_limits` gives the box that
-every stage fits in. The private `_stage_sequence` gives the figures their stages,
-played backward when inverted.
+every stage fits in. The private `_stage_sequence` gives the figures their stages, in
+either direction and in either playing order.
 
 The design and its decisions are in `docs/changes/2026-10-30-deformation-plots.md`.
 """
@@ -92,6 +92,34 @@ def _node_grid(
     return np.stack(np.meshgrid(xs, ys), axis=-1)
 
 
+def _mesh_lines(
+    lo: Float[np.ndarray, " 2"], hi: Float[np.ndarray, " 2"], cells: int, samples: int
+) -> Float[np.ndarray, "l s 2"]:
+    """The mesh polylines of `samples` points each over `[lo, hi]`: the `cells + 1`
+    lines of constant $x$, then the `cells + 1` lines of constant $y$."""
+    xs = np.linspace(lo[0], hi[0], cells + 1)
+    ys = np.linspace(lo[1], hi[1], cells + 1)
+    sample_xs = np.linspace(lo[0], hi[0], samples)
+    sample_ys = np.linspace(lo[1], hi[1], samples)
+    constant_x = np.stack(np.broadcast_arrays(xs[:, None], sample_ys[None, :]), axis=-1)
+    constant_y = np.stack(np.broadcast_arrays(sample_xs[None, :], ys[:, None]), axis=-1)
+    return np.concatenate([constant_x, constant_y])
+
+
+def _circles(
+    centers: Float[np.ndarray, "c c 2"], cell_width: float, config: SheetConfig
+) -> Float[np.ndarray, "k p 2"]:
+    """The closed circles at the centers of every `config.circle_every`-th cell from
+    index 1 along each axis, of radius `config.circle_radius` cell widths."""
+    circle_cells = np.arange(1, centers.shape[0], config.circle_every)
+    circle_centers = centers[np.ix_(circle_cells, circle_cells)].reshape(-1, 2)
+    theta = np.linspace(0.0, 2 * np.pi, config.circle_samples, endpoint=False)
+    radius = config.circle_radius * cell_width
+    ring = radius * np.stack([np.cos(theta), np.sin(theta)], axis=-1)
+    ring = np.concatenate([ring, ring[:1]])
+    return circle_centers[:, None, :] + ring[None]
+
+
 class Sheet(eqx.Module):
     """The points of a deformation figure, in the domain or in the image of a map.
 
@@ -156,34 +184,32 @@ class Sheet(eqx.Module):
         lo, hi = np.array([x_lo, y_lo]), np.array([x_hi, y_hi])
         cells = config.cells
         nodes = _node_grid(lo, hi, cells + 1)
-        xs, ys = nodes[0, :, 0], nodes[:, 0, 1]
-        sample_xs = np.linspace(x_lo, x_hi, config.line_samples)
-        sample_ys = np.linspace(y_lo, y_hi, config.line_samples)
-        constant_x = np.stack(
-            np.broadcast_arrays(xs[:, None], sample_ys[None, :]), axis=-1
-        )
-        constant_y = np.stack(
-            np.broadcast_arrays(sample_xs[None, :], ys[:, None]), axis=-1
-        )
         centers = 0.25 * (
             nodes[:-1, :-1] + nodes[:-1, 1:] + nodes[1:, 1:] + nodes[1:, :-1]
         )
-        circle_cells = np.arange(1, cells, config.circle_every)
-        circle_centers = centers[np.ix_(circle_cells, circle_cells)].reshape(-1, 2)
-        theta = np.linspace(0.0, 2 * np.pi, config.circle_samples, endpoint=False)
-        radius = config.circle_radius * (x_hi - x_lo) / cells
-        ring = radius * np.stack([np.cos(theta), np.sin(theta)], axis=-1)
-        ring = np.concatenate([ring, ring[:1]])
         self.nodes = jnp.asarray(nodes)
         self.centers = jnp.asarray(centers)
         self.fill_nodes = jnp.asarray(
             _node_grid(lo, hi, cells * config.subdivisions + 1)
         )
-        self.lines = jnp.asarray(np.concatenate([constant_x, constant_y]))
-        self.circles = jnp.asarray(circle_centers[:, None, :] + ring[None])
+        self.lines = jnp.asarray(_mesh_lines(lo, hi, cells, config.line_samples))
+        self.circles = jnp.asarray(_circles(centers, (x_hi - x_lo) / cells, config))
         self.trajectories = jnp.asarray(trajectories, dtype=float)
         self.curves = tuple(jnp.asarray(curve, dtype=float) for curve in curves)
         self.config = config
+
+    def limits(self, pad: float = 0.05) -> tuple[float, float, float, float]:
+        """The box `(x_lo, y_lo, x_hi, y_hi)` that the sheet fits in: the bounding box
+        of `fill_nodes`, with a margin of `pad` of its extent on each side along each
+        axis."""
+        return _padded_box(np.asarray(self.fill_nodes).reshape(-1, 2), pad)
+
+    def fill_values(self, values: Float[np.ndarray, "c c"]) -> Float[np.ndarray, "m m"]:
+        """The value of each fill sub-quad, from the value of each mesh cell in
+        `values`, indexed `[iy, ix]`: each cell's value repeated over its
+        `subdivisions × subdivisions` sub-quads."""
+        subdivisions = self.config.subdivisions
+        return np.repeat(np.repeat(values, subdivisions, axis=0), subdivisions, axis=1)
 
     def map(self, f: Callable[[Float[Array, " 2"]], Float[Array, " 2"]]) -> "Sheet":
         """The sheet with every point of every array leaf mapped through `f`.
@@ -295,35 +321,45 @@ def stage_labels(
 
 
 def _stage_sequence(
-    layers: Sequence[AbstractBijection], sheet: Sheet, inverse: bool
+    layers: Sequence[AbstractBijection], sheet: Sheet, inverse: bool, reverse: bool
 ) -> tuple[
     tuple[Sheet, ...],
     tuple[Callable[[Float[Array, " 2"]], Float[Array, " 2"]], ...],
     tuple[str, ...],
 ]:
     """The sheets, the composed maps from stage 0 and the labels of every stage that a
-    figure draws, for `sheet` on the data box.
+    figure draws, for the regular `sheet`.
 
-    Forward, the stages are `stage_sheets(layers, sheet)` with their `stage_maps` and
-    `stage_labels`. Inverted, they are the forward stages played backward: stage `k` is
-    forward stage `n − k` for `n` layers, so the sequence starts from the deformed sheet
-    and ends on `sheet`. Its maps are `stage_maps(layers, inverse=True)`, which take the
-    deformed sheet to each stage, so a metric evaluated at the deformed sheet's centers
-    is relative to the deformed start: a cell that the forward map compresses ×0.1
-    reads ×10 at the end of the inverse sequence.
+    `inverse` chooses the map and `reverse` the playing order, and the two combine:
+
+    - Neither: the stages are `stage_sheets(layers, sheet)`, with their `stage_maps`
+        and `stage_labels`, from `sheet` on the data box to its image.
+    - `inverse`: the stages are `stage_sheets(layers, sheet, inverse=True)`, the
+        pullback of `sheet` on a latent-plane box through the inverse layers, last
+        layer first, with the inverted maps and labels.
+    - `reverse`: the stages of the same direction played backward. Stage `k` is stage
+        `n − k` of that direction for `n` layers, so the sequence starts from the
+        deformed sheet and ends on `sheet`. Undoing the stages one by one from the
+        deformed end applies the maps of the opposite direction in order, so the maps
+        and labels are `stage_maps(layers, not inverse)` and
+        `stage_labels(layers, not inverse)`.
+
+    The maps take stage 0 to each stage, so a metric evaluated at stage 0's centers is
+    relative to the first drawn stage: with `reverse` alone, a cell that the forward
+    map compresses ×0.1 reads ×10 at the end of the sequence.
 
     **Returns:**
 
     `len(layers) + 1` sheets, maps and labels.
     """
-    forward = stage_sheets(layers, sheet)
-    if inverse:
+    sheets = stage_sheets(layers, sheet, inverse)
+    if reverse:
         return (
-            forward[::-1],
-            stage_maps(layers, inverse=True),
-            stage_labels(layers, inverse=True),
+            sheets[::-1],
+            stage_maps(layers, not inverse),
+            stage_labels(layers, not inverse),
         )
-    return forward, stage_maps(layers), stage_labels(layers)
+    return sheets, stage_maps(layers, inverse), stage_labels(layers, inverse)
 
 
 def cell_jacobians(
@@ -352,6 +388,17 @@ def cell_jacobians(
     return jacobians.reshape(*centers.shape[:2], 2, 2)
 
 
+def _padded_box(
+    points: Float[np.ndarray, "n 2"], pad: float
+) -> tuple[float, float, float, float]:
+    """The bounding box `(x_lo, y_lo, x_hi, y_hi)` of `points`, with a margin of `pad`
+    of its extent on each side along each axis."""
+    lo, hi = points.min(axis=0), points.max(axis=0)
+    margin = pad * (hi - lo)
+    (x_lo, y_lo), (x_hi, y_hi) = lo - margin, hi + margin
+    return float(x_lo), float(y_lo), float(x_hi), float(y_hi)
+
+
 def sheet_limits(
     sheets: Sequence[Sheet], pad: float = 0.05
 ) -> tuple[float, float, float, float]:
@@ -366,10 +413,7 @@ def sheet_limits(
     **Returns:**
 
     `(x_lo, y_lo, x_hi, y_hi)`: the bounding box of every sheet's `fill_nodes`,
-    padded.
+    padded; for one sheet, `sheet.limits(pad)`.
     """
     points = np.concatenate([np.asarray(s.fill_nodes).reshape(-1, 2) for s in sheets])
-    lo, hi = points.min(axis=0), points.max(axis=0)
-    margin = pad * (hi - lo)
-    (x_lo, y_lo), (x_hi, y_hi) = lo - margin, hi + margin
-    return float(x_lo), float(y_lo), float(x_hi), float(y_hi)
+    return _padded_box(points, pad)
