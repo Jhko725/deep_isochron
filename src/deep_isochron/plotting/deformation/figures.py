@@ -7,7 +7,7 @@ metric, a `SheetConfig` and a `SheetStyle`. Each builds the `Sheet`, maps it thr
 stages, evaluates the metric from each stage's composed map at the cell centers and
 pools the drawn stages, the identity stage 0 left out, into one `clipped_norm`, so
 every panel of a figure shares one colorbar, ticked from the range by a 1–3–10 or
-1–2–5 rule. With `inverse=True` each figure plays the forward stages backward, from
+1–2–5 rule. With `reverse=True` each figure plays the forward stages backward, from
 the deformed sheet to the regular mesh. `draw_sheet` draws one sheet on an axes, for a
 custom figure or a metric defined outside the package; a `SheetStyle` holds the drawing
 constants.
@@ -15,8 +15,8 @@ constants.
 The design and its decisions are in `docs/changes/2026-10-30-deformation-plots.md`.
 """
 
-import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -24,16 +24,15 @@ from jaxtyping import Array, Float
 from matplotlib.animation import FuncAnimation
 from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection, QuadMesh
-from matplotlib.colors import ListedColormap, Normalize
+from matplotlib.colors import Normalize
 from matplotlib.markers import MarkerStyle
-from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import Affine2D
 
 from ...model.invertible import AbstractBijection
-from ..scales import clipped_norm
+from ..scales import clipped_norm, factor_ticks
 from ..style import add_colorbar, resolve_colors, set_limits
 from .metrics import AREA, CellMetric
-from .sheet import _stage_sequence, Sheet, sheet_limits, SheetConfig
+from .sheet import _padded_box, _stage_sequence, Sheet, sheet_limits, SheetConfig
 from .style import SheetStyle
 
 
@@ -54,10 +53,8 @@ def draw_sheet(
     segment in this panel's coordinates. The fill colors the sub-quads of
     `sheet.fill_nodes`, each cell's value repeated over its sub-quads.
 
-    The fill is drawn opaque, with the colormap blended over white as
-    `1 − fill_alpha (1 − rgb)`, rather than with a real alpha: under a real alpha the
-    pixels on the edges shared by two sub-quads are painted twice and show as darker
-    seams.
+    The fill is drawn opaque in `style.tint(metric.cmap)`, the colormap blended over
+    white by `style.fill_alpha`.
 
     **Arguments:**
 
@@ -73,15 +70,13 @@ def draw_sheet(
 
     The fill, for a colorbar.
     """
-    rgb = metric.cmap(np.linspace(0.0, 1.0, 256))[:, :3]
-    blended = ListedColormap(1.0 - style.fill_alpha * (1.0 - rgb))
     fill_nodes = np.asarray(sheet.fill_nodes)
     fill = ax.pcolormesh(
         fill_nodes[..., 0],
         fill_nodes[..., 1],
         sheet.fill_values(values),
         shading="flat",
-        cmap=blended,
+        cmap=style.tint(metric.cmap),
         norm=norm,
         edgecolors="none",
         antialiased=False,
@@ -107,8 +102,8 @@ def draw_sheet(
         ax.add_collection(
             LineCollection(
                 [np.asarray(curve) for curve in sheet.curves],
-                colors="0.3",
-                linewidths=0.9,
+                colors=style.extra_curve_color,
+                linewidths=style.extra_curve_width,
                 zorder=2.5,
             )
         )
@@ -123,20 +118,26 @@ def draw_sheet(
             path_effects=style.halo,
             zorder=3,
         )
-        dx, dy = trajectory[1] - trajectory[0]
-        # "^" points up; rotating it by the segment's angle − 90° points it along.
-        turn = Affine2D().rotate_deg(np.degrees(np.arctan2(dy, dx)) - 90.0)
         ax.plot(
             *trajectory[0],
-            marker=MarkerStyle("^").transformed(turn),
+            marker=_start_marker(trajectory),
             markersize=style.marker_size,
-            color="black",
-            markeredgecolor="white",
-            markeredgewidth=0.5,
+            color=style.marker_color,
+            markeredgecolor=style.marker_edge_color,
+            markeredgewidth=style.marker_edge_width,
             linestyle="none",
             zorder=5,
         )
     return fill
+
+
+def _start_marker(trajectory: Float[np.ndarray, "q 2"]) -> MarkerStyle:
+    """The triangle marker at the start of `trajectory`, pointing along its first
+    segment."""
+    dx, dy = trajectory[1] - trajectory[0]
+    # "^" points up; rotating it by the segment's angle − 90° points it along.
+    turn = Affine2D().rotate_deg(np.degrees(np.arctan2(dy, dx)) - 90.0)
+    return MarkerStyle("^").transformed(turn)
 
 
 def _layers(
@@ -148,109 +149,75 @@ def _layers(
     return tuple(transforms)
 
 
+@dataclass(frozen=True)
+class _Stages:
+    """The stages that a figure draws, in drawing order.
+
+    **Attributes:**
+
+    - `sheets`: The sheet of each stage.
+    - `values`: The metric's value of each cell of each stage, indexed `[iy, ix]`.
+    - `labels`: The `stage_labels` entry of each stage.
+    - `norm`: The color range pooled over the stages.
+    """
+
+    sheets: tuple[Sheet, ...]
+    values: tuple[Float[np.ndarray, "c c"], ...]
+    labels: tuple[str, ...]
+    norm: Normalize
+
+
 def _stages(
     layers: tuple[AbstractBijection, ...],
     trajectories: Float[np.ndarray, "t q 2"] | Float[Array, "t q 2"],
-    stages: Sequence[int],
+    stages: Sequence[int] | None,
     *,
     metric: CellMetric,
-    inverse: bool,
+    reverse: bool,
     box: Sequence[float] | None,
     curves: Sequence[Float[np.ndarray, "_ 2"]],
     config: SheetConfig,
     style: SheetStyle,
-) -> tuple[
-    tuple[Sheet, ...], tuple[Float[np.ndarray, "c c"], ...], tuple[str, ...], Normalize
-]:
+) -> _Stages:
     """Build the sheet, map it through the stages of `layers`, and evaluate the metric
-    at each stage in `stages` and the color range pooled over them.
+    at each stage in `stages`, every stage `0, …, len(layers)` if `None`, and the color
+    range pooled over them.
 
     With `box` `None`, the box is the bounding box of `trajectories` padded by
     `config.box_pad` of its extent on each side. The sequence of stages is
-    `_stage_sequence(layers, sheet, inverse)`, and the value of stage `k` is the metric
+    `_stage_sequence(layers, sheet, reverse)`, and the value of stage `k` is the metric
     of its composed map `k` at the cell centers of its stage 0.
 
     **Returns:**
 
-    The sheet, the cell values and the `stage_labels` entry of each stage in `stages`,
-    and the `clipped_norm` at `style.color_limit_quantile` of the values of the stages
-    after stage 0, or of stage 0's when it is the only stage drawn.
+    The sheet, the cell values and the label of each selected stage, and the
+    `clipped_norm` at `style.color_limit_quantile` of the values of the stages after
+    stage 0, or of stage 0's when it is the only stage drawn.
 
     **Raises:**
 
     `ValueError` if `stages` is empty or names a stage outside `0, …, len(layers)`.
     """
-    outside = [k for k in stages if not 0 <= k <= len(layers)]
-    if not stages or outside:
+    selected = tuple(range(len(layers) + 1)) if stages is None else tuple(stages)
+    outside = [k for k in selected if not 0 <= k <= len(layers)]
+    if not selected or outside:
         raise ValueError(
             f"stages must be a non-empty selection of 0, …, {len(layers)}, got "
-            f"{tuple(stages)}; out of range: {outside}."
+            f"{selected}; out of range: {outside}."
         )
     if box is None:
-        points = np.asarray(trajectories).reshape(-1, 2)
-        lo, hi = points.min(axis=0), points.max(axis=0)
-        margin = config.box_pad * (hi - lo)
-        (x_lo, y_lo), (x_hi, y_hi) = lo - margin, hi + margin
-        box = (float(x_lo), float(y_lo), float(x_hi), float(y_hi))
+        box = _padded_box(np.asarray(trajectories).reshape(-1, 2), config.box_pad)
     sheet = Sheet(box, trajectories, curves=curves, config=config)
-    sheets, maps, labels = _stage_sequence(layers, sheet, inverse)
-    values = tuple(np.asarray(metric.fn(maps[k], sheets[0].centers)) for k in stages)
+    sheets, maps, labels = _stage_sequence(layers, sheet, reverse)
+    values = tuple(np.asarray(metric.fn(maps[k], sheets[0].centers)) for k in selected)
     # Stage 0 is the identity relative to itself in either direction, so its values are
     # all zero; it joins the pool only when it is the one stage drawn.
-    pool = [v for k, v in zip(stages, values, strict=True) if k != 0] or list(values)
-    norm = clipped_norm(pool, style.color_limit_quantile, metric.symmetric)
-    return (
-        tuple(sheets[k] for k in stages),
-        values,
-        tuple(labels[k] for k in stages),
-        norm,
-    )
-
-
-def _factor_ticks(
-    norm: Normalize, symmetric: bool
-) -> tuple[tuple[float, ...], tuple[str, ...]]:
-    r"""Choose the colorbar ticks of a metric that is the logarithm of a factor or a
-    ratio, from the range of `norm`.
-
-    The ticks are the factors of the 1–3–10 series ($10^k$ and $3 \cdot 10^k$ for
-    integer $k$) whose logarithms lie in `[norm.vmin, norm.vmax]`. If fewer than three
-    qualify, they are those of the 1–2–5 series instead; if fewer than two of those
-    qualify, they are the ticks of `MaxNLocator(5)` on the logarithmic axis inside the
-    range, labeled to two significant digits. Each tick sits at the logarithm of its
-    factor `v` and is labeled `×v` for a symmetric metric and `v` otherwise.
-
-    **Returns:**
-
-    The tick positions, in the units of `norm`, and their labels.
-
-    **Raises:**
-
-    `ValueError` if `norm` lacks an end.
-    """
-    lo, hi = norm.vmin, norm.vmax
-    if lo is None or hi is None:
-        raise ValueError(f"norm must have both ends set, got ({lo}, {hi}).")
-    decades = range(math.floor(lo / math.log(10)) - 1, math.ceil(hi / math.log(10)) + 2)
-    factors: list[float] = []
-    digits = "g"
-    for mantissas, minimum in (((1.0, 3.0), 3), ((1.0, 2.0, 5.0), 2)):
-        factors = [
-            m * 10.0**k
-            for k in decades
-            for m in mantissas
-            if lo <= math.log(m * 10.0**k) <= hi
-        ]
-        if len(factors) >= minimum:
-            break
-    else:
-        located = MaxNLocator(5).tick_values(lo, hi)
-        factors = [math.exp(t) for t in located if lo <= t <= hi]
-        digits = ".2g"
-    prefix = "×" if symmetric else ""
-    return (
-        tuple(math.log(v) for v in factors),
-        tuple(f"{prefix}{v:{digits}}" for v in factors),
+    pool = [v for k, v in zip(selected, values, strict=True) if k != 0] or list(values)
+    return _Stages(
+        sheets=tuple(sheets[k] for k in selected),
+        values=values,
+        labels=tuple(labels[k] for k in selected),
+        norm=clipped_norm(pool, style.color_limit_quantile, metric.symmetric),
     )
 
 
@@ -263,10 +230,13 @@ def _colorbar(
     style: SheetStyle,
 ) -> None:
     """Add one colorbar of `fill` at the right of `axes`, laid out by the colorbar
-    fields of `style`: ticked by `_factor_ticks` for a `log_scale` metric, and by
-    matplotlib's default ticks and labels otherwise."""
+    fields of `style`: ticked by `factor_ticks` for a `log_scale` metric, with a `×`
+    before each factor of a symmetric one, and by matplotlib's default ticks and labels
+    otherwise."""
     ticks, tick_labels = (
-        _factor_ticks(norm, metric.symmetric) if metric.log_scale else (None, None)
+        factor_ticks(norm, "×" if metric.symmetric else "")
+        if metric.log_scale
+        else (None, None)
     )
     add_colorbar(
         fig,
@@ -288,7 +258,7 @@ def plot_deformation(
     trajectories: Float[np.ndarray, "t q 2"] | Float[Array, "t q 2"],
     *,
     metric: CellMetric = AREA,
-    inverse: bool = False,
+    reverse: bool = False,
     box: Sequence[float] | None = None,
     curves: Sequence[Float[np.ndarray, "_ 2"]] = (),
     config: SheetConfig = SheetConfig(),
@@ -298,15 +268,18 @@ def plot_deformation(
     under every layer on the right, both filled by the metric of the whole map.
 
     Forward, the domain panel spans the box and the image panel the image's
-    `Sheet.limits`, with axes $x$, $y$ and $u$, $v$. With `inverse`, the pair is the
+    `Sheet.limits` padded by `style.limit_pad`, with axes $x$, $y$ and $u$, $v$. With
+    `reverse`, the pair is the
     forward pair reversed: the domain panel holds the deformed sheet over its
     `Sheet.limits`, with axes $u$, $v$, and the image panel the regular mesh over the
     box, with axes $x$, $y$; the fill is the metric of the inverse map at the deformed
     sheet. Both panels are at equal aspect and titled `"domain"` and `"image"`. One
     colorbar at the right shows the metric.
 
-    The inverse pair does not draw the pullback of a regular mesh in the image (base)
-    plane. That figure is built by hand: `sheet = Sheet(base_box, trajectories)`, then
+    The reversed pair differs from `stage_sheets(layers, sheet, inverse=True)`, which
+    pulls the given sheet back through the inverse layers: it does not draw the pullback
+    of a regular mesh in the image (base) plane. That figure is built by hand:
+    `sheet = Sheet(base_box, trajectories)`, then
     `stage_sheets(layers, sheet, inverse=True)`, each stage drawn by `draw_sheet`.
 
     **Arguments:**
@@ -315,7 +288,7 @@ def plot_deformation(
         them, such as the `transforms` of a `SequentialINN`.
     - `trajectories`: The trajectories to draw, each a polyline of `q` samples.
     - `metric`: The value that fills each cell.
-    - `inverse`: Whether to play the forward stages backward: from the deformed sheet,
+    - `reverse`: Whether to play the forward stages backward: from the deformed sheet,
         through the inverse layers last layer first, to the regular mesh on the box.
     - `box`: The box `(x_lo, y_lo, x_hi, y_hi)` of the domain; if `None`, the
         trajectories' bounding box padded by `config.box_pad`.
@@ -328,12 +301,12 @@ def plot_deformation(
     The figure: its axes are the domain panel, the image panel and the colorbar.
     """
     layers = _layers(transforms)
-    (reference, deformed), (_, values), _, norm = _stages(
+    drawn = _stages(
         layers,
         trajectories,
         (0, len(layers)),
         metric=metric,
-        inverse=inverse,
+        reverse=reverse,
         box=box,
         curves=curves,
         config=config,
@@ -341,13 +314,15 @@ def plot_deformation(
     )
     fig, axes = plt.subplots(1, 2, figsize=style.figsize_pair, layout="constrained")
     domain, image = axes
+    reference, deformed = drawn.sheets[0], drawn.sheets[-1]
+    values, norm = drawn.values[-1], drawn.norm
     fill = draw_sheet(domain, reference, values, norm, metric, style)
     draw_sheet(image, deformed, values, norm, metric, style)
-    # The regular mesh fills its box exactly; the deformed sheet gets the default pad.
-    set_limits(domain, reference.limits(pad=0.05 if inverse else 0.0))
-    set_limits(image, deformed.limits(pad=0.0 if inverse else 0.05))
+    # The regular mesh fills its box exactly; the deformed sheet gets `style.limit_pad`.
+    set_limits(domain, reference.limits(pad=style.limit_pad if reverse else 0.0))
+    set_limits(image, deformed.limits(pad=0.0 if reverse else style.limit_pad))
     data_axes, image_axes = ("$x$", "$y$"), ("$u$", "$v$")
-    if inverse:
+    if reverse:
         data_axes, image_axes = image_axes, data_axes
     for ax, title, (xlabel, ylabel) in [
         (domain, "domain", data_axes),
@@ -366,7 +341,7 @@ def plot_deformation_strip(
     *,
     stages: Sequence[int] | None = None,
     metric: CellMetric = AREA,
-    inverse: bool = False,
+    reverse: bool = False,
     box: Sequence[float] | None = None,
     curves: Sequence[Float[np.ndarray, "_ 2"]] = (),
     config: SheetConfig = SheetConfig(),
@@ -375,11 +350,11 @@ def plot_deformation_strip(
     """Draw a row of panels, one per selected stage of a bijection, each filled by the
     metric of the map from the domain to that stage.
 
-    Every panel spans the `sheet_limits` of the drawn stages at equal aspect and is
-    titled by its `stage_labels` entry, broken onto two lines at its first `" — "`;
-    only the leftmost carries the axis labels, $x$, $y$ forward and $u$, $v$ with
-    `inverse`, where stage 0 is the deformed sheet. The color range is pooled over the
-    drawn stages, and one colorbar at the right shows it.
+    Every panel spans the `sheet_limits` of the drawn stages, padded by
+    `style.limit_pad`, at equal aspect and is titled by its `stage_labels` entry, broken
+    onto two lines at its first `" — "`; only the leftmost carries the axis labels, $x$,
+    $y$ forward and $u$, $v$ with `reverse`, where stage 0 is the deformed sheet. The
+    color range is pooled over the drawn stages, and one colorbar at the right shows it.
 
     **Arguments:**
 
@@ -388,8 +363,9 @@ def plot_deformation_strip(
     - `trajectories`: The trajectories to draw.
     - `stages`: The stages to draw, from left to right, each in `0, …, len(layers)`;
         every stage if `None`.
-    - `metric`, `inverse`, `box`, `curves`, `config`, `style`: As in
-        `plot_deformation`; with `inverse`, stage `k` is forward stage `n − k` and the
+    - `metric`, `reverse`, `box`, `curves`, `config`, `style`: As in
+        `plot_deformation`; with `reverse`, stage `k` is forward stage `n − k`. Unlike
+        `stage_sheets(..., inverse=True)`, `reverse` does not pull a sheet back, and the
         pullback is drawn by hand as there.
 
     **Returns:**
@@ -401,18 +377,18 @@ def plot_deformation_strip(
     `ValueError` if `stages` is empty or names a stage out of range.
     """
     layers = _layers(transforms)
-    sheets, values, labels, norm = _stages(
+    drawn = _stages(
         layers,
         trajectories,
-        tuple(range(len(layers) + 1)) if stages is None else tuple(stages),
+        stages,
         metric=metric,
-        inverse=inverse,
+        reverse=reverse,
         box=box,
         curves=curves,
         config=config,
         style=style,
     )
-    count = len(sheets)
+    count = len(drawn.sheets)
     fig, axes = plt.subplots(
         1,
         count,
@@ -423,17 +399,17 @@ def plot_deformation_strip(
         squeeze=False,
     )
     panels = list(axes[0])
-    limits = sheet_limits(sheets)
+    limits = sheet_limits(drawn.sheets, pad=style.limit_pad)
     fills = [
-        draw_sheet(ax, sheet, value, norm, metric, style)
-        for ax, sheet, value in zip(panels, sheets, values, strict=True)
+        draw_sheet(ax, sheet, value, drawn.norm, metric, style)
+        for ax, sheet, value in zip(panels, drawn.sheets, drawn.values, strict=True)
     ]
-    for ax, label in zip(panels, labels, strict=True):
+    for ax, label in zip(panels, drawn.labels, strict=True):
         set_limits(ax, limits)
-        ax.set_title(label.replace(" — ", "\n", 1), fontsize=10)
-    panels[0].set_xlabel("$u$" if inverse else "$x$")
-    panels[0].set_ylabel("$v$" if inverse else "$y$")
-    _colorbar(fig, panels, fills[0], norm, metric, style)
+        ax.set_title(label.replace(" — ", "\n", 1), fontsize=style.label_fontsize)
+    panels[0].set_xlabel("$u$" if reverse else "$x$")
+    panels[0].set_ylabel("$v$" if reverse else "$y$")
+    _colorbar(fig, panels, fills[0], drawn.norm, metric, style)
     return fig
 
 
@@ -443,7 +419,7 @@ def animate_deformation(
     *,
     interval_ms: int = 1000,
     metric: CellMetric = AREA,
-    inverse: bool = False,
+    reverse: bool = False,
     box: Sequence[float] | None = None,
     curves: Sequence[Float[np.ndarray, "_ 2"]] = (),
     config: SheetConfig = SheetConfig(),
@@ -453,8 +429,9 @@ def animate_deformation(
     panel, stage 0 first.
 
     Each frame clears the panel and redraws its stage over the `sheet_limits` of every
-    stage, with the stage's label in a white box at the upper left. The colorbar at the
-    right of the panel is created once, from a color range pooled over every stage.
+    stage, padded by `style.limit_pad`, with the stage's label in a white box at the
+    upper left. The colorbar at the right of the panel is created once, from a color
+    range pooled over every stage.
 
     The caller saves the animation with the writer of their choice, such as a GIF by
     `PillowWriter`. An MP4 that a slide deck plays, at the default `interval_ms`, is
@@ -483,8 +460,9 @@ def animate_deformation(
         them.
     - `trajectories`: The trajectories to draw.
     - `interval_ms`: The time each frame is shown, in milliseconds.
-    - `metric`, `inverse`, `box`, `curves`, `config`, `style`: As in
-        `plot_deformation`; with `inverse`, the flipbook plays the forward one backward
+    - `metric`, `reverse`, `box`, `curves`, `config`, `style`: As in
+        `plot_deformation`; with `reverse`, the flipbook plays the forward one backward.
+        Unlike `stage_sheets(..., inverse=True)`, `reverse` does not pull a sheet back,
         and the pullback is drawn by hand as there.
 
     **Returns:**
@@ -492,31 +470,33 @@ def animate_deformation(
     The animation; its figure stays open until the caller closes it.
     """
     layers = _layers(transforms)
-    sheets, values, labels, norm = _stages(
+    drawn = _stages(
         layers,
         trajectories,
-        tuple(range(len(layers) + 1)),
+        None,
         metric=metric,
-        inverse=inverse,
+        reverse=reverse,
         box=box,
         curves=curves,
         config=config,
         style=style,
     )
-    limits = sheet_limits(sheets)
+    limits = sheet_limits(drawn.sheets, pad=style.limit_pad)
     fig, ax = plt.subplots(figsize=style.figsize_frame, layout="constrained")
 
     def draw(k: int) -> QuadMesh:
         ax.clear()
-        fill = draw_sheet(ax, sheets[k], values[k], norm, metric, style)
+        fill = draw_sheet(
+            ax, drawn.sheets[k], drawn.values[k], drawn.norm, metric, style
+        )
         set_limits(ax, limits)
         ax.text(
             0.015,
             0.975,
-            labels[k],
+            drawn.labels[k],
             transform=ax.transAxes,
             family="monospace",
-            fontsize=10,
+            fontsize=style.label_fontsize,
             ha="left",
             va="top",
             zorder=10,
@@ -526,11 +506,11 @@ def animate_deformation(
         )
         return fill
 
-    _colorbar(fig, [ax], draw(0), norm, metric, style)
+    _colorbar(fig, [ax], draw(0), drawn.norm, metric, style)
     return FuncAnimation(
         fig,
         lambda k: (draw(k),),
-        frames=len(sheets),
+        frames=len(drawn.sheets),
         interval=interval_ms,
         blit=False,
         repeat=False,

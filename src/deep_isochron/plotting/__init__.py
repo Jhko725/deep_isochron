@@ -27,7 +27,7 @@ from .isochrons import (
     plot_phase_comparison as plot_phase_comparison,
     plot_phase_field as plot_phase_field,
 )
-from .scales import clipped_norm as clipped_norm
+from .scales import clipped_norm as clipped_norm, factor_ticks as factor_ticks
 from .style import (
     add_colorbar as add_colorbar,
     colored_curve as colored_curve,

@@ -55,9 +55,8 @@ from deep_isochron.plotting.deformation import (
     stage_maps,
     stage_sheets,
 )
-from deep_isochron.plotting.deformation.figures import _factor_ticks
 from deep_isochron.plotting.deformation.sheet import _stage_sequence
-from deep_isochron.plotting.scales import clipped_norm
+from deep_isochron.plotting.scales import clipped_norm, factor_ticks
 from hypothesis import given
 from jaxtyping import Array, Float
 from matplotlib.animation import PillowWriter
@@ -394,7 +393,8 @@ def test_clipped_norm_rejects_a_bad_quantile():
 
 def test_plot_deformation_draws_both_panels(layers, trajectories):
     """At the default keywords: the domain and image panels and a colorbar, the domain
-    panel holding one fill and one halo'd line per trajectory."""
+    panel holding one fill and one halo'd line per trajectory. With `reverse`, the
+    domain panel holds the deformed sheet, in $u$, $v$."""
     fig = plot_deformation(layers, trajectories)
     assert len(fig.axes) == 3
     domain, image = fig.axes[:2]
@@ -403,6 +403,9 @@ def test_plot_deformation_draws_both_panels(layers, trajectories):
     halos = [line for line in domain.lines if line.get_path_effects()]
     assert len(halos) == len(trajectories)
     assert fig.axes[2].get_title(loc="right") == AREA.label
+    plt.close(fig)
+    fig = plot_deformation(layers, trajectories, reverse=True)
+    assert (fig.axes[0].get_xlabel(), fig.axes[0].get_ylabel()) == ("$u$", "$v$")
     plt.close(fig)
 
 
@@ -435,18 +438,18 @@ def test_add_colorbar_label_placement():
 def test_factor_ticks_rule():
     """A wide range is ticked by the 1–3–10 series, a range with fewer than three of
     those by the 1–2–5 series, and a range with fewer than two of those by at least two
-    located ticks inside it; each tick sits at its factor's logarithm, labeled with a
-    `×` only for a symmetric metric."""
-    ticks, labels = _factor_ticks(Normalize(-2.5, 2.5), symmetric=True)
+    located ticks inside it; each tick sits at its factor's logarithm, labeled by the
+    factor after the given prefix."""
+    ticks, labels = factor_ticks(Normalize(-2.5, 2.5), "×")
     assert labels == ("×0.1", "×0.3", "×1", "×3", "×10")
     np.testing.assert_allclose(
         ticks, np.log([0.1, 0.3, 1.0, 3.0, 10.0]), rtol=0.0, atol=TOL["identity"]
     )
-    ticks, labels = _factor_ticks(Normalize(-0.8, 0.8), symmetric=True)
+    ticks, labels = factor_ticks(Normalize(-0.8, 0.8), "×")
     assert labels == ("×0.5", "×1", "×2")
-    _, labels = _factor_ticks(Normalize(-0.8, 0.8), symmetric=False)
+    _, labels = factor_ticks(Normalize(-0.8, 0.8))
     assert labels == ("0.5", "1", "2")
-    ticks, labels = _factor_ticks(Normalize(-0.2, 0.2), symmetric=True)
+    ticks, labels = factor_ticks(Normalize(-0.2, 0.2), "×")
     assert len(ticks) >= 2 and len(labels) == len(ticks)
     assert all(-0.2 <= t <= 0.2 for t in ticks)
 
@@ -517,7 +520,8 @@ def _center_x(
 def test_draw_sheet_with_a_custom_metric(square_sheet):
     """A metric defined outside the package fills each cell with its value, repeated
     over the cell's sub-quads, in the metric's colormap blended over white; the mesh,
-    the circles and the extra curve are one line collection each."""
+    the circles and the extra curve are one line collection each. The blend of
+    `SheetStyle.tint` at the colormap's low end is the hand-blended literal."""
     metric = CellMetric(
         fn=_center_x,
         cmap=cc.cm.CET_L17,
@@ -541,6 +545,13 @@ def test_draw_sheet_with_a_custom_metric(square_sheet):
     )
     assert len([c for c in ax.collections if isinstance(c, LineCollection)]) == 3
     plt.close(fig)
+    two_colors = matplotlib.colors.ListedColormap([(0.2, 0.6, 1.0), (1.0, 1.0, 1.0)])
+    np.testing.assert_allclose(
+        SheetStyle(fill_alpha=0.25).tint(two_colors)(0.0),
+        (0.8, 0.9, 1.0, 1.0),
+        rtol=0.0,
+        atol=TOL["identity"],
+    )
 
 
 def test_resolve_colors_forms():

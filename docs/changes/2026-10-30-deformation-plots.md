@@ -157,6 +157,21 @@ Reversible: one `git revert` per commit; no data, hash or checkpoint changes. Th
   and the unit ranges of degenerate input; the strip test pins its norm to the pool of
   stage 2 alone; `test_resolve_colors_forms` on the public name; the new
   `test_sheet_limits_and_fill_values`.
+- `src/deep_isochron/plotting/deformation/figures.py` — `_stages` returns the private
+  `_Stages` record, takes `None` for every stage and pads the box with `_padded_box`;
+  `_start_marker`; the drawing literals read from `SheetStyle`; the figure keyword
+  `inverse` renamed `reverse`.
+- `src/deep_isochron/plotting/deformation/style.py` — `SheetStyle.tint`, and the
+  fields `extra_curve_color`, `extra_curve_width`, `marker_color`,
+  `marker_edge_color`, `marker_edge_width`, `label_fontsize` and `limit_pad` at the
+  former literals.
+- `src/deep_isochron/plotting/scales.py` — the public `factor_ticks`, moved from
+  `figures.py`'s `_factor_ticks`, with a label prefix in place of `symmetric`.
+- `src/deep_isochron/plotting/__init__.py` — `factor_ticks` exported.
+- `tests/test_plotting.py` — the tick test on the public `factor_ticks`; the pair
+  test's reversed axis labels; the custom-metric test's literal blend of
+  `SheetStyle.tint`.
+- `prototype_analysis.ipynb` — the three figure calls pass `reverse=True`.
 
 ## Design
 
@@ -175,6 +190,7 @@ The ledger of the change, in the order the commits will follow. Each item become
 7. Coworker's review of the FHN flipbook (2026-11-02): colorbar ticks by a 1–3–10 / 1–2–5 rule with a tunable layout; `inverse=True` plays the forward sequence backward from the deformed sheet; MP4 export at 24 fps with `imageio-ffmpeg` as the `video` extra — done.
 8. `curve_colors` as one color, a sequence or a `ListedColormap`; defaults `fill_alpha=0.5`, `curve_colors="0.1"` (Joon's pick of the style experiment, 2026-11-02); `SheetStyle` moved to `deformation/style.py` for the module limit — done.
 9. Review of units 5–8 (2026-11-30): anisotropy by max/min of the singular values; `clipped_norm` without the zero exclusion, the figures leaving the identity stage out of the pool; `resolve_colors` public in `plotting/style.py`; `SheetStyle.halo`; `Sheet.__init__` on two private builders; `Sheet.limits` and `Sheet.fill_values` — done.
+10. Clarity refactors (2026-11-30): `_stages` returns a private `_Stages` record, takes `stages=None` for all and pads the box with `_padded_box`; `factor_ticks` public in `plotting/scales.py`; `SheetStyle.tint`; `_start_marker`; the drawing literals as `SheetStyle` fields; the figure keyword `inverse` renamed `reverse` — done.
 
 The decisions, each with the alternative that was rejected:
 
@@ -210,12 +226,13 @@ The decisions, each with the alternative that was rejected:
   a rounded locator; `log_scale=False` keeps matplotlib's ticks. Rejected: a tick list
   on the metric (unit 7's `tick_values`), which crowded at log spacing once the list
   mixed the two series.
-- **`inverse=True` plays the forward sequence backward**: the sheet starts deformed
+- **`reverse=True` plays the forward sequence backward**: the sheet starts deformed
   and the inverse layers peel off last-first until the mesh is regular, with the fill
   relative to the deformed start (a coworker's request, 2026-11-02). Rejected: a
   regular mesh laid in the base plane and pulled back, which is the isochron picture
   and stays available through `Sheet` on a base-plane box with `stage_sheets(...,
-  inverse=True)`.
+  inverse=True)`. The keyword is `reverse` (renamed from `inverse` on 2026-11-30)
+  because `stage_sheets(..., inverse=True)` means the pullback.
 - **A tinted mesh is drawn opaque with the colormap pre-blended over white**, never
   with `alpha=`: under a real alpha the pixels on shared sub-quad edges are painted
   twice and show as seams.
@@ -346,3 +363,9 @@ None.
 | `src/deep_isochron/plotting/deformation/style.py` — `_curve_colors` removed, `SheetStyle.halo` | | |
 | `src/deep_isochron/plotting/deformation/sheet.py` — `_mesh_lines`, `_circles`, `Sheet.limits`, `Sheet.fill_values` | | |
 | `tests/test_plotting.py` — the clipped-norm, strip-pool, color-form and two-method tests | | |
+| `src/deep_isochron/plotting/deformation/figures.py` — `_Stages`, `_start_marker`, the style fields, `reverse` | | |
+| `src/deep_isochron/plotting/deformation/style.py` — `SheetStyle.tint` and seven drawing fields | | |
+| `src/deep_isochron/plotting/scales.py` — the public `factor_ticks` | | |
+| `src/deep_isochron/plotting/__init__.py` — `factor_ticks` exported | | |
+| `tests/test_plotting.py` — `factor_ticks`, the reversed pair's labels, the tint literal | | |
+| `prototype_analysis.ipynb` — the three calls on `reverse=True` | | |
