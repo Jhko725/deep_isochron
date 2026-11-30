@@ -1,6 +1,6 @@
 ---
 type: change
-status: landed 2026-11-30 (units 1–3, the review of 2026-10-31, units 5–8, the review of 2026-11-30 as unit 9); review of units 9 and 10 pending
+status: landed 2026-11-30 (units 1–3, the review of 2026-10-31, units 5–8, the review of 2026-11-30 as unit 9); review of units 9–11 pending
 updated: 2026-11-30
 ---
 
@@ -174,6 +174,19 @@ Reversible: one `git revert` per commit; no data, hash or checkpoint changes. Th
 - `prototype_analysis.ipynb` — the three figure calls pass `reverse=True`.
 - `docs/architecture.md` — the `plotting/` lines name `resolve_colors`, `factor_ticks`
   and `SheetStyle`'s `halo` and `tint`, public since units 9 and 10.
+- `src/deep_isochron/plotting/deformation/sheet.py` — `_stage_sequence` takes
+  `inverse` and `reverse`, both required, for the four combinations of direction and
+  playing order.
+- `src/deep_isochron/plotting/deformation/figures.py` — `inverse` beside `reverse` on
+  `_stages` and the three figures; `_plane_labels`, the axis labels of the first and
+  last stage from the plane each lies in; the `_Stages` docstring states why it is a
+  frozen dataclass.
+- `tests/test_plotting.py` — `test_stage_sequence_directions` replaces
+  `test_inverse_sequence_is_the_forward_reversed` and pins the pullback's last stage
+  against the composed inverse; the pair test checks the labels with `inverse` in
+  both playing orders.
+- `prototype_analysis.ipynb` — the two calls on latent trajectories pass
+  `inverse=True`.
 
 ## Design
 
@@ -193,6 +206,7 @@ The ledger of the change, in the order the commits will follow. Each item become
 8. `curve_colors` as one color, a sequence or a `ListedColormap`; defaults `fill_alpha=0.5`, `curve_colors="0.1"` (Joon's pick of the style experiment, 2026-11-02); `SheetStyle` moved to `deformation/style.py` for the module limit — done.
 9. Review of units 5–8 (2026-11-30): anisotropy by max/min of the singular values; `clipped_norm` without the zero exclusion, the figures leaving the identity stage out of the pool; `resolve_colors` public in `plotting/style.py`; `SheetStyle.halo`; `Sheet.__init__` on two private builders; `Sheet.limits` and `Sheet.fill_values` — done.
 10. Clarity refactors (2026-11-30): `_stages` returns a private `_Stages` record, takes `stages=None` for all and pads the box with `_padded_box`; `factor_ticks` public in `plotting/scales.py`; `SheetStyle.tint`; `_start_marker`; the drawing literals as `SheetStyle` fields; the figure keyword `inverse` renamed `reverse` — done.
+11. `inverse=True` on the three figures draws the pullback of a latent-plane sheet through the inverse layers, independent of `reverse` (2026-11-30); the `_Stages` record's docstring states why it is a frozen dataclass — done.
 
 The decisions, each with the alternative that was rejected:
 
@@ -230,10 +244,10 @@ The decisions, each with the alternative that was rejected:
   mixed the two series.
 - **`reverse=True` plays the forward sequence backward**: the sheet starts deformed
   and the inverse layers peel off last-first until the mesh is regular, with the fill
-  relative to the deformed start (a coworker's request, 2026-11-02). Rejected: a
-  regular mesh laid in the base plane and pulled back, which is the isochron picture
-  and stays available through `Sheet` on a base-plane box with `stage_sheets(...,
-  inverse=True)`. The keyword is `reverse` (renamed from `inverse` on 2026-11-30)
+  relative to the deformed start (a coworker's request, 2026-11-02). The pullback of a
+  regular mesh in the base plane is `inverse=True`, restored on 2026-11-30 as a second,
+  independent keyword: `inverse` chooses the map and `reverse` the playing order. The
+  keyword is `reverse` (renamed from `inverse` on 2026-11-30)
   because `stage_sheets(..., inverse=True)` means the pullback.
 - **A tinted mesh is drawn opaque with the colormap pre-blended over white**, never
   with `alpha=`: under a real alpha the pixels on shared sub-quad edges are painted
@@ -295,9 +309,6 @@ None.
 - The dense Jacobian views (a log|det J| heatmap on a fine grid, Tissot ellipses by
   linearization, the stretch-direction field) are a separate figure family, not
   started; `cell_jacobians` is the building block.
-- The isochron pullback picture (a regular mesh in the base plane pulled back through
-  the inverse layers) is reachable only through `Sheet` and `stage_sheets` by hand; a
-  figure function for it waits for the isochron work to ask.
 - The quantile clipping saturates on a trained map: the FHN flipbook's shrinking
   corners all read as the color limit from stage 6 on. `color_limit_quantile` is the
   knob; whether a per-stage range reads better is untried.
@@ -372,3 +383,7 @@ None.
 | `tests/test_plotting.py` — `factor_ticks`, the reversed pair's labels, the tint literal | | |
 | `prototype_analysis.ipynb` — the three calls on `reverse=True` | | |
 | `docs/architecture.md` — the public names of units 9 and 10 | | |
+| `src/deep_isochron/plotting/deformation/sheet.py` — `_stage_sequence` on `inverse` and `reverse` | | |
+| `src/deep_isochron/plotting/deformation/figures.py` — `inverse` on the three figures, `_plane_labels`, the `_Stages` docstring | | |
+| `tests/test_plotting.py` — `test_stage_sequence_directions`, the pair's labels under `inverse` | | |
+| `prototype_analysis.ipynb` — the two latent-trajectory calls on `inverse=True` | | |

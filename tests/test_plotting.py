@@ -394,7 +394,9 @@ def test_clipped_norm_rejects_a_bad_quantile():
 def test_plot_deformation_draws_both_panels(layers, trajectories):
     """At the default keywords: the domain and image panels and a colorbar, the domain
     panel holding one fill and one halo'd line per trajectory. With `reverse`, the
-    domain panel holds the deformed sheet, in $u$, $v$."""
+    domain panel holds the deformed sheet, in $u$, $v$. With `inverse`, the domain panel
+    holds the regular latent sheet, in $u$, $v$, and the image panel its pullback, in
+    $x$, $y$; with both, the reverse."""
     fig = plot_deformation(layers, trajectories)
     assert len(fig.axes) == 3
     domain, image = fig.axes[:2]
@@ -407,6 +409,13 @@ def test_plot_deformation_draws_both_panels(layers, trajectories):
     fig = plot_deformation(layers, trajectories, reverse=True)
     assert (fig.axes[0].get_xlabel(), fig.axes[0].get_ylabel()) == ("$u$", "$v$")
     plt.close(fig)
+    for reverse, expected in [
+        (False, [("$u$", "$v$"), ("$x$", "$y$")]),
+        (True, [("$x$", "$y$"), ("$u$", "$v$")]),
+    ]:
+        fig = plot_deformation(layers, trajectories, inverse=True, reverse=reverse)
+        assert [(ax.get_xlabel(), ax.get_ylabel()) for ax in fig.axes[:2]] == expected
+        plt.close(fig)
 
 
 def test_add_colorbar_label_placement():
@@ -454,13 +463,18 @@ def test_factor_ticks_rule():
     assert all(-0.2 <= t <= 0.2 for t in ticks)
 
 
-def test_inverse_sequence_is_the_forward_reversed(square_sheet, layers):
-    """Inverted, the stage sequence is the forward sheets in reverse order, leaf by
-    leaf, and the area metric at its last stage, evaluated at the deformed sheet's
+def test_stage_sequence_directions(square_sheet, layers):
+    """Reversed, the forward stage sequence is the forward sheets in reverse order, leaf
+    by leaf, and the area metric at its last stage, evaluated at the deformed sheet's
     centers, is the negated forward metric of the same cells: the log area factor of an
-    inverse is the negative."""
-    forward, forward_maps, _ = _stage_sequence(layers, square_sheet, inverse=False)
-    sheets, maps, labels = _stage_sequence(layers, square_sheet, inverse=True)
+    inverse is the negative. Inverted, the last stage is the sheet mapped by the
+    composed inverse, and the labels are the inverted ones."""
+    forward, forward_maps, _ = _stage_sequence(
+        layers, square_sheet, inverse=False, reverse=False
+    )
+    sheets, maps, labels = _stage_sequence(
+        layers, square_sheet, inverse=False, reverse=True
+    )
     assert len(sheets) == len(forward) == len(labels) == len(layers) + 1
     for actual, desired in zip(sheets, stage_sheets(layers, square_sheet)[::-1]):
         for a, d in zip(jax.tree.leaves(actual), jax.tree.leaves(desired), strict=True):
@@ -473,6 +487,15 @@ def test_inverse_sequence_is_the_forward_reversed(square_sheet, layers):
         rtol=0.0,
         atol=TOL["cell_metric_affine"],
     )
+    pulled, _, pulled_labels = _stage_sequence(
+        layers, square_sheet, inverse=True, reverse=False
+    )
+    _assert_sheets_close(
+        pulled[-1],
+        square_sheet.map(SequentialINN(layers).inverse),
+        TOL["jit_eager"],
+    )
+    assert pulled_labels == stage_labels(layers, inverse=True)
 
 
 def test_plot_deformation_strip_stages(layers, trajectories):

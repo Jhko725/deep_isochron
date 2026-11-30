@@ -10,8 +10,8 @@ the map if it wants. `stage_sheets` maps a sheet through a sequence of layers,
 `stage_maps` gives the composed map of each stage, and `stage_labels` names the
 stages. `cell_jacobians` evaluates a map's Jacobian at the cell centers, which is what
 the metrics of `metrics.py` color the cells by, and `sheet_limits` gives the box that
-every stage fits in. The private `_stage_sequence` gives the figures their stages,
-played backward when inverted.
+every stage fits in. The private `_stage_sequence` gives the figures their stages, in
+either direction and in either playing order.
 
 The design and its decisions are in `docs/changes/2026-10-30-deformation-plots.md`.
 """
@@ -321,35 +321,45 @@ def stage_labels(
 
 
 def _stage_sequence(
-    layers: Sequence[AbstractBijection], sheet: Sheet, inverse: bool
+    layers: Sequence[AbstractBijection], sheet: Sheet, inverse: bool, reverse: bool
 ) -> tuple[
     tuple[Sheet, ...],
     tuple[Callable[[Float[Array, " 2"]], Float[Array, " 2"]], ...],
     tuple[str, ...],
 ]:
     """The sheets, the composed maps from stage 0 and the labels of every stage that a
-    figure draws, for `sheet` on the data box.
+    figure draws, for the regular `sheet`.
 
-    Forward, the stages are `stage_sheets(layers, sheet)` with their `stage_maps` and
-    `stage_labels`. Inverted, they are the forward stages played backward: stage `k` is
-    forward stage `n − k` for `n` layers, so the sequence starts from the deformed sheet
-    and ends on `sheet`. Its maps are `stage_maps(layers, inverse=True)`, which take the
-    deformed sheet to each stage, so a metric evaluated at the deformed sheet's centers
-    is relative to the deformed start: a cell that the forward map compresses ×0.1
-    reads ×10 at the end of the inverse sequence.
+    `inverse` chooses the map and `reverse` the playing order, and the two combine:
+
+    - Neither: the stages are `stage_sheets(layers, sheet)`, with their `stage_maps`
+        and `stage_labels`, from `sheet` on the data box to its image.
+    - `inverse`: the stages are `stage_sheets(layers, sheet, inverse=True)`, the
+        pullback of `sheet` on a latent-plane box through the inverse layers, last
+        layer first, with the inverted maps and labels.
+    - `reverse`: the stages of the same direction played backward. Stage `k` is stage
+        `n − k` of that direction for `n` layers, so the sequence starts from the
+        deformed sheet and ends on `sheet`. Undoing the stages one by one from the
+        deformed end applies the maps of the opposite direction in order, so the maps
+        and labels are `stage_maps(layers, not inverse)` and
+        `stage_labels(layers, not inverse)`.
+
+    The maps take stage 0 to each stage, so a metric evaluated at stage 0's centers is
+    relative to the first drawn stage: with `reverse` alone, a cell that the forward
+    map compresses ×0.1 reads ×10 at the end of the sequence.
 
     **Returns:**
 
     `len(layers) + 1` sheets, maps and labels.
     """
-    forward = stage_sheets(layers, sheet)
-    if inverse:
+    sheets = stage_sheets(layers, sheet, inverse)
+    if reverse:
         return (
-            forward[::-1],
-            stage_maps(layers, inverse=True),
-            stage_labels(layers, inverse=True),
+            sheets[::-1],
+            stage_maps(layers, not inverse),
+            stage_labels(layers, not inverse),
         )
-    return forward, stage_maps(layers), stage_labels(layers)
+    return sheets, stage_maps(layers, inverse), stage_labels(layers, inverse)
 
 
 def cell_jacobians(

@@ -7,10 +7,11 @@ metric, a `SheetConfig` and a `SheetStyle`. Each builds the `Sheet`, maps it thr
 stages, evaluates the metric from each stage's composed map at the cell centers and
 pools the drawn stages, the identity stage 0 left out, into one `clipped_norm`, so
 every panel of a figure shares one colorbar, ticked from the range by a 1–3–10 or
-1–2–5 rule. With `reverse=True` each figure plays the forward stages backward, from
-the deformed sheet to the regular mesh. `draw_sheet` draws one sheet on an axes, for a
-custom figure or a metric defined outside the package; a `SheetStyle` holds the drawing
-constants.
+1–2–5 rule. With `inverse=True` each figure draws the pullback of a regular sheet in
+the latent plane through the inverse layers, and with `reverse=True` it plays its
+stages backward, from the deformed sheet to the regular one; the two combine.
+`draw_sheet` draws one sheet on an axes, for a custom figure or a metric defined
+outside the package; a `SheetStyle` holds the drawing constants.
 
 The design and its decisions are in `docs/changes/2026-10-30-deformation-plots.md`.
 """
@@ -159,6 +160,10 @@ class _Stages:
     - `values`: The metric's value of each cell of each stage, indexed `[iy, ix]`.
     - `labels`: The `stage_labels` entry of each stage.
     - `norm`: The color range pooled over the stages.
+
+    A frozen dataclass, not an `eqx.Module`: it never enters JAX tracing and also
+    carries strings and a matplotlib `Normalize`, so the `Sheet`s it holds are the one
+    exception to NumPy-only leaves.
     """
 
     sheets: tuple[Sheet, ...]
@@ -173,6 +178,7 @@ def _stages(
     stages: Sequence[int] | None,
     *,
     metric: CellMetric,
+    inverse: bool,
     reverse: bool,
     box: Sequence[float] | None,
     curves: Sequence[Float[np.ndarray, "_ 2"]],
@@ -184,9 +190,10 @@ def _stages(
     range pooled over them.
 
     With `box` `None`, the box is the bounding box of `trajectories` padded by
-    `config.box_pad` of its extent on each side. The sequence of stages is
-    `_stage_sequence(layers, sheet, reverse)`, and the value of stage `k` is the metric
-    of its composed map `k` at the cell centers of its stage 0.
+    `config.box_pad` of its extent on each side; with `inverse`, `box` and
+    `trajectories` lie in the latent plane. The sequence of stages is
+    `_stage_sequence(layers, sheet, inverse, reverse)`, and the value of stage `k` is
+    the metric of its composed map `k` at the cell centers of its stage 0.
 
     **Returns:**
 
@@ -208,7 +215,7 @@ def _stages(
     if box is None:
         box = _padded_box(np.asarray(trajectories).reshape(-1, 2), config.box_pad)
     sheet = Sheet(box, trajectories, curves=curves, config=config)
-    sheets, maps, labels = _stage_sequence(layers, sheet, reverse)
+    sheets, maps, labels = _stage_sequence(layers, sheet, inverse, reverse)
     values = tuple(np.asarray(metric.fn(maps[k], sheets[0].centers)) for k in selected)
     # Stage 0 is the identity relative to itself in either direction, so its values are
     # all zero; it joins the pool only when it is the one stage drawn.
@@ -219,6 +226,21 @@ def _stages(
         labels=tuple(labels[k] for k in selected),
         norm=clipped_norm(pool, style.color_limit_quantile, metric.symmetric),
     )
+
+
+def _plane_labels(
+    inverse: bool, reverse: bool
+) -> tuple[tuple[str, str], tuple[str, str]]:
+    """The axis labels of the first and the last stage of a sequence.
+
+    The regular sheet lies in the data plane, $x$, $y$, and in the latent plane, $u$,
+    $v$, with `inverse`; the deformed sheet lies in the other plane. The first stage is
+    the regular sheet unless `reverse`.
+    """
+    regular, deformed = ("$x$", "$y$"), ("$u$", "$v$")
+    if inverse:
+        regular, deformed = deformed, regular
+    return (deformed, regular) if reverse else (regular, deformed)
 
 
 def _colorbar(
@@ -258,6 +280,7 @@ def plot_deformation(
     trajectories: Float[np.ndarray, "t q 2"] | Float[Array, "t q 2"],
     *,
     metric: CellMetric = AREA,
+    inverse: bool = False,
     reverse: bool = False,
     box: Sequence[float] | None = None,
     curves: Sequence[Float[np.ndarray, "_ 2"]] = (),
@@ -267,20 +290,14 @@ def plot_deformation(
     """Draw the domain | image pair of a bijection: the sheet on the left, its image
     under every layer on the right, both filled by the metric of the whole map.
 
-    Forward, the domain panel spans the box and the image panel the image's
-    `Sheet.limits` padded by `style.limit_pad`, with axes $x$, $y$ and $u$, $v$. With
-    `reverse`, the pair is the
-    forward pair reversed: the domain panel holds the deformed sheet over its
-    `Sheet.limits`, with axes $u$, $v$, and the image panel the regular mesh over the
-    box, with axes $x$, $y$; the fill is the metric of the inverse map at the deformed
-    sheet. Both panels are at equal aspect and titled `"domain"` and `"image"`. One
-    colorbar at the right shows the metric.
-
-    The reversed pair differs from `stage_sheets(layers, sheet, inverse=True)`, which
-    pulls the given sheet back through the inverse layers: it does not draw the pullback
-    of a regular mesh in the image (base) plane. That figure is built by hand:
-    `sheet = Sheet(base_box, trajectories)`, then
-    `stage_sheets(layers, sheet, inverse=True)`, each stage drawn by `draw_sheet`.
+    The domain panel holds the first stage of the sequence and the image panel the
+    last. The regular sheet spans the box exactly, and the deformed sheet spans its
+    `Sheet.limits` padded by `style.limit_pad`. Each panel's axes are those of its
+    plane: $x$, $y$ for the data plane and $u$, $v$ for the latent plane. By default
+    the domain panel holds the regular sheet in the data plane; with `reverse` the pair
+    is swapped, and the fill is the metric of the opposite map at the deformed sheet.
+    Both panels are at equal aspect and titled `"domain"` and `"image"`. One colorbar
+    at the right shows the metric.
 
     **Arguments:**
 
@@ -288,10 +305,15 @@ def plot_deformation(
         them, such as the `transforms` of a `SequentialINN`.
     - `trajectories`: The trajectories to draw, each a polyline of `q` samples.
     - `metric`: The value that fills each cell.
-    - `reverse`: Whether to play the forward stages backward: from the deformed sheet,
-        through the inverse layers last layer first, to the regular mesh on the box.
-    - `box`: The box `(x_lo, y_lo, x_hi, y_hi)` of the domain; if `None`, the
-        trajectories' bounding box padded by `config.box_pad`.
+    - `inverse`: Whether to draw the pullback: the sheet is built on `box` in the
+        latent plane and pulled back through the inverse layers, last layer first; pass
+        latent-plane trajectories.
+    - `reverse`: Whether to play the stages backward, from the deformed sheet to the
+        regular one. `inverse` and `reverse` are independent, and all four
+        combinations are allowed.
+    - `box`: The box `(x_lo, y_lo, x_hi, y_hi)` of the regular sheet, in the latent
+        plane with `inverse`; if `None`, the trajectories' bounding box padded by
+        `config.box_pad`.
     - `curves`: Extra polylines to draw, such as isochrons.
     - `config`: The resolution of the sheet.
     - `style`: The drawing constants.
@@ -306,6 +328,7 @@ def plot_deformation(
         trajectories,
         (0, len(layers)),
         metric=metric,
+        inverse=inverse,
         reverse=reverse,
         box=box,
         curves=curves,
@@ -321,12 +344,10 @@ def plot_deformation(
     # The regular mesh fills its box exactly; the deformed sheet gets `style.limit_pad`.
     set_limits(domain, reference.limits(pad=style.limit_pad if reverse else 0.0))
     set_limits(image, deformed.limits(pad=0.0 if reverse else style.limit_pad))
-    data_axes, image_axes = ("$x$", "$y$"), ("$u$", "$v$")
-    if reverse:
-        data_axes, image_axes = image_axes, data_axes
+    first_axes, last_axes = _plane_labels(inverse, reverse)
     for ax, title, (xlabel, ylabel) in [
-        (domain, "domain", data_axes),
-        (image, "image", image_axes),
+        (domain, "domain", first_axes),
+        (image, "image", last_axes),
     ]:
         ax.set_title(title)
         ax.set_xlabel(xlabel)
@@ -341,6 +362,7 @@ def plot_deformation_strip(
     *,
     stages: Sequence[int] | None = None,
     metric: CellMetric = AREA,
+    inverse: bool = False,
     reverse: bool = False,
     box: Sequence[float] | None = None,
     curves: Sequence[Float[np.ndarray, "_ 2"]] = (),
@@ -352,9 +374,10 @@ def plot_deformation_strip(
 
     Every panel spans the `sheet_limits` of the drawn stages, padded by
     `style.limit_pad`, at equal aspect and is titled by its `stage_labels` entry, broken
-    onto two lines at its first `" — "`; only the leftmost carries the axis labels, $x$,
-    $y$ forward and $u$, $v$ with `reverse`, where stage 0 is the deformed sheet. The
-    color range is pooled over the drawn stages, and one colorbar at the right shows it.
+    onto two lines at its first `" — "`; only the leftmost carries the axis labels,
+    those of the plane of the sequence's first stage, as in `plot_deformation`. The
+    color range is pooled over the drawn stages, and one colorbar at the right shows
+    it.
 
     **Arguments:**
 
@@ -363,10 +386,13 @@ def plot_deformation_strip(
     - `trajectories`: The trajectories to draw.
     - `stages`: The stages to draw, from left to right, each in `0, …, len(layers)`;
         every stage if `None`.
-    - `metric`, `reverse`, `box`, `curves`, `config`, `style`: As in
-        `plot_deformation`; with `reverse`, stage `k` is forward stage `n − k`. Unlike
-        `stage_sheets(..., inverse=True)`, `reverse` does not pull a sheet back, and the
-        pullback is drawn by hand as there.
+    - `metric`, `box`, `curves`, `config`, `style`: As in `plot_deformation`.
+    - `inverse`: Whether to draw the pullback: the sheet is built on `box` in the
+        latent plane and pulled back through the inverse layers, last layer first; pass
+        latent-plane trajectories.
+    - `reverse`: Whether to play the stages backward, from the deformed sheet to the
+        regular one; stage `k` is then stage `n − k` of the direction played.
+        `inverse` and `reverse` are independent.
 
     **Returns:**
 
@@ -382,6 +408,7 @@ def plot_deformation_strip(
         trajectories,
         stages,
         metric=metric,
+        inverse=inverse,
         reverse=reverse,
         box=box,
         curves=curves,
@@ -407,8 +434,9 @@ def plot_deformation_strip(
     for ax, label in zip(panels, drawn.labels, strict=True):
         set_limits(ax, limits)
         ax.set_title(label.replace(" — ", "\n", 1), fontsize=style.label_fontsize)
-    panels[0].set_xlabel("$u$" if reverse else "$x$")
-    panels[0].set_ylabel("$v$" if reverse else "$y$")
+    (xlabel, ylabel), _ = _plane_labels(inverse, reverse)
+    panels[0].set_xlabel(xlabel)
+    panels[0].set_ylabel(ylabel)
     _colorbar(fig, panels, fills[0], drawn.norm, metric, style)
     return fig
 
@@ -419,6 +447,7 @@ def animate_deformation(
     *,
     interval_ms: int = 1000,
     metric: CellMetric = AREA,
+    inverse: bool = False,
     reverse: bool = False,
     box: Sequence[float] | None = None,
     curves: Sequence[Float[np.ndarray, "_ 2"]] = (),
@@ -460,10 +489,12 @@ def animate_deformation(
         them.
     - `trajectories`: The trajectories to draw.
     - `interval_ms`: The time each frame is shown, in milliseconds.
-    - `metric`, `reverse`, `box`, `curves`, `config`, `style`: As in
-        `plot_deformation`; with `reverse`, the flipbook plays the forward one backward.
-        Unlike `stage_sheets(..., inverse=True)`, `reverse` does not pull a sheet back,
-        and the pullback is drawn by hand as there.
+    - `metric`, `box`, `curves`, `config`, `style`: As in `plot_deformation`.
+    - `inverse`: Whether to draw the pullback: the sheet is built on `box` in the
+        latent plane and pulled back through the inverse layers, last layer first; pass
+        latent-plane trajectories.
+    - `reverse`: Whether to play the stages backward, from the deformed sheet to the
+        regular one. `inverse` and `reverse` are independent.
 
     **Returns:**
 
@@ -475,6 +506,7 @@ def animate_deformation(
         trajectories,
         None,
         metric=metric,
+        inverse=inverse,
         reverse=reverse,
         box=box,
         curves=curves,
