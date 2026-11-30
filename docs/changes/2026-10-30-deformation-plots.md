@@ -1,6 +1,6 @@
 ---
 type: change
-status: landed 2026-11-30 (units 1–3, the review of 2026-10-31, units 5–8, the review of 2026-11-30 as unit 9); review of unit 9 pending
+status: landed 2026-11-30 (units 1–3, the review of 2026-10-31, units 5–8, the review of 2026-11-30 as unit 9); review of units 9 and 10 pending
 updated: 2026-11-30
 ---
 
@@ -172,6 +172,8 @@ Reversible: one `git revert` per commit; no data, hash or checkpoint changes. Th
   test's reversed axis labels; the custom-metric test's literal blend of
   `SheetStyle.tint`.
 - `prototype_analysis.ipynb` — the three figure calls pass `reverse=True`.
+- `docs/architecture.md` — the `plotting/` lines name `resolve_colors`, `factor_ticks`
+  and `SheetStyle`'s `halo` and `tint`, public since units 9 and 10.
 
 ## Design
 
@@ -369,3 +371,4 @@ None.
 | `src/deep_isochron/plotting/__init__.py` — `factor_ticks` exported | | |
 | `tests/test_plotting.py` — `factor_ticks`, the reversed pair's labels, the tint literal | | |
 | `prototype_analysis.ipynb` — the three calls on `reverse=True` | | |
+| `docs/architecture.md` — the public names of units 9 and 10 | | |

@@ -193,7 +193,8 @@ deep_isochron
 │                            Experiment.from_config(cfg, run_dir); train = Experiment.from_config().train();
 │                            load_run / load_model (template= for hand-built models)
 ├── plotting/                matplotlib style (configure_rcparams), colored_curve,
-│   │                        set_limits, add_colorbar (style.py); clipped_norm (scales.py)
+│   │                        resolve_colors, set_limits, add_colorbar (style.py);
+│   │                        clipped_norm, factor_ticks (scales.py)
 │   ├── trajectories.py      plot_source_trajectories
 │   ├── isochrons.py         plot_phase_field (a field panel, isochrons as white curves);
 │   │                        plot_phase_comparison (reference, learned, aligned residual);
@@ -207,8 +208,8 @@ deep_isochron
 │       │                    sheet_limits
 │       ├── metrics.py       CellMetric(fn, cmap, symmetric, label, log_scale); AREA
 │       │                    (log|det J|), ANISOTROPY (log σmax/σmin)
-│       ├── style.py         SheetStyle (fill, mesh, curves, colorbar, figure sizes,
-│       │                    color_limit_quantile)
+│       ├── style.py         SheetStyle (fill, mesh, curves, marker, colorbar, figure
+│       │                    sizes, color_limit_quantile) · halo · tint
 │       └── figures.py       draw_sheet; plot_deformation (domain | image),
 │                            plot_deformation_strip (stages), animate_deformation
 │                            (flipbook; MP4 save call in the docstring)
