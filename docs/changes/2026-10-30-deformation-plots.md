@@ -287,31 +287,31 @@ None.
 | `src/deep_isochron/plotting/deformation.py` — the strip, the animation, and the pair's titles and axis labels | See complaints above. | To be discussed. |
 | `src/deep_isochron/plotting/__init__.py` — the deformation exports | Simple change. | None |
 | `tests/test_plotting.py` — the three tests of the strip and the animation | Skippig for now since the plotting functions will need a overhaul. | None for now. |
-| `src/deep_isochron/plotting/deformation/sheet.py` — `SheetConfig`, `Sheet`, the stages, `cell_jacobians`, `sheet_limits` | | |
-| `src/deep_isochron/plotting/deformation/metrics.py` — `CellMetric`, `AREA`, `ANISOTROPY` | | |
-| `src/deep_isochron/plotting/deformation/__init__.py` — the subpackage docstring and re-exports | | |
-| `src/deep_isochron/plotting/scales.py` — `clipped_norm` | | |
-| `src/deep_isochron/plotting/sheet.py` — deleted | | |
-| `src/deep_isochron/plotting/deformation.py` — deleted | | |
-| `src/deep_isochron/plotting/__init__.py` — the subpackage exports and `clipped_norm` | | |
-| `tests/test_plotting.py` — the twelve tests of the sheet, metrics, stages and clipped norm | | |
-| `tests/helpers.py` — `TOL["cell_metric_affine"]` | | |
+| `src/deep_isochron/plotting/deformation/sheet.py` — `SheetConfig`, `Sheet`, the stages, `cell_jacobians`, `sheet_limits` | Looks good. Wondering if one could make Sheet.__init__ easier to read, but not a big concern. | To be discussed. |
+| `src/deep_isochron/plotting/deformation/metrics.py` — `CellMetric`, `AREA`, `ANISOTROPY` | For log anisotropy, are the singular values from jax.numpy.linalg.svd ordered? | To be discussed. |
+| `src/deep_isochron/plotting/deformation/__init__.py` — the subpackage docstring and re-exports | Confirmed | None |
+| `src/deep_isochron/plotting/scales.py` — `clipped_norm` | Why are we checking for the case where all values are zero? | To be discussed. |
+| `src/deep_isochron/plotting/sheet.py` — deleted | Confirmed | None |
+| `src/deep_isochron/plotting/deformation.py` — deleted | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the subpackage exports and `clipped_norm` | Confirmed | None |
+| `tests/test_plotting.py` — the twelve tests of the sheet, metrics, stages and clipped norm | Confirmed | None |
+| `tests/helpers.py` — `TOL["cell_metric_affine"]` | Confirmed | None |
 | `src/deep_isochron/plotting/deformation/figures.py` — `SheetStyle`, `draw_sheet` and the three figures on `transforms` and `trajectories` | | |
 | `src/deep_isochron/plotting/style.py` — `set_limits` and `add_colorbar` | | |
-| `src/deep_isochron/plotting/deformation/__init__.py` — the figure re-exports | | |
-| `src/deep_isochron/plotting/__init__.py` — the figure names and the two helpers exported | | |
-| `tests/test_plotting.py` — the five figure and helper tests | | |
-| `prototype_analysis.ipynb` — the three cells on the new API | | |
-| `src/deep_isochron/plotting/deformation/metrics.py` — the `AREA` ticks | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — the tick rule, the colorbar layout fields, the inverse played backward, the MP4 save call | | |
-| `src/deep_isochron/plotting/deformation/sheet.py` — `_stage_sequence` | | |
-| `src/deep_isochron/plotting/deformation/metrics.py` — `tick_values` removed, `log_scale` | | |
-| `src/deep_isochron/plotting/style.py` — the `add_colorbar` layout arguments | | |
-| `tests/test_plotting.py` — the tick, inverse and colorbar label tests | | |
-| `pyproject.toml` — the `video` extra | | |
-| `uv.lock` — the `video` extra | | |
-| `CLAUDE.md` — the MP4 export fact | | |
-| `src/deep_isochron/plotting/deformation/style.py` — `SheetStyle` moved, `curve_colors` forms and defaults, `_curve_colors` | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — `SheetStyle` imported, `draw_sheet` on `_curve_colors` | | |
-| `src/deep_isochron/plotting/deformation/__init__.py` — `SheetStyle` from `.style` | | |
-| `tests/test_plotting.py` — `test_curve_colors_forms`, the explicit `fill_alpha` | | |
+| `src/deep_isochron/plotting/deformation/__init__.py` — the figure re-exports | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the figure names and the two helpers exported | Confirmed | None |
+| `tests/test_plotting.py` — the five figure and helper tests | Confirmed | None |
+| `prototype_analysis.ipynb` — the three cells on the new API | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/metrics.py` — the `AREA` ticks | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/figures.py` — the tick rule, the colorbar layout fields, the inverse played backward, the MP4 save call | Wondering if the code could be made easier to read by, e.g., defining ergonomic methods on the Sheet class, but not a big concern. | To be discussed. |
+| `src/deep_isochron/plotting/deformation/sheet.py` — `_stage_sequence` | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/metrics.py` — `tick_values` removed, `log_scale` | Confirmed | None |
+| `src/deep_isochron/plotting/style.py` — the `add_colorbar` layout arguments | Minor, but could make a  path_effects property on SheetStyle, which would replace the halo construction in draw_sheet. | To be discussed. |
+| `tests/test_plotting.py` — the tick, inverse and colorbar label tests | Confirmed | None |
+| `pyproject.toml` — the `video` extra | Confirmed | None |
+| `uv.lock` — the `video` extra | Confirmed | None |
+| `CLAUDE.md` — the MP4 export fact | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/style.py` — `SheetStyle` moved, `curve_colors` forms and defaults, `_curve_colors` | Confirmed. Why is _curve_colors private though? Seems like it would be reused here and there, no? | To be discussed. |
+| `src/deep_isochron/plotting/deformation/figures.py` — `SheetStyle` imported, `draw_sheet` on `_curve_colors` | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/__init__.py` — `SheetStyle` from `.style` | Confirmed | None |
+| `tests/test_plotting.py` — `test_curve_colors_forms`, the explicit `fill_alpha` | Confirmed | None |
