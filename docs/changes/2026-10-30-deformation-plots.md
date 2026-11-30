@@ -296,8 +296,8 @@ None.
 | `src/deep_isochron/plotting/__init__.py` — the subpackage exports and `clipped_norm` | Confirmed | None |
 | `tests/test_plotting.py` — the twelve tests of the sheet, metrics, stages and clipped norm | Confirmed | None |
 | `tests/helpers.py` — `TOL["cell_metric_affine"]` | Confirmed | None |
-| `src/deep_isochron/plotting/deformation/figures.py` — `SheetStyle`, `draw_sheet` and the three figures on `transforms` and `trajectories` | | |
-| `src/deep_isochron/plotting/style.py` — `set_limits` and `add_colorbar` | | |
+| `src/deep_isochron/plotting/deformation/figures.py` — `SheetStyle`, `draw_sheet` and the three figures on `transforms` and `trajectories` | Confirmed | None |
+| `src/deep_isochron/plotting/style.py` — `set_limits` and `add_colorbar` | Confirmed | None |
 | `src/deep_isochron/plotting/deformation/__init__.py` — the figure re-exports | Confirmed | None |
 | `src/deep_isochron/plotting/__init__.py` — the figure names and the two helpers exported | Confirmed | None |
 | `tests/test_plotting.py` — the five figure and helper tests | Confirmed | None |
