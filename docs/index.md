@@ -99,3 +99,4 @@ Numbers are allocated when a branch is cut, so merge order can leave a temporary
 | `phase-turns` | [`2026-10-30-phase-turns.md`](changes/2026-10-30-phase-turns.md) |
 | `auto-docs` | [`2026-10-30-auto-docs.md`](changes/2026-10-30-auto-docs.md) |
 | `deformation-plots` | [`2026-10-30-deformation-plots.md`](changes/2026-10-30-deformation-plots.md) |
+| `manuscript-plan` | [`2026-12-03-manuscript-plan.md`](changes/2026-12-03-manuscript-plan.md) |
