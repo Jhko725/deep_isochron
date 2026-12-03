@@ -110,6 +110,20 @@ the new formulas.
   points at the old commit until `git add paper` records the new one.
 - **Nothing is generated into `paper/` yet.** Figures and settings tables written from
   this repository into the manuscript are a later step.
+- **Follow-up: one bibliography for both repositories.** Agreed on 2026-12-03, to
+  build once `conventions-sync` has merged, since `docs/references.bib` exists only
+  there. Its entry keys already have the form of the manuscript's (`langfield2014`).
+  - `docs/references.bib` is the source, because the reference check runs in CI, which
+    cannot see the private submodule.
+  - A `just` recipe copies it to `paper/references.bib`, which nobody edits in Overleaf.
+    The copy step strips the "not verified" notes, or the flagged entries are verified
+    first, since BibTeX would print the notes in the reference list.
+  - The manuscript gets a second file, `extra.bib`, for entries added while writing, and
+    cites both files. Its entries are promoted into the source from time to time. The
+    manuscript's entries that the source lacks, such as `hannam2024` and `lusch2018`,
+    start there.
+  - A check compares the two copies when the submodule is checked out and skips when
+    it is not.
 - **The stacked branches append to the same table of `docs/index.md`.** Each takes one
   conflict of the keep-both kind when this branch reaches it through `master`.
 
