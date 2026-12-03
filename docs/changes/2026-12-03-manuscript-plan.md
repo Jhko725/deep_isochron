@@ -17,8 +17,12 @@ published paper with the same headline idea: a normal form fitted to oscillatory
 series through a learned map. The plan therefore records what that paper does and where
 this manuscript stands apart from it.
 
-Reversible: the branch is three documents and one bibliography entry, and `git revert`
-restores the earlier plan.
+The branch also adds the manuscript as a git submodule at `paper/`. The manuscript is
+the private repository `Jhko725/isochron_manuscript`, which is linked to the Overleaf
+project where Andrus Giraldo and Joon write it.
+
+Reversible: the branch is documents, one bibliography entry and one submodule, and
+`git revert` restores the earlier state.
 
 ## Files
 
@@ -29,6 +33,10 @@ restores the earlier plan.
 - `docs/references.md` — the entry `Koyama & Kobayashi 2026`.
 - `docs/index.md` — the row of this document.
 - `docs/changes/2026-12-03-manuscript-plan.md` — this document.
+- `.gitmodules` (new) — the submodule `paper`, with the HTTPS address of the manuscript
+  repository.
+- `paper` (new) — the submodule entry, at the manuscript's commit `7467764`.
+- `docs/architecture.md` — the `paper/` entry after `isochron2pbvp/`.
 
 ## Design
 
@@ -62,6 +70,11 @@ Each decision below was taken with Joon in the planning chat of 2026-12-03.
   comparable with their tables without rerunning their method.
 - **Systems of dimension above two are deferred**, and listed under *Parked* with the
   reason.
+- **The manuscript is a submodule, not a directory.** Overleaf's GitHub link treats a
+  whole repository as one project, and this repository is public while the manuscript
+  is not. A submodule also records which manuscript commit goes with which code
+  commit. Rejected: a `paper/` directory in this repository. The address is the HTTPS
+  form, and a collaborator who uses SSH keys rewrites it in his own git configuration.
 
 ## Bugs fixed
 
@@ -69,8 +82,9 @@ None.
 
 ## Tests
 
-No code changed, so no test ran. `uv run just check` passes on the branch, including
-the reference check on the new key and the math check on the new formulas.
+No code changed, so no test ran. `uv run just check` passes on the branch with the
+submodule added, including the reference check on the new key and the math check on
+the new formulas.
 
 ## Open issues
 
@@ -89,6 +103,13 @@ the reference check on the new key and the math check on the new formulas.
   merges, its checks expect a status from the closed vocabulary, review rounds in
   place of *Files*, and the new bibliography entry in `references.bib`. Whichever of
   the two branches merges second carries those three edits.
+- **A recursive clone needs access to the private manuscript.** `git clone --recursive`
+  of this public repository fails at `paper/` for anyone who is not a collaborator on
+  the manuscript. A plain clone is unaffected, and CI does not fetch submodules.
+- **Moving the pin is a commit here.** After the manuscript changes, `paper` still
+  points at the old commit until `git add paper` records the new one.
+- **Nothing is generated into `paper/` yet.** Figures and settings tables written from
+  this repository into the manuscript are a later step.
 - **The stacked branches append to the same table of `docs/index.md`.** Each takes one
   conflict of the keep-both kind when this branch reaches it through `master`.
 
@@ -100,3 +121,6 @@ the reference check on the new key and the math check on the new formulas.
 | `docs/references.md` — the entry `Koyama & Kobayashi 2026`. | | |
 | `docs/index.md` — the row of this document. | | |
 | `docs/changes/2026-12-03-manuscript-plan.md` — this document. | | |
+| `.gitmodules` (new) — the submodule `paper` and its address. | | |
+| `paper` (new) — the manuscript repository as a submodule, at commit `7467764`. | | |
+| `docs/architecture.md` — the `paper/` entry. | | |
