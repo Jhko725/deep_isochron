@@ -223,6 +223,43 @@ LITERAL = ("ISW", "DSMAX", "NMX", "NPR", "RL0")
 and ``DS``; the others (``SP``, ``UZR``, ``UZSTOP``, ``RL1``) are prose."""
 
 
+def _assert_row_states_constants(row: str, constants: dict, names: dict) -> None:
+    """Assert that `row` of the guide's per-stage table states what one run passed:
+    `NDIM` and `NBC`, the `ICP` slots by the names of `names`, and each constant of
+    `LITERAL` that the row does not give as a settings field."""
+    assert f"| {constants['NDIM']}, {constants['NBC']} |" in row, row
+    icp = ", ".join(
+        names[slot].removeprefix("IP_").lower() for slot in constants["ICP"]
+    )
+    assert f"| `{icp}` |" in row or "| the same |" in row, (icp, row)
+    for key in LITERAL:
+        if key in constants and f"`{key} = max_steps`" not in row:
+            assert f"`{key} = {constants[key]:g}`" in row, (key, row)
+
+
+def _assert_row_states_settings(
+    row: str, constants: dict, settings: IsochronSettings
+) -> None:
+    """Assert that `row` states one run's `DS` by magnitude, and stage 4's `NTST`,
+    `NMX` and `DS` as the fields of `settings` with the defaults that the row
+    quotes."""
+    defaults = IsochronSettings()
+    if "DS" in constants:
+        if "`DS = ∓ds`" in row:
+            assert abs(constants["DS"]) == settings.ds
+            assert f"(`{format(defaults.ds, 'g').replace('e-0', 'e-')}`)" in row
+        elif "∓" in row:
+            assert f"`DS = ∓{abs(constants['DS']):g}`" in row, row
+        else:
+            assert f"`DS = {constants['DS']:g}`" in row, row
+    if "NTST" in constants:
+        assert "`NTST = mesh_intervals`" in row
+        assert constants["NTST"] == settings.mesh_intervals
+    if "NMX" in constants and "`NMX = max_steps`" in row:
+        assert constants["NMX"] == settings.max_steps
+        assert f"(`{defaults.max_steps}`)" in row
+
+
 @pytest.mark.auto
 def test_the_guides_stage_table_is_what_the_stages_pass(auto, monkeypatch):
     """Every run of the four stages on the Hopf form passes the constants that its
@@ -260,27 +297,6 @@ def test_the_guides_stage_table_is_what_the_stages_pass(auto, monkeypatch):
     ]
     rows = [row for row in rows if not row.startswith("| Stage")]
     assert len(rows) == max(RUN_ROWS) + 1
-    defaults = IsochronSettings()
     for constants, row in zip(calls, (rows[i] for i in RUN_ROWS)):
-        assert f"| {constants['NDIM']}, {constants['NBC']} |" in row, row
-        icp = ", ".join(
-            names[slot].removeprefix("IP_").lower() for slot in constants["ICP"]
-        )
-        assert f"| `{icp}` |" in row or "| the same |" in row, (icp, row)
-        for key in LITERAL:
-            if key in constants and f"`{key} = max_steps`" not in row:
-                assert f"`{key} = {constants[key]:g}`" in row, (key, row)
-        if "DS" in constants:
-            if "`DS = ∓ds`" in row:
-                assert abs(constants["DS"]) == settings.ds
-                assert f"(`{format(defaults.ds, 'g').replace('e-0', 'e-')}`)" in row
-            elif "∓" in row:
-                assert f"`DS = ∓{abs(constants['DS']):g}`" in row, row
-            else:
-                assert f"`DS = {constants['DS']:g}`" in row, row
-        if "NTST" in constants:
-            assert "`NTST = mesh_intervals`" in row
-            assert constants["NTST"] == settings.mesh_intervals
-        if "NMX" in constants and "`NMX = max_steps`" in row:
-            assert constants["NMX"] == settings.max_steps
-            assert f"(`{defaults.max_steps}`)" in row
+        _assert_row_states_constants(row, constants, names)
+        _assert_row_states_settings(row, constants, settings)
