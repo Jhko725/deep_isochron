@@ -95,7 +95,6 @@ from deep_isochron.plotting.deformation import (
 )
 from deep_isochron.plotting.deformation.sheet import _stage_sequence
 from deep_isochron.plotting.scales import clipped_norm, factor_ticks
-from deep_isochron.plotting.style import curve_colors
 from hypothesis import given
 from jaxtyping import Array, Float
 from matplotlib.animation import PillowWriter
@@ -721,7 +720,7 @@ def test_schematic_drawers_mark_each_start(schematic_inputs):
     in the data space and white in the latent space."""
     xt, yt, cycle_points, equilibrium = schematic_inputs
     style = SchematicStyle()
-    colors = [to_rgba(c) for c in curve_colors(style.curve_colors, len(xt))]
+    colors = [to_rgba(c) for c in resolve_colors(style.curve_colors, len(xt))]
     white = [to_rgba("white")] * len(xt)
     for draw, expected in [
         (lambda ax: draw_data(ax, xt, cycle_points, equilibrium, style), colors),

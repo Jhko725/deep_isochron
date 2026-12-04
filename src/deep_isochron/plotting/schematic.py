@@ -26,7 +26,7 @@ from matplotlib.axes import Axes
 from matplotlib.colors import ListedColormap
 from matplotlib.typing import ColorType
 
-from .style import curve_colors
+from .style import resolve_colors
 
 
 @dataclass(frozen=True)
@@ -280,12 +280,12 @@ def draw_data(
     **Arguments:**
 
     - `ax`: The axes to draw on.
-    - `data`: The windows, each colored by `curve_colors(style.curve_colors, q)`.
+    - `data`: The windows, each colored by `resolve_colors(style.curve_colors, q)`.
     - `cycle_points`: The closed limit cycle, such as the result of `cycle_curve`.
     - `equilibrium`: The source's equilibrium, the center of the cycle.
     - `style`: The drawing constants.
     """
-    colors = curve_colors(style.curve_colors, len(data))
+    colors = resolve_colors(style.curve_colors, len(data))
     _cycle_and_equilibrium(ax, cycle_points, equilibrium, style)
     _curves(ax, data, colors, style, dashed=False, alpha=1.0, halo=True)
     _start_markers(ax, data[:, 0], colors, style, filled=True)
@@ -304,11 +304,11 @@ def draw_latent_initial(
 
     - `ax`: The axes to draw on.
     - `z0s`: The latent initial conditions, one per window, each colored by
-        `curve_colors(style.curve_colors, q)`.
+        `resolve_colors(style.curve_colors, q)`.
     - `circle_points`: The normal form's closed limit cycle.
     - `style`: The drawing constants.
     """
-    colors = curve_colors(style.curve_colors, len(z0s))
+    colors = resolve_colors(style.curve_colors, len(z0s))
     _cycle_and_equilibrium(ax, circle_points, np.zeros(2), style)
     _start_markers(ax, z0s, colors, style, filled=False)
 
@@ -327,11 +327,11 @@ def draw_latent_trajectories(
 
     - `ax`: The axes to draw on.
     - `latents`: The normal form's trajectories, one per window, each colored by
-        `curve_colors(style.curve_colors, q)`.
+        `resolve_colors(style.curve_colors, q)`.
     - `circle_points`: The normal form's closed limit cycle.
     - `style`: The drawing constants.
     """
-    colors = curve_colors(style.curve_colors, len(latents))
+    colors = resolve_colors(style.curve_colors, len(latents))
     _cycle_and_equilibrium(ax, circle_points, np.zeros(2), style)
     _curves(ax, latents, colors, style, dashed=True, alpha=1.0, halo=True)
     _start_markers(ax, latents[:, 0], colors, style, filled=False)
@@ -352,13 +352,13 @@ def draw_prediction(
     **Arguments:**
 
     - `ax`: The axes to draw on.
-    - `data`: The windows, each colored by `curve_colors(style.curve_colors, q)`.
+    - `data`: The windows, each colored by `resolve_colors(style.curve_colors, q)`.
     - `predictions`: The model's prediction of each window, at the same times.
     - `cycle_points`: The closed limit cycle, such as the result of `cycle_curve`.
     - `equilibrium`: The source's equilibrium, the center of the cycle.
     - `style`: The drawing constants.
     """
-    colors = curve_colors(style.curve_colors, len(data))
+    colors = resolve_colors(style.curve_colors, len(data))
     _cycle_and_equilibrium(ax, cycle_points, equilibrium, style)
     _curves(ax, data, colors, style, dashed=False, alpha=style.data_alpha, halo=False)
     _curves(ax, predictions, colors, style, dashed=True, alpha=1.0, halo=True)
