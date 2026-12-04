@@ -1,7 +1,7 @@
 ---
 type: change
-status: landed
-updated: 2026-11-25
+status: merged
+updated: 2026-12-05
 base: inn-schematics
 sources:
   - "../plans/2026-11-25-conventions-sync.md"

@@ -1,7 +1,7 @@
 ---
 type: change
-status: landed 2026-12-03; review pending
-updated: 2026-12-03
+status: merged
+updated: 2026-12-05
 ---
 
 # `manuscript-plan` — Phase E replanned around the manuscript
@@ -138,3 +138,5 @@ the new formulas.
 | `.gitmodules` (new) — the submodule `paper` and its address. | Confirmed | None |
 | `paper` (new) — the manuscript repository as a submodule, at commit `7467764`. | Would be handy to have a just recipe that pulls in the latest change on the submodule or the repo README containing such scripy. | To be discussed. |
 | `docs/architecture.md` — the `paper/` entry. | Confirmed | None |
+
+Status before 2026-12-05: landed 2026-12-03; review pending

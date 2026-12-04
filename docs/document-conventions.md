@@ -102,7 +102,7 @@ Every branch has a companion document `changes/<YYYY-MM-DD>-<branch>.md`, commit
 - The *Thoughts* and *Modifications* cells are Joon's, and Claude edits them only when asked.
 - When a handoff document planned the branch, the frontmatter's `sources` links its committed copy under `plans/` by relative path.
 - A `merged` change document keeps Joon's words verbatim, and the spelling checks skip `changes/`.
-- The 24 change documents dated before 2026-11-25 are in the old format: a *Files* section and one review table with a row per *Files* bullet. They keep that form, because a reviewed table is not rewritten. `check_changes.py` lists them by name in `OLD_FORMAT` and skips them. The tuple never grows.
+- The 26 change documents written before the rounds format reached `master` on 2026-12-05 are in the old format: a *Files* section and one review table with a row per *Files* bullet. They keep that form, because a reviewed table is not rewritten. `check_changes.py` lists them by name in `OLD_FORMAT` and skips them. The tuple never grows again.
 
 ## Plans
 

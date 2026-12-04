@@ -118,9 +118,12 @@ OLD_FORMAT = (
     "2026-11-02-ksiam-animations.md",
     "2026-11-04-conjugacy-schematic.md",
     "2026-11-04-inn-schematics.md",
+    "2026-10-30-auto-docs.md",
+    "2026-12-03-manuscript-plan.md",
 )
-"""The change documents written before the rounds format (2026-11-25), with a *Files*
-section and one review table; history, not checked. The tuple never grows."""
+"""The change documents written in the earlier format, with a *Files* section and one
+review table; history, not checked. The last two were written on ``master`` before the
+rounds format reached it on 2026-12-05. The tuple never grows again."""
 
 
 # ------------------------------------------------------- the rounds of the document --

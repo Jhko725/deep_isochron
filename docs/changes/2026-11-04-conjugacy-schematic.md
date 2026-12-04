@@ -1,7 +1,7 @@
 ---
 type: change
-status: in-progress
-updated: 2026-11-25
+status: merged
+updated: 2026-12-05
 ---
 
 # `conjugacy-schematic` — the training pipeline drawn as a commutative square
@@ -87,9 +87,9 @@ Ledger (one commit each):
 1. [x] `cycle_curve` moved to `trajectories.py` and `curve_colors` promoted to
    `plotting/style.py`, call sites updated.
 2. [x] `SchematicStyle`, `SchematicLabels` and the four drawers, with their tests.
-3. [ ] `plot_conjugacy_schematic` with the geometry settled in the notebook, its test,
-   the exports, the architecture line and the roadmap ledger. Waits for Joon's
-   notebook prototype of the assembly.
+3. Dropped on 2026-12-05: `plot_conjugacy_schematic` with the geometry settled in the
+   notebook, its test, the exports, the architecture line and the roadmap ledger. The
+   KSIAM talk has passed, and the figure is redrawn for the manuscript.
 
 ## Bugs fixed
 
@@ -102,14 +102,15 @@ this branch, at the `dev` profile, before and after each commit; the full tier i
 run. Baseline on `a88fb03`: 26 passed in 62 s on two workers. After commit 1 (`eff7ae6`):
 26 passed. After commit 2 (`90435c0`): 30 passed in 20 s, the four new tests being
 the start markers' fill per drawer, solid versus dashed curves, the shape and style
-errors, and `copy.replace` on `SchematicLabels`. The count after commit 3 is pending.
+errors, and `copy.replace` on `SchematicLabels`. Commit 3 was dropped, so there is no later count.
 
 ## Open issues
 
 - Deferred, by the grilling round: icons marking `h` and the normal form's parameters
   as trainable; a rubber-sheet thumbnail of `h` beside its block; a slide build-up
   (panels appearing in pipeline order); a `box=` override of the panel limits.
-- Ledger item 3 waits for the notebook prototype, which fixes the geometry defaults.
+- Ledger item 3 was dropped on 2026-12-05. The notebook assembles the figure from the
+  four drawers.
 
 ## Review notes
 

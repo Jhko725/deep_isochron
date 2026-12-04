@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-11-25
+updated: 2026-12-05
 ---
 
 # References
@@ -68,6 +68,7 @@ key in bold, followed by the reference and its DOI or URL.
 - **Kato et al. 2021** — Y. Kato, J. Zhu, W. Kurebayashi and H. Nakao (2021). Asymptotic phase and amplitude for classical and semiclassical stochastic oscillators via Koopman operator theory. *Mathematics*, 9, 2188. <https://doi.org/10.3390/math9182188>
 - **Keller 1968** — H. B. Keller (1968). Numerical Methods for Two-Point Boundary-Value Problems. *Blaisdell*. doi: not verified.
 - **Kidger 2021** — P. Kidger (2021). On Neural Differential Equations. <https://arxiv.org/abs/2202.02435>
+- **Koyama & Kobayashi 2026** — S. Koyama and R. Kobayashi (2026). Inference of Hopf normal form representations from oscillatory time series. *Chaos Solitons Fractals*, 213, 119416. <https://doi.org/10.1016/j.chaos.2026.119416>
 - **Kralemann et al. 2008** — B. Kralemann, L. Cimponeriu, M. Rosenblum, A. Pikovsky and R. Mrowka (2008). Phase dynamics of coupled oscillators reconstructed from data. *Phys. Rev. E*, 77, 066205. <https://doi.org/10.1103/PhysRevE.77.066205>
 - **Krauskopf & Rieß 2008** — B. Krauskopf and T. Rieß (2008). A Lin's method approach to finding and continuing heteroclinic connections involving periodic orbits. *Nonlinearity*, 21, 1655–1690. <https://doi.org/10.1088/0951-7715/21/8/001>
 - **Kuznetsov 2004** — Yu. A. Kuznetsov (2004). Elements of Applied Bifurcation Theory. *Springer*. <https://doi.org/10.1007/978-1-4757-3978-7>

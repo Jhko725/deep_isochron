@@ -1,7 +1,7 @@
 ---
 type: change
-status: landed
-updated: 2026-11-25
+status: merged
+updated: 2026-12-05
 ---
 
 # `ksiam-animations` — animations of a known oscillator for the KSIAM talk
