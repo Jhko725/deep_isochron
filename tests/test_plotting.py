@@ -13,13 +13,26 @@ deformation figures are pinned by their panels, the strip's stage selection, col
 and range check, the animation's frames through a saved GIF, and ``draw_sheet`` by a
 custom metric's fill; ``plotting.style.set_limits`` by its length check. The drawers of
 ``plotting.schematic`` are pinned by their start markers' fill and their line styles,
-and its style and labels by a range check and ``copy.replace``.
+and its style and labels by a range check and ``copy.replace``. The hand-set layers of
+``plotting.schematic_layers`` are pinned by the couplings' round trip, the spline's band
+and pinch, its band moving with $x_1$ and its layout's range checks, the trajectories by
+fitting the box, and the linear layer by NumPy's SVD of its matrix and its round trip.
+The drawers of ``plotting.coupling_warp`` are pinned by the knot markers, the warp
+panels' spines and ticks, the fixed grid lines staying vertical, one start triangle per
+trajectory, and the limits and clipping of a map that leaves the box; its style and
+labels as the schematic's, and its figure by its six panels, their shared limits after
+drawing and the headers. ``draw_trajectories`` is pinned by one start triangle per
+trajectory. The style and labels of ``plotting.inn_stack`` are pinned as the
+schematic's, with its coupling color equal to the warp figure's, and its figure by its
+blocks, arrows, labels and inset axes, each inset carrying one start triangle per
+trajectory and each after-panel the block's color.
 """
 
 import copy
 from collections.abc import Callable
 
 import colorcet as cc
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import jaxtyping
@@ -37,17 +50,31 @@ from deep_isochron.model.invertible import (
 from deep_isochron.plotting import (
     add_colorbar,
     draw_data,
+    draw_grid_sheet,
+    draw_identity_warp,
     draw_latent_initial,
     draw_latent_trajectories,
     draw_prediction,
+    draw_warp_curve,
+    plot_coupling_warps,
+    plot_inn_stack,
     plot_isochron_hairpins,
     plot_isochron_match,
     plot_phase_comparison,
     plot_phase_field,
     resolve_colors,
+    schematic_affine_coupling,
+    schematic_linear,
+    schematic_sheet,
+    schematic_spline_coupling,
+    schematic_trajectories,
     SchematicLabels,
     SchematicStyle,
     set_limits,
+    StackLabels,
+    StackStyle,
+    WarpLabels,
+    WarpStyle,
 )
 from deep_isochron.plotting.deformation import (
     animate_deformation,
@@ -55,6 +82,7 @@ from deep_isochron.plotting.deformation import (
     AREA,
     CellMetric,
     draw_sheet,
+    draw_trajectories,
     plot_deformation,
     plot_deformation_strip,
     Sheet,
@@ -74,6 +102,8 @@ from matplotlib.animation import PillowWriter
 from matplotlib.collections import LineCollection, QuadMesh
 from matplotlib.colors import Normalize, to_rgba
 from matplotlib.lines import Line2D
+from matplotlib.patches import ArrowStyle, FancyArrowPatch, FancyBboxPatch, Rectangle
+from matplotlib.text import Text
 from PIL import Image
 
 from .helpers import hand_foliation, HAND_FOLIATION_FORM, TOL
@@ -589,6 +619,33 @@ def test_draw_sheet_with_a_custom_metric(square_sheet):
     )
 
 
+def _start_markers(ax) -> list[Line2D]:
+    """The lines on `ax` drawn as markers without a connecting line."""
+    return [
+        line
+        for line in ax.lines
+        if line.get_linestyle() == "None" and line.get_marker() != "None"
+    ]
+
+
+def test_draw_trajectories_marks_each_start(trajectories):
+    """Each trajectory gets one curve and one start triangle, a single black marker at
+    its first sample."""
+    trajectories = np.asarray(trajectories)
+    fig, ax = plt.subplots()
+    draw_trajectories(ax, trajectories)
+    markers = _start_markers(ax)
+    assert len(markers) == len(trajectories)
+    assert len(ax.lines) == 2 * len(trajectories)
+    for marker, trajectory in zip(markers, trajectories, strict=True):
+        assert len(marker.get_xdata()) == 1
+        assert to_rgba(marker.get_color()) == to_rgba("black")
+        np.testing.assert_array_equal(
+            np.ravel([marker.get_xdata(), marker.get_ydata()]), trajectory[0]
+        )
+    plt.close(fig)
+
+
 def test_resolve_colors_forms():
     """One color is repeated, a sequence and a listed colormap are cycled from their
     first entry, and a value that is none of the three raises `ValueError`."""
@@ -715,3 +772,400 @@ def test_schematic_labels_replace_one_field():
     labels = copy.replace(default, loss="L")
     assert labels.loss == "L"
     assert copy.replace(labels, loss=default.loss) == default
+
+
+# --- schematic_layers ---
+
+
+@pytest.fixture(scope="module")
+def warp_layers() -> tuple[CouplingFlow, CouplingFlow]:
+    """The hand-set affine and spline coupling layers at their defaults."""
+    return schematic_affine_coupling(), schematic_spline_coupling()
+
+
+def test_schematic_couplings_are_hand_set(warp_layers):
+    """Both hand-set layers invert to round-off on a few points of the box and move
+    them, so neither is the identity."""
+    points = jnp.array([[0.3, -0.2], [-0.7, 0.05], [0.9, 0.6], [-0.4, -0.8]])
+    for layer in warp_layers:
+        images = jax.vmap(layer)(points)
+        np.testing.assert_allclose(
+            jax.vmap(layer.inverse)(images), points, rtol=0, atol=TOL["closed_form"]
+        )
+        assert float(jnp.max(jnp.abs(images - points))) > 0.01
+
+
+def test_affine_coupling_keeps_uniform_spacing_per_column(warp_layers):
+    """At $x_1 = -0.5, 0, 0.5$ the default affine layer maps equally spaced $x_2$ to
+    equally spaced images, with a spacing that differs between the three columns; and
+    the images of $x_2 = 0.5$ at $x_1 = -1, 0, 1$ are not collinear, so a line of
+    constant $x_2$ bends."""
+    affine, _ = warp_layers
+    x2s = jnp.linspace(-1.0, 1.0, 9)
+    spacings = []
+    for x1 in (-0.5, 0.0, 0.5):
+        points = jnp.stack([jnp.full_like(x2s, x1), x2s], axis=-1)
+        differences = jnp.diff(jax.vmap(affine)(points)[:, 1])
+        np.testing.assert_allclose(
+            differences, differences[0], rtol=0, atol=TOL["closed_form"]
+        )
+        spacings.append(float(differences[0]))
+    assert float(np.min(np.diff(np.sort(spacings)))) > 0.05
+    line = jax.vmap(affine)(jnp.array([[-1.0, 0.5], [0.0, 0.5], [1.0, 0.5]]))
+    first, second = line[1] - line[0], line[2] - line[0]
+    assert abs(float(first[0] * second[1] - first[1] * second[0])) > 0.1
+
+
+def test_affine_coupling_rejects_a_negative_amplitude():
+    """A negative `scale_amplitude` raises `ValueError` naming it."""
+    with pytest.raises(ValueError, match="scale_amplitude"):
+        schematic_affine_coupling(scale_amplitude=-0.1)
+
+
+def _warp_slopes(
+    spline: CouplingFlow, x1: float, x2s: Float[Array, " n"]
+) -> Float[Array, " n"]:
+    """The slopes of the spline's warp at `x1`, by autodiff, at `x2s`."""
+    bijection = jax.tree.map(lambda a: a[0], spline.make_bijection(jnp.array([x1])))
+    return jax.vmap(jax.grad(bijection))(x2s)
+
+
+def test_spline_warp_has_a_band_and_a_pinch(warp_layers):
+    """At the middle $x_1$ the default spline warp's largest slope exceeds 5, and its
+    smallest slope inside the pinch, $x_2 \\in (0.5, 0.9)$, is below 0.3 and below
+    half its slope at $x_2 = -0.6$, outside both features, so the pinch is a plateau
+    and not the warp's gentle slope everywhere."""
+    _, spline = warp_layers
+    lo, hi = spline.template.xy_range
+    x2s = jnp.linspace(lo, hi, 2001)
+    x1 = 0.5 * (lo + hi)
+    slopes = _warp_slopes(spline, x1, x2s)
+    assert float(jnp.max(slopes)) > 5
+    pinch = (x2s > 0.5) & (x2s < 0.9)
+    flattest = float(jnp.min(jnp.where(pinch, slopes, jnp.inf)))
+    assert flattest < 0.3
+    assert flattest < 0.5 * float(_warp_slopes(spline, x1, jnp.array([-0.6]))[0])
+
+
+def test_spline_band_moves_with_x1(warp_layers):
+    """The $x_2$ of the default spline warp's largest slope at $x_1 = $ `lo` and at
+    $x_1 = $ `hi` differ by at least 0.6 of the band center's travel, 0.8."""
+    _, spline = warp_layers
+    lo, hi = spline.template.xy_range
+    x2s = jnp.linspace(lo, hi, 2001)
+    steepest = [
+        float(x2s[jnp.argmax(_warp_slopes(spline, x1, x2s))]) for x1 in (lo, hi)
+    ]
+    assert steepest[1] - steepest[0] >= 0.6 * 0.8
+
+
+def test_spline_coupling_rejects_bad_layouts():
+    """Too few bins, a zero width or span, spans summing to 1, a band or pinch leaving
+    the range, and a pinch on the band's travel each raise `ValueError` naming the
+    argument."""
+    for field, kwargs in [
+        ("num_bins", {"num_bins": 4}),
+        ("band_width", {"band_width": 0.0}),
+        ("pinch_span", {"pinch_span": 0.0}),
+        ("band_span", {"band_span": 0.96}),
+        ("band_center", {"band_center": (-0.95, 0.3)}),
+        ("pinch_center", {"pinch_center": 0.85}),
+        ("pinch_center", {"pinch_center": 0.0}),
+    ]:
+        with pytest.raises(ValueError, match=field):
+            schematic_spline_coupling(**kwargs)
+
+
+@pytest.mark.parametrize("box", [(-1.0, 1.0), (2.0, 5.0)])
+def test_schematic_trajectories_fit_the_box(box):
+    """The default four trajectories of 200 samples lie strictly inside the box and
+    span more than half its width."""
+    trajectories = schematic_trajectories(box)
+    assert trajectories.shape == (4, 200, 2)
+    lo, hi = box
+    assert np.all((trajectories > lo) & (trajectories < hi))
+    assert np.ptp(trajectories[..., 0]) > 0.5 * (hi - lo)
+
+
+def test_schematic_linear_rotates_and_stretches():
+    """The hand-set linear layer has a positive determinant, singular values (by
+    NumPy's SVD) a factor above 1.5 apart, a matrix that is not symmetric, so not a
+    pure stretch, and an inverse that round-trips a few points."""
+    layer = schematic_linear()
+    weight = np.asarray(layer.weight)
+    assert np.linalg.det(weight) > 0
+    singular_values = np.linalg.svd(weight, compute_uv=False)
+    assert singular_values[0] > 1.5 * singular_values[1]
+    assert abs(weight[0, 1] - weight[1, 0]) > 0.1
+    points = jnp.array([[0.3, -0.2], [-0.7, 0.05], [0.9, 0.6]])
+    np.testing.assert_allclose(
+        jax.vmap(layer.inverse)(jax.vmap(layer)(points)),
+        points,
+        rtol=0,
+        atol=TOL["closed_form"],
+    )
+
+
+# --- coupling_warp ---
+
+
+def test_warp_curve_marks_knots_only_for_splines(warp_layers):
+    """The spline's warp carries one marker line at its `num_bins + 1` knots; the
+    affine warp carries none."""
+    affine, spline = warp_layers
+    for layer, expected in [(affine, []), (spline, [spline.template.num_bins + 1])]:
+        fig, ax = plt.subplots()
+        draw_warp_curve(ax, layer, (-1.0, 1.0), 0.0)
+        assert [len(line.get_xdata()) for line in _start_markers(ax)] == expected
+        plt.close(fig)
+
+
+def test_warp_panels_keep_left_and_bottom_spines(warp_layers):
+    """Under the rcParams of `configure_rcparams` the identity, affine and spline warp
+    panels keep the left and bottom spines and the grid, and are ticked only at the
+    box's ends."""
+    box = (-1.0, 1.0)
+    affine, spline = warp_layers
+    drawers = [
+        lambda ax: draw_identity_warp(ax, box),
+        lambda ax: draw_warp_curve(ax, affine, box, 0.0),
+        lambda ax: draw_warp_curve(ax, spline, box, 0.0),
+    ]
+    rc = {"axes.spines.top": False, "axes.spines.right": False, "axes.grid": True}
+    with plt.rc_context(rc):
+        for draw in drawers:
+            fig, ax = plt.subplots()
+            draw(ax)
+            visible = {name for name, spine in ax.spines.items() if spine.get_visible()}
+            assert visible == {"left", "bottom"}
+            assert any(line.get_visible() for line in ax.get_xgridlines())
+            assert list(ax.get_xticks()) == list(box)
+            assert list(ax.get_yticks()) == list(box)
+            plt.close(fig)
+
+
+@pytest.fixture(scope="module")
+def warp_trajectories() -> Float[np.ndarray, "t q 2"]:
+    """Three short schematic trajectories in the unit box."""
+    return schematic_trajectories((-1.0, 1.0), n=3, samples=20)
+
+
+def test_grid_sheet_fixed_lines_stay_vertical(warp_layers):
+    """The grid of the default 16-cell sheet, unmapped or mapped by either layer, is
+    two collections: 9 of its 17 lines of constant $x_1$ in the fixed color, each at
+    one $x$ to round-off, below 17 moved lines in the moved color; the panel has no
+    spines and no ticks."""
+    style = WarpStyle()
+    box = (-1.0, 1.0)
+    sheet = schematic_sheet(box, np.zeros((0, 2, 2)))
+    for image in [sheet, *(sheet.map(eqx.filter_jit(layer)) for layer in warp_layers)]:
+        fig, ax = plt.subplots()
+        draw_grid_sheet(ax, image, box, style)
+        fixed, moved = (c for c in ax.collections if isinstance(c, LineCollection))
+        assert len(fixed.get_segments()) == 9
+        assert len(moved.get_segments()) == 17
+        for line in fixed.get_segments():
+            assert np.ptp(line[:, 0]) <= TOL["identity"]
+        assert to_rgba(fixed.get_colors()[0]) == to_rgba(style.fixed_color)
+        assert to_rgba(moved.get_colors()[0]) == to_rgba(style.moved_color)
+        assert fixed.get_zorder() < moved.get_zorder()
+        assert not any(spine.get_visible() for spine in ax.spines.values())
+        assert len(ax.get_xticks()) == 0 and len(ax.get_yticks()) == 0
+        plt.close(fig)
+
+
+def test_grid_sheet_draws_trajectories(warp_layers, warp_trajectories):
+    """The sheet's image under the spline layer carries one start triangle per
+    trajectory, at the image of its first sample."""
+    box = (-1.0, 1.0)
+    _, spline = warp_layers
+    image = schematic_sheet(box, warp_trajectories).map(eqx.filter_jit(spline))
+    fig, ax = plt.subplots()
+    draw_grid_sheet(ax, image, box)
+    markers = _start_markers(ax)
+    assert len(markers) == len(warp_trajectories)
+    starts = np.asarray(jax.vmap(spline)(jnp.asarray(warp_trajectories[:, 0])))
+    for marker, start in zip(markers, starts, strict=True):
+        np.testing.assert_allclose(
+            np.ravel([marker.get_xdata(), marker.get_ydata()]),
+            start,
+            rtol=0,
+            atol=TOL["closed_form"],
+        )
+    plt.close(fig)
+
+
+def test_grid_sheet_keeps_limits_for_a_map_that_leaves_the_box(warp_trajectories):
+    """The sheet's image under an affine layer of raw log-scale offset 2, a scale
+    above 4 at $x_1 = 0$, which leaves the box several times over, is drawn at the
+    box widened by the default margin, (-1.3, 1.3), once the figure is drawn, and
+    every line collection and line of the axes is clipped to the box widened by the
+    default `clip_pad`, not to the axes."""
+    box = (-1.0, 1.0)
+    layer = schematic_affine_coupling(log_scale_offset=2.0)
+    image = schematic_sheet(box, warp_trajectories).map(eqx.filter_jit(layer))
+    assert float(jnp.max(jnp.abs(image.lines))) > 2
+    fig, ax = plt.subplots()
+    draw_grid_sheet(ax, image, box)
+    fig.canvas.draw()
+    np.testing.assert_allclose(ax.get_xlim(), (-1.3, 1.3), rtol=0, atol=TOL["identity"])
+    np.testing.assert_allclose(ax.get_ylim(), (-1.3, 1.3), rtol=0, atol=TOL["identity"])
+    artists = [
+        *(c for c in ax.collections if isinstance(c, LineCollection)),
+        *ax.lines,
+    ]
+    assert len(artists) == 2 + 2 * len(warp_trajectories)
+    to_data = ax.transData.inverted()
+    pad = WarpStyle().clip_pad * 2.0
+    # `set_clip_path` stores a `Rectangle` as the clip box, not as a clip path.
+    for artist in artists:
+        extents = artist.get_clip_box().transformed(to_data).extents
+        np.testing.assert_allclose(
+            extents,
+            (-1.0 - pad, -1.0 - pad, 1.0 + pad, 1.0 + pad),
+            rtol=0,
+            atol=TOL["closed_form"],
+        )
+    plt.close(fig)
+
+
+def test_warp_style_rejects_bad_values():
+    """A negative margin or clip pad, a zero width or figure size, a zero line spacing
+    and a single sample each raise `ValueError` naming the field."""
+    for field, value in [
+        ("margin", -0.1),
+        ("clip_pad", -0.01),
+        ("curve_width", 0.0),
+        ("figsize", (0.0, 5.6)),
+        ("fixed_every", 0),
+        ("line_samples", 1),
+    ]:
+        with pytest.raises(ValueError, match=field):
+            WarpStyle(**{field: value})
+
+
+def test_warp_labels_replace_one_field():
+    """`copy.replace` changes the spline header and keeps every other default."""
+    default = WarpLabels()
+    labels = copy.replace(default, spline_header="spline")
+    assert labels.spline_header == "spline"
+    assert copy.replace(labels, spline_header=default.spline_header) == default
+
+
+def test_plot_coupling_warps_draws_six_panels(warp_layers, warp_trajectories):
+    """The figure has six panels whose limits, after the figure is drawn, are all the
+    box widened by the default margin, (-1.3, 1.3); the top row's titles are the three
+    default headers."""
+    fig = plot_coupling_warps(*warp_layers, warp_trajectories)
+    fig.canvas.draw()
+    axes = fig.get_axes()
+    assert len(axes) == 6
+    for ax in axes:
+        np.testing.assert_allclose(
+            ax.get_xlim(), (-1.3, 1.3), rtol=0, atol=TOL["identity"]
+        )
+        np.testing.assert_allclose(
+            ax.get_ylim(), (-1.3, 1.3), rtol=0, atol=TOL["identity"]
+        )
+    labels = WarpLabels()
+    titles = [ax.get_title() for ax in axes[:3]]
+    assert titles == [
+        labels.identity_header,
+        labels.affine_header,
+        labels.spline_header,
+    ]
+    plt.close(fig)
+
+
+# --- inn_stack ---
+
+
+def test_stack_labels_replace_one_field():
+    """`copy.replace` changes the forward label and keeps every other default, and
+    five block labels raise `ValueError`."""
+    default = StackLabels()
+    labels = copy.replace(default, forward="F")
+    assert labels.forward == "F"
+    assert copy.replace(labels, forward=default.forward) == default
+    with pytest.raises(ValueError, match="blocks"):
+        StackLabels(blocks=default.blocks[:5])
+
+
+def test_stack_style_rejects_bad_values():
+    """A negative inset margin, a zero size, gap or font size, an ellipsis gap below
+    the block gap, and zero inset cells each raise `ValueError` naming the field."""
+    for field, value in [
+        ("inset_margin", -0.1),
+        ("block_size", (0.0, 0.6)),
+        ("block_gap", 0.0),
+        ("inset_size", 0.0),
+        ("arrow_label_size", 0.0),
+        ("figsize", (12.0, 0.0)),
+        ("ellipsis_gap", 0.1),
+        ("inset_cells", 0),
+    ]:
+        with pytest.raises(ValueError, match=field):
+            StackStyle(**{field: value})
+
+
+def test_plot_inn_stack_blocks_and_arrows(warp_trajectories):
+    """The overlay axes carries six blocks and seven arrows, five between blocks and
+    the two long ones; every default label is a text of the figure; and four inset
+    axes follow the overlay."""
+    fig = plot_inn_stack(
+        schematic_linear(), schematic_spline_coupling(), warp_trajectories
+    )
+    overlay, *insets = fig.get_axes()
+    blocks = [p for p in overlay.patches if isinstance(p, FancyBboxPatch)]
+    arrows = [p for p in overlay.patches if isinstance(p, FancyArrowPatch)]
+    assert len(blocks) == 6
+    assert len(arrows) == 7
+    double_headed = [
+        a for a in arrows if isinstance(a.get_arrowstyle(), ArrowStyle.CurveAB)
+    ]
+    assert len(double_headed) == 5
+    labels = StackLabels()
+    expected = {
+        *labels.blocks,
+        labels.ellipsis,
+        labels.forward,
+        labels.inverse,
+        labels.input,
+        labels.output,
+        labels.linear,
+        labels.coupling,
+    }
+    texts = {t.get_text() for t in fig.findobj(Text)}
+    assert expected <= texts
+    assert len(insets) == 4
+    plt.close(fig)
+
+
+def test_inn_stack_insets_map_the_sheet(warp_trajectories):
+    """Each of the four inset axes carries one start triangle per trajectory and lines
+    of constant $x_2$ in the neutral `WarpStyle.moved_color`; the after-panel of each
+    pair carries one frame, a `Rectangle` in its block's color, and the before-panels
+    carry none."""
+    style = StackStyle()
+    fig = plot_inn_stack(
+        schematic_linear(), schematic_spline_coupling(), warp_trajectories, style
+    )
+    _, *insets = fig.get_axes()
+    for ax in insets:
+        assert len(_start_markers(ax)) == len(warp_trajectories)
+        _, moved = (c for c in ax.collections if isinstance(c, LineCollection))
+        assert to_rgba(moved.get_colors()[0]) == to_rgba(WarpStyle().moved_color)
+    for ax, color in [
+        (insets[0], None),
+        (insets[1], style.linear_color),
+        (insets[2], None),
+        (insets[3], style.coupling_color),
+    ]:
+        frames = [p for p in ax.patches if isinstance(p, Rectangle)]
+        if color is None:
+            assert frames == []
+        else:
+            (frame,) = frames
+            assert to_rgba(frame.get_edgecolor()) == to_rgba(color)
+            assert frame.get_linewidth() == style.frame_width
+    plt.close(fig)

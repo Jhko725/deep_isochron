@@ -1,8 +1,18 @@
 """Plotting: the project's matplotlib style, a color scale utility, a trajectory plot,
 the phase-field and isochron figures of a reference and a trained model, the
 deformation figures of a planar map, the animations of a normal form's oscillator for
-a talk, and the conjugacy schematic."""
+a talk, the conjugacy schematic, the coupling-warp figure of a spline coupling layer
+beside an affine one, and the network figure of the invertible network as a chain of
+linear and coupling layers."""
 
+from .coupling_warp import (
+    draw_grid_sheet as draw_grid_sheet,
+    draw_identity_warp as draw_identity_warp,
+    draw_warp_curve as draw_warp_curve,
+    plot_coupling_warps as plot_coupling_warps,
+    WarpLabels as WarpLabels,
+    WarpStyle as WarpStyle,
+)
 from .deformation import (
     animate_deformation as animate_deformation,
     ANISOTROPY as ANISOTROPY,
@@ -10,6 +20,7 @@ from .deformation import (
     cell_jacobians as cell_jacobians,
     CellMetric as CellMetric,
     draw_sheet as draw_sheet,
+    draw_trajectories as draw_trajectories,
     plot_deformation as plot_deformation,
     plot_deformation_strip as plot_deformation_strip,
     Sheet as Sheet,
@@ -19,6 +30,11 @@ from .deformation import (
     stage_labels as stage_labels,
     stage_maps as stage_maps,
     stage_sheets as stage_sheets,
+)
+from .inn_stack import (
+    plot_inn_stack as plot_inn_stack,
+    StackLabels as StackLabels,
+    StackStyle as StackStyle,
 )
 from .isochrons import (
     HairpinMatch as HairpinMatch,
@@ -42,6 +58,13 @@ from .schematic import (
     draw_prediction as draw_prediction,
     SchematicLabels as SchematicLabels,
     SchematicStyle as SchematicStyle,
+)
+from .schematic_layers import (
+    schematic_affine_coupling as schematic_affine_coupling,
+    schematic_linear as schematic_linear,
+    schematic_sheet as schematic_sheet,
+    schematic_spline_coupling as schematic_spline_coupling,
+    schematic_trajectories as schematic_trajectories,
 )
 from .style import (
     add_colorbar as add_colorbar,

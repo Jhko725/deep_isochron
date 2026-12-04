@@ -11,7 +11,8 @@ every panel of a figure shares one colorbar, ticked from the range by a 1–3–
 the latent plane through the inverse layers, and with `reverse=True` it plays its
 stages backward, from the deformed sheet to the regular one; the two combine.
 `draw_sheet` draws one sheet on an axes, for a custom figure or a metric defined
-outside the package; a `SheetStyle` holds the drawing constants.
+outside the package, and `draw_trajectories` its trajectories alone; a `SheetStyle`
+holds the drawing constants.
 
 The design and its decisions are in `docs/changes/2026-10-30-deformation-plots.md`.
 """
@@ -108,7 +109,28 @@ def draw_sheet(
                 zorder=2.5,
             )
         )
-    trajectories = np.asarray(sheet.trajectories)
+    draw_trajectories(ax, np.asarray(sheet.trajectories), style)
+    return fill
+
+
+def draw_trajectories(
+    ax: Axes,
+    trajectories: Float[np.ndarray, "t q 2"],
+    style: SheetStyle = SheetStyle(),
+) -> None:
+    """Draw `trajectories` on `ax` with a white halo, and a black triangle at the start
+    of each, pointing along its first segment in this panel's coordinates.
+
+    `draw_sheet` draws a sheet's trajectories with it, and `coupling_warp`'s grid
+    panels draw theirs. The curves are at z-order 3 and the triangles at 5.
+
+    **Arguments:**
+
+    - `ax`: The axes to draw on.
+    - `trajectories`: The trajectories, each a polyline of `q` samples, `q` at least 2.
+    - `style`: The drawing constants; `curve_colors`, `curve_width`, `halo_width` and
+        `marker_size` are used.
+    """
     for trajectory, color in zip(
         trajectories, resolve_colors(style.curve_colors, len(trajectories)), strict=True
     ):
@@ -129,7 +151,6 @@ def draw_sheet(
             linestyle="none",
             zorder=5,
         )
-    return fill
 
 
 def _start_marker(trajectory: Float[np.ndarray, "q 2"]) -> MarkerStyle:
