@@ -259,17 +259,17 @@ None.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `src/deep_isochron/plotting/phase_portrait.py` — `PortraitStyle`, the shared helpers, `_kick_scene`, `animate_kick` | | |
-| `src/deep_isochron/plotting/__init__.py` — the exports of `PortraitStyle` and `animate_kick` | | |
+| `src/deep_isochron/plotting/phase_portrait.py` — `PortraitStyle`, the shared helpers, `_kick_scene`, `animate_kick` | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the exports of `PortraitStyle` and `animate_kick` | Confirmed | None |
 | `tests/test_phase_portrait.py` — the Δφ oracle, the frame count, the errors | | |
 | `tests/helpers.py` — `TOL["relaxed_phase"]` | | |
-| `src/deep_isochron/plotting/phase_portrait.py` — slower A1, the kick pause, the longer hold, larger Δφ labels, finer traces | | |
+| `src/deep_isochron/plotting/phase_portrait.py` — slower A1, the kick pause, the longer hold, larger Δφ labels, finer traces | Confirmed | None|
 | `tests/test_phase_portrait.py` — the frame durations with the kick pause and the longer hold | | |
-| `src/deep_isochron/plotting/phase_portrait.py` — A1 under the project style, equal panel heights, larger text, zoomed plane | | |
+| `src/deep_isochron/plotting/phase_portrait.py` — A1 under the project style, equal panel heights, larger text, zoomed plane | Confirmed | None |
 | `tests/test_phase_portrait.py` — the frame count under the project style, the panel edges | | |
-| `src/deep_isochron/plotting/phase_portrait.py` — deleted; its content moves to the subpackage below | | |
-| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the subpackage docstring and the exports of `PortraitStyle` and `animate_kick` | | |
-| `src/deep_isochron/plotting/phase_portrait/style.py` — `PortraitStyle`, moved unchanged | | |
+| `src/deep_isochron/plotting/phase_portrait.py` — deleted; its content moves to the subpackage below | Confirmed | None |
+| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the subpackage docstring and the exports of `PortraitStyle` and `animate_kick` | Confirmed | None |
+| `src/deep_isochron/plotting/phase_portrait/style.py` — `PortraitStyle`, moved unchanged | Confirmed | None |
 | `src/deep_isochron/plotting/phase_portrait/drawing.py` — the shared private helpers and constants, moved unchanged | | |
 | `src/deep_isochron/plotting/phase_portrait/kick.py` — `MINUS`, `_KickScene`, `_kick_scene`, `_shift_label`, `animate_kick`, moved unchanged | | |
 | `tests/test_phase_portrait.py` — the import of `_kick_scene` from `phase_portrait.kick` | | |
