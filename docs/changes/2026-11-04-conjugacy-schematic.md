@@ -117,14 +117,14 @@ One row per *Files* bullet; *Thoughts* and *Modifications* are Joon's.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `src/deep_isochron/plotting/trajectories.py` — `cycle_curve`, moved from `isochrons.py` | | |
-| `src/deep_isochron/plotting/isochrons.py` — `_cycle_curve` removed, the four call sites | | |
-| `src/deep_isochron/plotting/style.py` — `curve_colors`, moved from `deformation/style.py` | | |
-| `src/deep_isochron/plotting/deformation/style.py` — `_curve_colors` removed, the module docstring | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — imports `curve_colors` from `..style` | | |
-| `src/deep_isochron/plotting/__init__.py` — the exports of `cycle_curve` and `curve_colors` | | |
-| `tests/test_plotting.py` — `test_curve_colors_forms` imports `curve_colors` | | |
-| `docs/index.md` — the `conjugacy-schematic` row | | |
-| `src/deep_isochron/plotting/schematic.py` — `SchematicLabels`, `SchematicStyle` and the four drawers | | |
-| `src/deep_isochron/plotting/__init__.py` — the exports of the schematic and the package docstring | | |
-| `tests/test_plotting.py` — the `schematic` section | | |
+| `src/deep_isochron/plotting/trajectories.py` — `cycle_curve`, moved from `isochrons.py` | The only difference between cycle_curve and cycle.sample is that this closes the limit cycle - a functionality only needed for plotting the limit cycle. Having a single limit cycle plotting function with this logic within feels like a better abstraction. ksiam-animation branch already introduced such a function. | To be discussed. |
+| `src/deep_isochron/plotting/isochrons.py` — `_cycle_curve` removed, the four call sites | Confirmed | None |
+| `src/deep_isochron/plotting/style.py` — `curve_colors`, moved from `deformation/style.py` | Minor point, but would curve_colors more elegantly implemented using a match statement (and a itertools/more-itertools utility)? | To be discussed. |
+| `src/deep_isochron/plotting/deformation/style.py` — `_curve_colors` removed, the module docstring | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/figures.py` — imports `curve_colors` from `..style` | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the exports of `cycle_curve` and `curve_colors` | Confirmed | None |
+| `tests/test_plotting.py` — `test_curve_colors_forms` imports `curve_colors` | Confirmed | None |
+| `docs/index.md` — the `conjugacy-schematic` row | Confirmed | None |
+| `src/deep_isochron/plotting/schematic.py` — `SchematicLabels`, `SchematicStyle` and the four drawers | _curves is a trajectory plotting logic with fancier linestyle. Do we not have this in the plotting package? Similarly, I think ksiam-animations branch might have introduced a custom marker logic as well. Would like to use single function for a single logic. | To be discussed. |
+| `src/deep_isochron/plotting/__init__.py` — the exports of the schematic and the package docstring | Confirmed | None |
+| `tests/test_plotting.py` — the `schematic` section | Not sure about the point of test_schematic_curves_dashed_in_latent_space_solid_in_data. Do we expect the linestyle setting to fail? That's matplotlib's responsibility is it not? test_schematic_labels_replace_one_field is testing copy.replace, no? | To be discussed. I think its time we polish our code skill and/or code-conventions doc on test writing. Maybe launching an red-team or evaluator agent to check if the tests scopes are adequate might be a good idea. |
