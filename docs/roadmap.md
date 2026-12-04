@@ -310,3 +310,4 @@ The `phase` branch's `design/phase-field.md` is a live survey and is revised whe
 | 2026-11-25 | `conventions-sync` | `docs/references.bib`, the 118 entries checked against CrossRef, and `docs/references.md` generated from it. |
 | 2026-11-25 | `conventions-sync` | `check_references.py` resolves keys against `references.bib` and fails on a hand edit of the page. |
 | 2026-11-25 | `conventions-sync` | The documents: `CLAUDE.md` on `.claude/rules/`, rounds, the lock file and history rewrites; `coding-standards.md`; `glossary.md`, `verification.md` and `findings.md`; the architecture's `scripts/` tree. |
+| 2026-12-05 | `integration` | The five reviewed branches merged into one branch for `master`: `ksiam-animations`, `conjugacy-schematic`, `inn-schematics`, `conventions-sync` and `manuscript-plan`, with `resolve_colors` as the one color helper. |
