@@ -18,7 +18,7 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 
 1. **One branch for the five merges.** The rejected alternative is to land each branch separately, which costs four round trips of merge and review for branches that are already reviewed. Undone by not merging this branch.
 2. **`resolve_colors` is the one color helper.** The review of `deformation-plots` on `master` made `_curve_colors` public as `resolve_colors`, and `conjugacy-schematic` made the same function public as `curve_colors`. The two bodies are equal line for line. `curve_colors` is removed and its five callers use `resolve_colors`, because `master`'s name was reviewed later. Undone by renaming.
-3. **The notebooks take the `conjugacy-schematic` side.** Joon decided on 2026-12-05 that this side holds his latest figures. The one edit follows an interface change: `inverse=True` meant "play the stages backward" when the notebook was written, and that argument is now `reverse=True`. The cells that only `master` had are in *Open issues*.
+3. **The notebooks take the `conjugacy-schematic` side.** Joon decided on 2026-12-05 that this side holds his latest figures. The one edit follows an interface change: `inverse=True` meant "play the stages backward" when the notebook was written, and that argument is now `reverse=True`. Three cells that only `master` had are added after the strip cell, with their outputs cleared: the pullback animation on `latent_trajs`, its `fhn_inverse.mp4` export and the pullback strip. Joon asked for them on 2026-12-05, under the rule that the notebook holds the latest of each cell.
 4. **`.gitignore` takes `/data/`.** Joon's pattern on `conjugacy-schematic` ignores the whole directory, which includes the two narrower patterns of `master`. No file under `data/` is tracked.
 5. **Two more documents join `OLD_FORMAT`.** The `auto-docs` and `manuscript-plan` change documents were written on `master` in the earlier format, after `conventions-sync` had counted 24. The rejected alternative is to rewrite them into rounds, which would change two reviewed documents.
 6. **The merged change documents close as `merged`.** Seven documents take that status in this branch, so that the rounds check skips them once `master` holds them. Their review columns are unchanged.
@@ -39,7 +39,7 @@ Joon set the gate for this branch on 2026-12-05: `just check` and the test files
 
 ## Open issues
 
-- **Cells of `prototype_analysis.ipynb` that only `master` had are gone.** They are the pullback animation and the pullback strip on `latent_trajs` with `inverse=True`, the `fhn_inverse.mp4` export, `RUN_DIRS` on `./runs/fhn_dense` and `ISO_INDEX = 1`. They can be read from `git show f762816:prototype_analysis.ipynb`.
+- **The three pullback cells of `prototype_analysis.ipynb` have not run in this notebook.** They were written for the `fhn` run with `source[:20]`, and the notebook now loads `fhn-easy` with `source[:10]`.
 - **The full, slow and AUTO tiers have not run on the merged tree.** CI runs them on the push to `master`, and a failure there is fixed on a new branch.
 - **The review rows marked "To be discussed" are not acted on here.** The next branch lists them as roadmap items. The plotting rows split in two. The shared drawing functions and the bijection figure follow the test-scope round, and the redesign of `phase_portrait/` waits until an animation is needed.
 
@@ -51,7 +51,7 @@ Joon set the gate for this branch on 2026-12-05: `just check` and the test files
 |---|---|---|
 | `.gitignore` — the conflict takes `/data/` from `conjugacy-schematic`, which covers master's two `data/**` patterns | | |
 | `prototype.ipynb` — the `conjugacy-schematic` side, whole | | |
-| `prototype_analysis.ipynb` — the `conjugacy-schematic` side, with `inverse=True` of its one `animate_deformation` call renamed to `reverse=True` | | |
+| `prototype_analysis.ipynb` — the `conjugacy-schematic` side, with `inverse=True` of its one `animate_deformation` call renamed to `reverse=True`, and the three pullback cells of `master` added without outputs | | |
 | `src/deep_isochron/plotting/__init__.py` — master's `factor_ticks` and `resolve_colors` exports beside the schematic exports, without `curve_colors` | | |
 | `src/deep_isochron/plotting/style.py` — `curve_colors` of `conjugacy-schematic` removed, since master's `resolve_colors` is the same function | | |
 | `src/deep_isochron/plotting/schematic.py` — the four drawers call `resolve_colors` | | |
