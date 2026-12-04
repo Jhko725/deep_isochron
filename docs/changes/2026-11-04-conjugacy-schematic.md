@@ -1,7 +1,7 @@
 ---
 type: change
-status: in progress; commits 1–2 landed, commit 3 waits for the notebook
-updated: 2026-11-04
+status: in-progress
+updated: 2026-11-25
 ---
 
 # `conjugacy-schematic` — the training pipeline drawn as a commutative square
@@ -128,3 +128,5 @@ One row per *Files* bullet; *Thoughts* and *Modifications* are Joon's.
 | `src/deep_isochron/plotting/schematic.py` — `SchematicLabels`, `SchematicStyle` and the four drawers | _curves is a trajectory plotting logic with fancier linestyle. Do we not have this in the plotting package? Similarly, I think ksiam-animations branch might have introduced a custom marker logic as well. Would like to use single function for a single logic. | To be discussed. |
 | `src/deep_isochron/plotting/__init__.py` — the exports of the schematic and the package docstring | Confirmed | None |
 | `tests/test_plotting.py` — the `schematic` section | Not sure about the point of test_schematic_curves_dashed_in_latent_space_solid_in_data. Do we expect the linestyle setting to fail? That's matplotlib's responsibility is it not? test_schematic_labels_replace_one_field is testing copy.replace, no? | To be discussed. I think its time we polish our code skill and/or code-conventions doc on test writing. Maybe launching an red-team or evaluator agent to check if the tests scopes are adequate might be a good idea. |
+
+Status before 2026-11-25: in progress; commits 1–2 landed, commit 3 waits for the notebook

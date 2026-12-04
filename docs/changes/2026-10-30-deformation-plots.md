@@ -1,7 +1,7 @@
 ---
 type: change
-status: landed 2026-11-30 (units 1–3, the review of 2026-10-31, units 5–8, the review of 2026-11-30 as unit 9); review of units 9–11 pending
-updated: 2026-11-30
+status: landed
+updated: 2026-11-25
 ---
 
 # `deformation-plots` — rubber-sheet figures of a planar bijection
@@ -387,3 +387,5 @@ None.
 | `src/deep_isochron/plotting/deformation/figures.py` — `inverse` on the three figures, `_plane_labels`, the `_Stages` docstring | Confirmed | None |
 | `tests/test_plotting.py` — `test_stage_sequence_directions`, the pair's labels under `inverse` | Confirmed | None |
 | `prototype_analysis.ipynb` — the two latent-trajectory calls on `inverse=True` | Confirmed | None |
+
+Status before 2026-11-25: landed 2026-11-02 (units 1–3, the review of 2026-10-31, units 5–8, the documents); review of units 5–8 and the documents pending

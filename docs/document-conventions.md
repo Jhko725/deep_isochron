@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-10-29
+updated: 2026-11-25
 ---
 
 # Document conventions
@@ -21,7 +21,11 @@ the conventions for code, tests and docstrings are in
 | `decisions/` | numbered ADRs: why the structure is what it is, each describing the current design with its history | touching the area an ADR covers |
 | `guides/` | how to do something: install AUTO, compute isochrons, run an experiment from a notebook | doing that thing |
 | `changes/` | one document per branch, the reviewer's map of the change | reviewing or continuing a branch |
-| [`references.md`](references.md) | the one bibliography | citing |
+| `plans/` | the handoff of each implementation round, frozen when committed | reading why a branch was built the way it was |
+| [`glossary.md`](glossary.md) | every quantity once: its name, its symbol, its code name, its unit or range | naming anything |
+| [`findings.md`](findings.md) | the append-only ledger of anything that bears on a reported result | before trusting a result |
+| [`verification.md`](verification.md) | one row per numerical claim: its test, its oracle, its tolerance | making or checking a claim |
+| [`references.md`](references.md) | the one bibliography, generated from `references.bib` | citing |
 | [`index.md`](index.md) | every document above, with its status | finding a document |
 
 `isochron2pbvp/` at the repository's root is the coworker's project, under his
@@ -35,19 +39,22 @@ one document starts to carry both, it is split.
 
 ## Frontmatter and status
 
-Every document opens with a frontmatter block: `type` (`architecture`, `roadmap`,
-`design`, `decision`, `guide`, `change`, `reference`, `index`), `status`, `updated` (the
-date of the last edit, changed in the same commit as the text), and where relevant
-`verified_by` (who or what has checked the claims), `sources` (what the document rests
-on) and `id`. The block is the useful part of Google's Open Knowledge Format, adopted
-2026-10-04 so that a document's standing can be read without reading the document.
+Every document opens with a frontmatter block: `type`, `status`, `updated` (the date of the last edit, changed in the same commit as the text), and where relevant `verified_by` (who or what has checked the claims), `sources` (what the document rests on), `base` (§ Change documents) and `id`. A reader learns a document's standing from the block, without reading the document.
 
-`status` values: `current` (kept true at all times), `agreed` (a design settled with
-Joon), `accepted` (a decision in force; `amended` when later changed in place),
-`tentative` (written by Claude, not yet checked by Joon), `draft for review`.
+`type` and `status` are closed vocabularies, and `scripts/checks/check_docs.py` fails on a value outside them. Each type allows these statuses:
 
-The block has to be valid YAML, since GitHub renders it as a table only then, and
-`sources` is a block list with every item quoted:
+| Type | Allowed status | Meaning |
+|---|---|---|
+| architecture, roadmap, glossary, findings, verification, reference, index | `current` | kept true at all times |
+| design | `draft for review`, `tentative`, `agreed` | written and awaiting Joon; written by Claude and unchecked; settled with Joon |
+| decision | `accepted`, `amended`, `superseded` | in force; in force and changed in place; replaced by a later ADR, which it names |
+| change | `planned`, `in-progress`, `landed`, `merged` | written before the work; work under way; work complete on the branch; branch merged |
+| guide | `tentative`, `current` | unchecked; checked against the tool |
+| plan | `planned`, `executed` | committed at the start of its round; the round's documents are written |
+
+A `merged` change document is history. Its text is not rewritten, and a correction is appended as a dated line.
+
+The block is valid YAML, since GitHub renders it as a table only then, and `sources` is a block list with every item quoted:
 
 ```yaml
 sources:
@@ -55,40 +62,67 @@ sources:
   - "Wilson & Moehlis 2016"
 ```
 
-A flow list `[ADR-0012 (analysis layout), Wilson & Moehlis 2016]` parses, but YAML splits
-it at every comma, so a parenthesized remark becomes two sources; the review of
-`docs-layout` found the guides' lists rendered that way. `scripts/checks/check_md_math.py`
-fails on a block that does not parse, lacks `type`, `status` or `updated`, or writes
-`sources` as a flow list. The change documents that predate the block carry none and are
-not checked for one.
+A flow list `[ADR-0012 (analysis layout), Wilson & Moehlis 2016]` parses, but YAML splits it at every comma, so a parenthesized remark becomes two sources. `scripts/checks/check_md_math.py` fails on a block that does not parse, lacks `type`, `status` or `updated`, or writes `sources` as a flow list.
+
+## Required sections
+
+Each type has required headings, in a fixed order, so that a heading means the same thing in every document of the type. A section with nothing to say is one sentence, never left out. The required headings live in one table in `scripts/checks/check_docs.py`, which fails on a missing or reordered heading. The same check asserts that each form of that table is quoted by exactly one template of this document, so the two cannot drift.
 
 ## Change documents
 
-Every branch has a companion document `changes/<YYYY-MM-DD>-<branch>.md`, committed with
-the code and updated in the same commit as any later change on the branch. It is the
-reviewer's map of the change, not a changelog. Its sections:
+Every branch has a companion document `changes/<YYYY-MM-DD>-<branch>.md`, committed with the code and updated in the same commit as any later change on the branch. It is the reviewer's map of the change, not a changelog.
 
-- **Summary**: what the branch does and why.
-- **Files**: every file touched, one line each, confirmable against `git diff --stat`.
-- **Design**: the decisions not obvious from the code, each with the alternative that was
-  rejected, linking an ADR when the decision is structural, and one line saying whether
-  the change can be undone.
-- **Bugs fixed**, with the symptom.
-- **Tests**: what they pin down and how to run them. The section is the baseline the next
-  session reads, so its counts are precise, and a test's outcome is stated only after
-  that test has run on the code the document describes; until then the document says
-  the run is pending.
-- **Open issues**, with the reason each is open.
-- **Review notes**: a table *Change* | *Thoughts* | *Modifications*, one row per
-  *Files* bullet, appended in the commit that adds the bullet, so that every change the
-  branch makes gets its review. *Change* is the bullet's files plus a one-line summary;
-  the other two columns are Joon's, filled in while vetting, and never edited by Claude
-  except when asked. A new row is appended after the table's last line, never inserted
-  by matching the text of an existing row, since Joon's edits change that text.
-  `scripts/checks/check_changes.py` fails `prek` on a bullet without a row.
+```markdown
+## Summary        what the branch does and why
+## Design         the decisions not obvious from the code, each with the rejected alternative, and one line on whether the change can be undone
+## Bugs fixed     with the symptom
+## Tests          what they pin down and how to run them, with exact counts
+## Open issues    with the reason each is open
+## Review notes   a log of review rounds, each a table Change | Thoughts | Modifications; the only list of changes
+```
 
-A landed change document is history: its review columns keep Joon's words verbatim,
-typos included, and the spelling checks skip `changes/` for that reason.
+- *Tests* is the baseline the next session reads. A test's outcome is stated only after that test has run on the code the document describes.
+- The change document has no *Files* section. *Review notes* is the only list of changes. It is a log of review rounds, appended at the end: each round has a subheading ``### Round <n>: from `<commit>` `` and a table with the columns `Change | Thoughts | Modifications`.
+- A round lists the files changed since the commit it starts from. Round 1 starts from the merge base of `HEAD` with `origin/master`, or with the branch that the frontmatter names (see the next bullet). Each later round starts from a review commit that comes after the start of the round before it, and the open round starts from the latest review commit. A file other than the change document that a review commit changes is listed in the round that the commit closes or in the round that it opens.
+- A change document's frontmatter may carry `base: <branch>`. Round 1 of that document starts from the merge base of `origin/<branch>` and `HEAD`. Without the field the base is `master`. A branch cut from an unmerged branch names that branch, so that its first round lists only its own files.
+- A review commit is a commit to the change document that Claude did not author and that changes a *Thoughts* or *Modifications* cell.
+- A round is reviewed, and so closed, once one of its *Thoughts* cells is filled. A filled *Modifications* cell does not close a round, because Claude fills that column when asked. The open round is the last subsection of *Review notes*, and every round before it is reviewed.
+- Joon reviews the open round only. The check takes his latest review commit as the start of the next round, so an edit of his to a *Thoughts* cell of an older round, made while a later round is open, would move that start; the check does not support it.
+- The rows of a closed round are never edited, so a verdict always sits beside the change it was about. A later change to the same file gets a row in the open round, and a change after the last round is reviewed opens a new round.
+- A *Change* cell is one backticked path, a dash, and what changed, on one line. A path that ends in `/` covers every changed file under it. A later commit of the same round that changes the file again extends the cell's text.
+- Every file in `git diff --name-only` over a round's range is covered by a row of that round, and every row covers at least one such file. `scripts/checks/check_changes.py` fails on each of the following:
+  - a changed file without a row, or a row that covers no changed file;
+  - a row outside a round;
+  - a subheading that does not name a review commit, or that names one no later than the start of the round before it;
+  - an open round that does not start from the latest review commit;
+  - a round before the last that is not reviewed;
+  - a staged change after the last round is reviewed, which needs a new round;
+  - in a commit by Claude, an edited row of a closed round.
+- A review commit passes the check as it is made. The last round then runs to the staged index. A file other than the change document that the review changes needs no row yet: its row comes with the next commit, which opens the next round.
+- The *Thoughts* and *Modifications* cells are Joon's, and Claude edits them only when asked.
+- When a handoff document planned the branch, the frontmatter's `sources` links its committed copy under `plans/` by relative path.
+- A `merged` change document keeps Joon's words verbatim, and the spelling checks skip `changes/`.
+- The 24 change documents dated before 2026-11-25 are in the old format: a *Files* section and one review table with a row per *Files* bullet. They keep that form, because a reviewed table is not rewritten. `check_changes.py` lists them by name in `OLD_FORMAT` and skips them. The tuple never grows.
+
+## Plans
+
+`plans/<YYYY-MM-DD>-<branch>[-<suffix>].md` is the handoff of one implementation round. A handoff is committed once and then frozen. The planning session writes and revises a handoff in the Project. The implementing session commits it verbatim under `plans/` at the start of the round, and nobody edits its body afterward. Only its frontmatter `status` changes, from `planned` to `executed`, when the round's documents are written. The change document's `sources` links to it by relative path.
+
+```markdown
+## 1. Header                     goal, date, who settled the design, repository, branch and tip, earlier documents
+## 2. Out of scope and assumptions   what the round leaves alone, and the writer's assumptions, each confirmed or not
+## 3. What the implementing session does   a table of the units and who implements each
+## 4. Before anything            access, the tip, the environment, and what to read first
+## 5. Rule text                  the rules not yet in the repository, verbatim
+## 6. Units                      one subsection per unit: goal, model, what it may change, items, evidence, decisions
+## 7. Baseline                   the commands and their outputs before the first unit
+## 8. The documents unit         the documents written last, after the code
+## 9. Gates                      what is run between units, and the one condition that stops the run
+## 10. Decisions and where they are recorded   each decision and the document that records it
+```
+
+- The frontmatter block stands above the verbatim body, and its `sources` names the handoff's Project path.
+- `check_md_math.py` checks the frontmatter of a plan and skips its body, and `check_references.py` skips `plans/` as it skips `changes/`: a plan is a record of what was said, and its line numbers refer to the commit it names. The spelling checks read a plan like any other document.
 
 ## Decision records
 
@@ -108,14 +142,19 @@ order:
 ## History        one dated line per change, with its branch
 ```
 
-A change to a decision rewrites Decision and Consequences in the same commit; a change
-that reverses the decision is a new ADR. The first mention of an ADR, design document or
-code file in each section is a relative link, and `scripts/checks/check_references.py`
-fails on a link whose target does not exist.
+A change to a decision rewrites *Decision* and *Consequences* in the same commit, and the status becomes `amended`. A change that reverses the decision is a new ADR. The first mention of an ADR, design document or code file in each section is a relative link, and `scripts/checks/check_references.py` fails on a link whose target does not exist.
+
+Every ADR keeps one path for its whole life, `decisions/<NNNN>-<slug>.md`, and a number is never reused. A superseded ADR is not moved, because other ADRs, docstrings and merged change documents link to it, and a merged change document is not rewritten. Its standing is shown in three places:
+
+- **The index groups decisions.** `index.md` lists them in two tables, *In force* and *Superseded*.
+- **The frontmatter links both ways.** The superseded ADR carries `superseded_by: ADR-<NNNN>`, and its successor carries `supersedes: ADR-<NNNN>`.
+- **The first line redirects.** A superseded ADR opens, above *Context*, with one sentence naming its successor.
+
+`scripts/checks/check_docs.py` fails when the status, the two frontmatter fields, the opening line and the index table disagree.
 
 ## Design documents
 
-A design document under `design/` is one of three kinds. A **method** document takes a numerical method from
+A design document under `design/` is one of three kinds, named in its frontmatter as `kind`. A **method** document takes a numerical method from
 the literature to tested code and follows the `numerical-method` skill; a **derivation**
 (`normal-forms.md`, `cubic-bspline.md`) fixes conventions, derives the quantities in one
 convention stated once, and ends with the API and the tests it implies; a **note**
@@ -155,6 +194,31 @@ recalled: ADR-0004's *Consequences* once described a `# ty: ignore` three branch
 after it was removed. The italic forms `*cited*`, `*deduced*` and `*secondary*` were
 the older spelling; `scripts/checks/check_references.py` refuses them under `design/`.
 
+## Glossary and notation
+
+`glossary.md` names every quantity once. A name used in code, a document or a figure label is the glossary's name.
+
+| Column | Holds |
+|---|---|
+| Term | the one name used in prose |
+| Symbol | the symbol in the design documents |
+| Code name | the identifier in the package |
+| Unit or range | the unit of the quantity or the set it lies in, such as "turns, in [0, 1)" |
+| Definition | one sentence |
+| Avoid | the synonyms that are not used |
+
+The fourth column is a unit or a range because this repository has no table of named dimensions. The *Avoid* column is what a prose pass removes.
+
+## Findings and verification
+
+`findings.md` is an append-only table: number, date, finding, evidence, what it affects, action and state. It holds anything discovered that bears on a reported result or constrains a later branch. Cleanup goes in the roadmap.
+
+`verification.md` has one row per numerical claim: number, claim, test, oracle, tolerance, tier, state. A claim with no row is unverified. A row is added when the claim is made and marked green, with the commit, when the test passes. The table was seeded on 2026-11-25 from § 5 of the five `method` design documents, and a claim outside them gets its row when its code is next touched.
+
+## Unconfirmed decisions
+
+A decision that Claude took and Joon has not confirmed is marked **[unconfirmed]** where it is stated. `just pending` lists every marker with its file and line. `check_docs.py` fails on a marker inside a document whose status is `agreed`, `accepted`, `amended` or `merged`, so that nothing unconfirmed is recorded as settled. The marker written in code font is a mention of it and does not count.
+
 ## Paragraphs
 
 A paragraph carries one theme, and a short paragraph is fine. Review of ADR-0017 found
@@ -164,18 +228,13 @@ last sentence of every paragraph) is the check.
 
 ## References
 
-The repository has one bibliography, `references.md`, and one in-text form. The key is
-`Author Year` for one author (`Lust 2001`), `Author & Author Year` for two
-(`Wilson & Moehlis 2016`), `Author et al. Year` for three or more (`Dieci et al. 1997`),
-with a letter suffix on a collision (`Langfield et al. 2025a`). <!-- references:ignore: the example --> A locator follows the key after a comma, in one of
-the forms `Eq. 7`, `Eqs. 9–14`, `§3`, `Prop. 5`, `Theorem 2`, `Table 5`, `Fig. 9`,
-`pp. 210–214`, `Ch. 8`, `App. D`, `Remark 4`, and several citations are separated by
-semicolons inside one pair of parentheses. Every key resolves to an entry in
-`references.md`, which `scripts/checks/check_references.py` enforces, and the entry
-carries the full reference, a DOI or arXiv identifier, and the locators the repository
-uses. Design documents and ADRs carry no reference list of their own; their frontmatter
-`sources:` lists keys. `README.md` is in the check's scope too: its acknowledgment once
-named a paper without a citation.
+The repository has one bibliography, `references.bib`, and one in-text form. The key is `Author Year` for one author (`Lust 2001`), `Author & Author Year` for two (`Wilson & Moehlis 2016`), `Author et al. Year` for three or more (`Dieci et al. 1997`), with a letter suffix on a collision (`Langfield et al. 2025a`). <!-- references:ignore: the example --> A locator follows the key after a comma, in one of the forms `Eq. 7`, `Eqs. 9–14`, `§3`, `Prop. 5`, `Theorem 2`, `Table 5`, `Fig. 9`, `pp. 210–214`, `Ch. 8`, `App. D`, `Remark 4`, and several citations are separated by semicolons inside one pair of parentheses. Every key resolves to an entry, which `scripts/checks/check_references.py` enforces. Design documents and ADRs carry no reference list of their own; their frontmatter `sources` lists keys. `README.md` is in the check's scope too.
+
+The page `references.md` is generated from `references.bib` by `scripts/docs/generate_references.py` (`just references`) and is not edited by hand. The generator derives each in-text key from the entry's `author` and `year` fields, and gives colliding keys their letter suffixes in the order of the entries' titles. Names and titles are written in Unicode in the `.bib` file, since the generator removes braces and decodes no other LaTeX.
+
+An entry may carry a `key` field. The generator uses it as the in-text key and then requires neither `author` nor `year`. The field is for software and documentation pages, such as `AUTO-07p` and `JAX docs: profiling`.
+
+An entry's `note` holds what a lookup could not confirm. "doi: not verified" means that no DOI was confirmed for the entry, and "details unverified" names the venue, volume or page data that rest on the repository's own text. The flags were checked against CrossRef on 2026-11-25, and a flag is removed when a lookup confirms the entry.
 
 ## Markdown that renders in both previews
 
@@ -201,7 +260,17 @@ previews agree.
 
 | Rule | Check | Runs in |
 |---|---|---|
-| both Markdown previews; the frontmatter parses, carries `type`, `status`, `updated`, and lists `sources` in block form | `scripts/checks/check_md_math.py` | `prek`, CI |
-| every citation resolves to `references.md`; every relative Markdown link resolves; no italic provenance label under `design/` | `scripts/checks/check_references.py` | `prek`, CI |
-| American English | `codespell` and `scripts/checks/check_spelling.py`, described in [`coding-standards.md`](coding-standards.md) § Deterministic checks | `prek`, CI |
-| `index.md` lists every document; `architecture.md` follows every module move; the Done ledger is append-only | review | — |
+| both Markdown previews; the frontmatter parses, carries `type`, `status`, `updated`, and lists `sources` in block form | `check_md_math.py` | `prek`, CI |
+| `type` and `status` are in the closed vocabularies | `check_docs.py` | `prek`, CI |
+| required headings present and in order | `check_docs.py` | `prek`, CI |
+| `index.md` links every document | `check_docs.py` | `prek`, CI |
+| the Done ledger is chronological | `check_docs.py` | `prek`, CI |
+| every package directory appears in `architecture.md` | `check_docs.py` | `prek`, CI |
+| a superseded ADR's status, frontmatter, opening line and index table agree | `check_docs.py` | `prek`, CI |
+| no `[unconfirmed]` in a settled document | `check_docs.py`; `just pending` lists all | `prek`, CI |
+| the templates in this document match the check's table | `check_docs.py` | `prek`, CI |
+| every citation resolves to `references.md`; every relative Markdown link resolves; no italic provenance label under `design/` | `check_references.py` | `prek`, CI |
+| each round of *Review notes* covers exactly the files changed in its range; closed rounds are not edited | `check_changes.py` | `prek`, CI |
+| American English | `codespell` and `check_spelling.py`, described in [`coding-standards.md`](coding-standards.md) § Deterministic checks | `prek`, CI |
+
+The check scripts are in `scripts/checks/`.
