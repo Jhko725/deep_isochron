@@ -26,8 +26,7 @@ results/
 # Phase D runs and datasets (scripts/train.py, scripts/generate_data.py), and the Hydra
 # logs that scripts/compute_isochrons.py writes under its out_dir
 runs/
-data/**/*.nc
-data/**/logs/
+/data/
 ci-data/
 ci-run/
 
