@@ -15,17 +15,17 @@ device: null       # index into jax.devices(); null -> data.resolve_device() (sc
 x64: true
 
 num_steps: 5000    # the run's length in steps; the loader is sized to cover it (epochs logged)
-clip_norm: null    # global gradient-norm clip (optax.clip_by_global_norm) ahead of the optimizer; null = off
+clip_norm: 10.0    # global gradient-norm clip (optax.clip_by_global_norm) ahead of the optimizer; null = off
 windows:
   length: 50
   batch: 2048
   seed: 0
   sampling:
-    kind: uniform  # uniform | weighted | mixed
+    kind: mixed  # uniform | weighted | mixed
     start_range: null          # uniform: [lo, hi) of start indices, null = every start
     boost: 4.0                 # weighted: transient_weight(boost, tau)
     tau: 20.0
-    split_idx: null            # mixed: windows start before / at-or-after ts[split_idx]
+    split_idx: 50            # mixed: windows start before / at-or-after ts[split_idx]
     weights: [1.0, 1.0]        # mixed: early : late ratio
 validation:
   fraction: 0.1    # held-out trajectories (split_trajectories)
