@@ -224,41 +224,41 @@ One row per *Files* bullet; *Thoughts* and *Modifications* are Joon's.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/changes/2026-11-04-inn-schematics.md` — this document | | |
-| `docs/index.md` — the `inn-schematics` row | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — the slide-9b figure | | |
-| `src/deep_isochron/plotting/__init__.py` — the `coupling_warp` exports | | |
-| `tests/test_plotting.py` — the `coupling_warp` section | | |
-| `src/deep_isochron/plotting/inn_stack.py` — the slide-9a figure | | |
-| `src/deep_isochron/plotting/__init__.py` — the `inn_stack` exports | | |
-| `tests/test_plotting.py` — the `inn_stack` section | | |
-| `ksiam_schematics.ipynb` — renders both schematics | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — `draw_trajectories` factored out | | |
-| `src/deep_isochron/plotting/deformation/__init__.py` — the `draw_trajectories` export | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — the 2 × 3 figure with a before panel and trajectories | | |
-| `src/deep_isochron/plotting/inn_stack.py` — the coupling inset through `draw_grid_sheet` | | |
-| `src/deep_isochron/plotting/__init__.py` — the new `coupling_warp` and `draw_trajectories` exports | | |
-| `tests/test_plotting.py` — the reworked `coupling_warp` tests and `draw_trajectories` | | |
-| `ksiam_schematics.ipynb` — the 9b cell passes the trajectories | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — trajectory colors avoid the accents | | |
-| `src/deep_isochron/plotting/inn_stack.py` — tall blocks and before/after insets of a sheet | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — layers jitted through the bound `__call__` | | |
-| `tests/test_plotting.py` — the inset and accent tests of `inn_stack` | | |
-| `ksiam_schematics.ipynb` — the 9a cell passes the trajectories | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — gray grids and warp curves | | |
-| `src/deep_isochron/plotting/inn_stack.py` — the after-panel frames in the block colors | | |
-| `tests/test_plotting.py` — the frame and gray-grid tests of `inn_stack` | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — grid panels clipped to the box; a moving band and a pinch in the spline | | |
-| `tests/test_plotting.py` — limits and clipping after drawing, band and pinch | | |
-| `src/deep_isochron/plotting/schematic_layers.py` — the hand-set layers and the sheet | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — the builders move out | | |
-| `src/deep_isochron/plotting/inn_stack.py` — `schematic_linear` moves out | | |
-| `src/deep_isochron/plotting/__init__.py` — the builders from `schematic_layers` | | |
-| `tests/test_plotting.py` — the `schematic_layers` section | | |
-| `src/deep_isochron/plotting/coupling_warp.py` — the clip rectangle padded by `clip_pad` | | |
-| `tests/test_plotting.py` — the padded clip box and the `clip_pad` check | | |
-| `src/deep_isochron/plotting/schematic_layers.py` — the affine conditioner nonlinear in $x_1$ | | |
-| `tests/test_plotting.py` — uniform spacing per affine column | | |
-| `docs/architecture.md` — the plotting tree | | |
-| `docs/roadmap.md` — the Done row | | |
-| `.claude/agents/implementer.md` — staging new files before the check | | |
+| `docs/changes/2026-11-04-inn-schematics.md` — this document | Confirmed | None |
+| `docs/index.md` — the `inn-schematics` row | Confirmed | None |
+| `src/deep_isochron/plotting/coupling_warp.py` — the slide-9b figure | _panel_limits might be a logic we already have in plotting. For the plotting function - I think it is valuable to have a good plotting function that visualizes our bijections. So having one function that does the job of draw_warp_curve and draw_grid_sheet (skip the former if the function is not provided with trajectories to warp) coded against the AbstractBijection contract would be very nice. This could then be used for other purposes - ex. visualizing the trained bijections. | To be discussed. |
+| `src/deep_isochron/plotting/__init__.py` — the `coupling_warp` exports | Confirmed | None |
+| `tests/test_plotting.py` — the `coupling_warp` section | <ul><li>test_affine_coupling_keeps_uniform_spacing_per_column seems to be a test of the AffineCoupling layer itself. If we do not have such a test already, move this test to the AffineCoupling test suite. <li>Not only is test_affine_coupling_rejects_a_negative_amplitude just testing an if-statement, doesn't AffineCoupling class itself take care of slope positivity? <li> Similarly, test_spline_coupling_rejects_bad_layouts and test_schematic_linear_rotates_and_stretches look like tests of the corresponding bijections instead of the plots. <ul> | To be discussed. |
+| `src/deep_isochron/plotting/inn_stack.py` — the slide-9a figure | Confirmed for now. Ended up not using this figure, so will revisit during manuscript drafting to improve the figure. | None |
+| `src/deep_isochron/plotting/__init__.py` — the `inn_stack` exports | Confirmed | None |
+| `tests/test_plotting.py` — the `inn_stack` section | Part of test_stack_labels_replace_one_field a proper test looks like a test of copy.replace. Check that we are not testing triviality. | To be discussed. |
+| `ksiam_schematics.ipynb` — renders both schematics | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/figures.py` — `draw_trajectories` factored out | Confirmed. Double check there is one trajectory plotting logic across plotting. | To be discussed. |
+| `src/deep_isochron/plotting/deformation/__init__.py` — the `draw_trajectories` export | Confirmed | None |
+| `src/deep_isochron/plotting/coupling_warp.py` — the 2 × 3 figure with a before panel and trajectories | See comments above. | None |
+| `src/deep_isochron/plotting/inn_stack.py` — the coupling inset through `draw_grid_sheet` | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the new `coupling_warp` and `draw_trajectories` exports | Confirmed | None |
+| `tests/test_plotting.py` — the reworked `coupling_warp` tests and `draw_trajectories` | See my complaints above as they refer to the final version of the tests. | To be discussed. |
+| `ksiam_schematics.ipynb` — the 9b cell passes the trajectories | Confirmed | None |
+| `src/deep_isochron/plotting/coupling_warp.py` — trajectory colors avoid the accents | Confirmed | None |
+| `src/deep_isochron/plotting/inn_stack.py` — tall blocks and before/after insets of a sheet | Confirmed | None |
+| `src/deep_isochron/plotting/coupling_warp.py` — layers jitted through the bound `__call__` | Confirmed. Is this a known problem for equinox? Has the problem been resolved in a later equinox version? | To be discussed. |
+| `tests/test_plotting.py` — the inset and accent tests of `inn_stack` | Confirmed | None |
+| `ksiam_schematics.ipynb` — the 9a cell passes the trajectories | Confirmed | None |
+| `src/deep_isochron/plotting/coupling_warp.py` — gray grids and warp curves | Confirmed | None |
+| `src/deep_isochron/plotting/inn_stack.py` — the after-panel frames in the block colors | Confirmed | None |
+| `tests/test_plotting.py` — the frame and gray-grid tests of `inn_stack` | test_plot_coupling_warps_draws_six_panels seems to test matplotlib functionality (most obvious being the check for the number of axes). | To be discussed. |
+| `src/deep_isochron/plotting/coupling_warp.py` — grid panels clipped to the box; a moving band and a pinch in the spline | Confirmed | None |
+| `tests/test_plotting.py` — limits and clipping after drawing, band and pinch | Confirmed | None |
+| `src/deep_isochron/plotting/schematic_layers.py` — the hand-set layers and the sheet | Confirmed | None |
+| `src/deep_isochron/plotting/coupling_warp.py` — the builders move out | Confirmed | None |
+| `src/deep_isochron/plotting/inn_stack.py` — `schematic_linear` moves out | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the builders from `schematic_layers` | Confirmed | None |
+| `tests/test_plotting.py` — the `schematic_layers` section | Confirmed | None |
+| `src/deep_isochron/plotting/coupling_warp.py` — the clip rectangle padded by `clip_pad` | Confirmed | None |
+| `tests/test_plotting.py` — the padded clip box and the `clip_pad` check | Confirmed | None |
+| `src/deep_isochron/plotting/schematic_layers.py` — the affine conditioner nonlinear in $x_1$ | Confirmed | None |
+| `tests/test_plotting.py` — uniform spacing per affine column | As commented earlier. | To be discussed. |
+| `docs/architecture.md` — the plotting tree | Confirmed | None |
+| `docs/roadmap.md` — the Done row | As commented in other branches, the roadmap needs bring up to date. | Deferred to Claude. |
+| `.claude/agents/implementer.md` — staging new files before the check | Confirmed | None |
