@@ -131,10 +131,10 @@ the new formulas.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/roadmap.md` — the manuscript plan S1–S7 with its positioning and order; the rows M, E7, O3 and O7, the order line and *Parked* follow it. | | |
-| `docs/references.md` — the entry `Koyama & Kobayashi 2026`. | | |
-| `docs/index.md` — the row of this document. | | |
-| `docs/changes/2026-12-03-manuscript-plan.md` — this document. | | |
-| `.gitmodules` (new) — the submodule `paper` and its address. | | |
-| `paper` (new) — the manuscript repository as a submodule, at commit `7467764`. | | |
-| `docs/architecture.md` — the `paper/` entry. | | |
+| `docs/roadmap.md` — the manuscript plan S1–S7 with its positioning and order; the rows M, E7, O3 and O7, the order line and *Parked* follow it. | Refined the roadmap part on denser sampling near the unstable equilibrium. The roadmap main body seems also still outdated. Maybe rewriting might be better? When I open the roadmap, want to see the current active roadmap. Change logs can come later. | To be discussed. |
+| `docs/references.md` — the entry `Koyama & Kobayashi 2026`. | Confirmed | None |
+| `docs/index.md` — the row of this document. | Confirmed | None |
+| `docs/changes/2026-12-03-manuscript-plan.md` — this document. | Confirmed | None |
+| `.gitmodules` (new) — the submodule `paper` and its address. | Confirmed | None |
+| `paper` (new) — the manuscript repository as a submodule, at commit `7467764`. | Would be handy to have a just recipe that pulls in the latest change on the submodule or the repo README containing such scripy. | To be discussed. |
+| `docs/architecture.md` — the `paper/` entry. | Confirmed | None |
