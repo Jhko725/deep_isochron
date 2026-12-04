@@ -112,6 +112,7 @@ No ADR is superseded.
 | `conjugacy-schematic` | [`2026-11-04-conjugacy-schematic.md`](changes/2026-11-04-conjugacy-schematic.md) |
 | `inn-schematics` | [`2026-11-04-inn-schematics.md`](changes/2026-11-04-inn-schematics.md) |
 | `conventions-sync` | [`2026-11-25-conventions-sync.md`](changes/2026-11-25-conventions-sync.md) |
+| `manuscript-plan` | [`2026-12-03-manuscript-plan.md`](changes/2026-12-03-manuscript-plan.md) |
 
 ## Plans (`plans/`) — the handoff of each implementation round, frozen when committed
 

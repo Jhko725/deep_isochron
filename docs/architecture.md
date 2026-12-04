@@ -242,6 +242,10 @@ isochron2pbvp/               the second project in this repository: Andrus Giral
                              the package's checks stop at its edge; the pipeline was built from
                              and compared with commit 3af99f2 (design/isochrons.md)
 
+paper/                       the manuscript, as a git submodule: the private repository
+                             Jhko725/isochron_manuscript, which is linked to the Overleaf
+                             project; no check or test of this repository reads it
+
 configs/train.yaml + {data,model,loss,schedule,optimizer,wandb}/   the composed experiment
 configs/cycle/ (schema CycleConfig)                                a system's cycle and phase 0
 configs/phase_field/ (schema PhaseFieldConfig)                     t_end of phase_grid, per system

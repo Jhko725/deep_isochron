@@ -1,7 +1,7 @@
 ---
 type: roadmap
 status: current
-updated: 2026-11-25
+updated: 2026-12-03
 sources:
   - "joon"
   - "claude"
@@ -79,7 +79,7 @@ fixed by keeping bijection-law points off the regularization radius instead of `
 | D7 | `scripts/bench_dataloader.py --config <overrides>` benchmarks a training config's own pipeline, model and loss | *done 2026-10-05* |
 | D8 | ADR-0011; `docs/architecture.md` (`experiment/`, scripts, config→run data flow); change document; design doc §7 | *done 2026-10-05* |
 
-## Phase E — `analysis`, then science (current; replanned 2026-10-15; E1 landed 2026-10-06)
+## Phase E — `analysis`, then science (current; replanned 2026-10-15 and 2026-12-03; E1 landed 2026-10-06)
 
 **Replanned 2026-10-15** (Joon; ADR-0012 amended). `deep_isochron.analysis` keeps its
 two halves, but their roles and priority are now:
@@ -104,20 +104,75 @@ then — Parked).
 |---|---|---|---|
 | E1 | `analysis.Cycle` + `analysis.data.estimate_cycle` — the cycle from trajectory tails (data half) | Revzen & Guckenheimer; Kralemann et al. 2008 protophase-to-phase | *done 2026-10-06*: normal forms to 1e-8; FHN period 11.2279 (Langfield et al. 2014) |
 | O1 | `analysis.ode`: `find_limit_cycle(ode, x0)` — points on $\gamma$ and the period $T$ | settle → first-return map on a flow-normal section (`PoincareMap`, differentiable in the point, with the minimum-period test as period-$k$ detection) → multiple shooting on the time-$T$ flow with AD Jacobians and Levenberg–Marquardt; `reverse_time` for repelling cycles; ADR-0014 | *done 2026-10-18*, review round 1 applied: normal forms to 1e-8 (T, radius; $e^{\kappa T}$ from `jacfwd` of the map), integrating the vector field numerically against the closed forms; Guckenheimer & Meloon's algebraic orbit $\max\vert g\vert < 10^{-8}$; FHN $T = 11.22789$ (Langfield et al.); Winfree's repelling inner cycle in reverse time |
-| O3 | `analysis.ode`: `asymptotic_phase(ode, cycle, x)` — the phase field on a grid | direct method: integrate $x$ for $n$ periods, read the phase of the cycle point it lands beside (Guckenheimer 1975's definition made numerical; Yawata et al. 2024, Fig. 8); error controlled by $\kappa$ and $n$; survey in [`design/phase-field.md`](design/phase-field.md) §2, ledger P1–P12 in §3.3 | normal forms' exact `phase` (Hopf, Bautin, Winfree); the learned-phase comparison plot. Route (a) *landed 2026-10-28* (branch `phase-field`, review pending) for the fhn and fhn-easy fields: `asymptotic_phase`, `phase_grid`, the comparison cells of `prototype_analysis.ipynb`; the method of `phase-field.md` §3.1 remains O3 proper |
+| O3 | `analysis.ode`: `asymptotic_phase(ode, cycle, x)` — the phase field on a grid | direct method: integrate $x$ for $n$ periods, read the phase of the cycle point it lands beside (Guckenheimer 1975's definition made numerical; Yawata et al. 2024, Fig. 8); error controlled by $\kappa$ and $n$; survey in [`design/phase-field.md`](design/phase-field.md) §2, ledger P1–P12 in §3.3 | normal forms' exact `phase` (Hopf, Bautin, Winfree); the learned-phase comparison plot. Route (a) *landed 2026-10-28* (branch `phase-field`, merged) for the fhn and fhn-easy fields: `asymptotic_phase`, `phase_grid`, the comparison cells of `prototype_analysis.ipynb`; the method of `phase-field.md` §3.1 remains O3 proper |
 | O4 | `analysis.ode`: `phase_sensitivity(ode, cycle, θ)` — PRC/PSF $Z(\theta) = \nabla\Theta$ on $\gamma$ | adjoint equation, backward integration, normalization $Z \cdot F = \omega$ ($1/T$ in turns, ADR-0020) (Ermentrout & Kopell 1991; Brown et al. 2004, App. A; the "true PSF" of Yawata et al. 2024, Figs. 9/12/15); direct finite-perturbation cross-check | normal forms: $\nabla\Theta$ of the closed-form chart by autodiff; FHN: direct vs adjoint |
 | O2 | `analysis.ode`: `floquet(cycle)` — $\mu$, $\kappa$, the Floquet vectors | the periodic Schur chain on the shooting-segment Jacobians, seeded with the flow direction and run in the attracting direction (the method; Bojanczyk et al. 1992, Lust 2001, Dieci et al. 1997); the explicit monodromy and Liouville's $\int\mathrm{div} f$ as checks; the trace of $DP$ rejected (leaks the trivial multiplier's error); ADR-0015 | *done 2026-10-20*: normal forms $\kappa = \rho'(1)$ to 1e-8 by all routes; Winfree's repeller forward-time; the Cassini oval's $\kappa T = -\oint\Vert\nabla g\Vert d\ell$ and $T = \oint d\ell/(s\Vert\nabla g\Vert)$ by solver-free line integrals ($\mu \approx 10^{-16}$, beyond the monodromy's reach); FHN $\mu = 1.69\cdot10^{-12}$ with the $\varepsilon/\mu$ floor of the monodromy made visible |
 | O5 | `analysis.ode`: `isostable(ode, cycle, x)` — the amplitude coordinate $\Psi$ | direct: fit $d(t) \approx C e^{\kappa t}$ along the settling trajectory, normalized $\partial_r\Psi(1) = 1$; alternatively Laplace averages (Mauroy et al. 2013) | normal forms' exact `amplitude` |
 | O6 | `analysis.ode`: `isostable_response(ode, cycle, θ)` — IRC/ARC $I(\theta) = \nabla\Psi$ on $\gamma$ | adjoint-type equation for the isostable gradient (Wilson & Moehlis 2016, Eqs. 9–14; Shirasaka et al. 2017; Wilson & Ermentrout 2018) | normal forms: $\nabla\Psi$ of the chart by autodiff |
-| O7 | `analysis.ode.auto`: isochrons of a planar system by AUTO-07p continuation of the multi-segment two-point BVP (Langfield et al. 2014; the coworker's reproduction, `isochron2pbvp/`, read at commit `3af99f2`), on demand as an `IsochronFoliation` dataclass; the orbit from O1, the bundle and the η-continuation in AUTO; plan `claude/isochron-auto-plan-2026-10-22` (Project doc); derivation in [`design/isochrons.md`](design/isochrons.md); the saved foliation (`IsochronFoliation.load`) is the input of the comparison with the learned isochrons, which resamples the stored points as it needs | step 1 *done 2026-10-22* (`symbolic-systems`; review round 1 applied 2026-10-27): systems declared once in SymPy, normal forms through a polar template, JAX `rhs` derived, Fortran `RHS` + exact Jacobian generated and `INCLUDE`d into the generic BVP file (ADR-0016); step 2 *done 2026-10-28* (branch `auto-isochrons`, review pending): the staged pipeline, dataclasses, netCDF persistence, `scripts/install_auto.sh` and the `auto` test job, [ADR-0017](decisions/0017-isochrons-by-auto-continuation.md) | generated Fortran equals the coworker's hand-written `RHS`; the generic file compiles with every planar system's includes; a gfortran driver's `RHS` vs `rhs`/`jacfwd`; AUTO orbit and the Hopf route vs O1; bundle vs O2's Floquet vectors and $w\cdot F$ constant; Bautin/Winfree isochrons vs closed-form `phase`; FitzHugh–Nagumo vs the coworker's isochrons and forward integration; bundle vs O4's $Z(\theta)$ when O4 exists |
-| M | Model-side metrics in `training/evaluation.py`, one per oracle as it lands: aligned phase-field error (offset and orientation by the circular mean, shared with the plot), PRC error in the first $k$ Fourier modes and the normalization residual $Z \cdot F - 1/T$ (ADR-0020), amplitude correlation, ARC error; `amplitude_sensitivity` on `AbstractPhaseAmplitudeModel` | the aligned phase-field error *landed 2026-10-29* as `align_phases` (`PhaseAlignment`: sense, offset, residual, RMS), seeded by `analysis.phase_offset`, and shared with `plotting.plot_phase_comparison`; not yet reported by `Evaluator` | `train.py data=winfree` / `fhn` report them |
+| O7 | `analysis.ode.auto`: isochrons of a planar system by AUTO-07p continuation of the multi-segment two-point BVP (Langfield et al. 2014; the coworker's reproduction, `isochron2pbvp/`, read at commit `3af99f2`), on demand as an `IsochronFoliation` dataclass; the orbit from O1, the bundle and the η-continuation in AUTO; plan `claude/isochron-auto-plan-2026-10-22` (Project doc); derivation in [`design/isochrons.md`](design/isochrons.md); the saved foliation (`IsochronFoliation.load`) is the input of the comparison with the learned isochrons, which resamples the stored points as it needs | step 1 *done 2026-10-22* (`symbolic-systems`; review round 1 applied 2026-10-27): systems declared once in SymPy, normal forms through a polar template, JAX `rhs` derived, Fortran `RHS` + exact Jacobian generated and `INCLUDE`d into the generic BVP file (ADR-0016); step 2 *done 2026-10-28* (branch `auto-isochrons`, merged): the staged pipeline, dataclasses, netCDF persistence, `scripts/install_auto.sh` and the `auto` test job, [ADR-0017](decisions/0017-isochrons-by-auto-continuation.md) | generated Fortran equals the coworker's hand-written `RHS`; the generic file compiles with every planar system's includes; a gfortran driver's `RHS` vs `rhs`/`jacfwd`; AUTO orbit and the Hopf route vs O1; bundle vs O2's Floquet vectors and $w\cdot F$ constant; Bautin/Winfree isochrons vs closed-form `phase`; FitzHugh–Nagumo vs the coworker's isochrons and forward integration; bundle vs O4's $Z(\theta)$ when O4 exists |
+| M | Model-side metrics in `training/evaluation.py`, one per oracle as it lands: aligned phase-field error (offset and orientation by the circular mean, shared with the plot), PRC error in the first $k$ Fourier modes and the normalization residual $Z \cdot F - 1/T$ (ADR-0020), amplitude correlation, ARC error; `amplitude_sensitivity` on `AbstractPhaseAmplitudeModel`. Added 2026-12-03: the learned equilibrium and its eigenvalues against the system's (S1 of the manuscript plan), and for the van der Pol benchmark (S5) the phase similarity and the coefficients of determination of the two sensitivity functions (Koyama & Kobayashi 2026, Eqs. 28–29) | the aligned phase-field error *landed 2026-10-29* as `align_phases` (`PhaseAlignment`: sense, offset, residual, RMS), seeded by `analysis.phase_offset`, and shared with `plotting.plot_phase_comparison`; not yet reported by `Evaluator` | `train.py data=winfree` / `fhn` report them |
 | D2 | `analysis.data`: winding sense → `build_model` sets the signs of `w`, `w0` (E1's `winding`) | — | no manual sign intervention on FHN/Winfree |
 | D3 | `analysis.data`: transient detection (`settling_time` against a cycle; shared `log d(t)` fit with O5) → `t_settle` in dataset metadata, default `validation.t_split`; the far-from-cycle validation set (`UniformAnnulus`, design document `validation-split.md`) | O1 or E1 | `t_settle = ln(d_0/\epsilon)/\vert\kappa\vert` on the normal forms |
-| E7 | Experiments (running on the side throughout, feeding the plots and analysis wants): Bautin identity sanity; Winfree $a < 0$ against its invariants ($T$, $\kappa$, phase, PRC); FHN; the Yawata baseline on both; Winfree $a > 0$ — what a planar diffeomorphism does with a phaseless disk (`outside_basin=resample`). Losses/diagnostics (pushforward near the slow manifold, Hessian matching, Jacobian anisotropy, INN depth, periodic spline endpoints) only as the runs demand | M | figures and tables |
+| E7 | Experiments. Since 2026-12-03 they are the manuscript plan below (S1–S7). Runs exist for Winfree $a < 0$, the easy FitzHugh–Nagumo system and the slow-fast one (Joon, 2026-12-03). The Bautin identity check and the Yawata baseline stay as listed before. The other losses and diagnostics (pushforward near the slow manifold, Hessian matching, Jacobian anisotropy, INN depth, periodic spline endpoints) wait until a run asks for them | M | figures and tables |
 | E8 | Docs: one design document per analysis; ADR-0012 amendments; architecture; `docs/figures/` from `scripts/figures.py` once the plots module exists (Joon moves plot code from notebooks as it stabilizes) | — | — |
 
-Order: O1 → O2 (done 2026-10-20) → O3 → O4 (one survey, shared references), then O5 → O6, with M alongside
-each; D2/D3 when a run asks for them; E7 continuously.
+Order: O1 → O2 (done 2026-10-20) → O3, then the manuscript plan below, which places O4,
+O5 and O6 where an experiment first needs each. D2/D3 when a run asks for them.
+
+### The manuscript plan (agreed 2026-12-03)
+
+The manuscript shows what an invertible network learns of a planar oscillator's global
+phase geometry, and where a diffeomorphism must fail. It is planned as a ladder of
+systems, three studies of the method, and one benchmark shared with a published method.
+Joon set the list on 2026-12-03, and the order below was agreed the same day.
+
+**Why the plan changed.** Koyama & Kobayashi 2026 fit a normal form to oscillatory time
+series through a learned map, which is this project's headline idea. Their method is
+local and statistical, as the paper states:
+
+- The latent model is the cubic Hopf form with two parameters (Eqs. 2–4).
+- The map from the latent plane to the observations is a polynomial of degree 5 (Eq. 7,
+  §4.1.2), and Remark 1 does not assume that it is invertible away from the cycle.
+- The phase function is a second stage, a complex Gaussian process fitted to the
+  smoothed states, and the sensitivity functions are finite differences of it
+  (Eqs. 18–24).
+- The amplitude $1 - r$ agrees with the isostable coordinate to leading order near the
+  cycle (Appendix A).
+- The test systems are the van der Pol oscillator with $\gamma \le 1$ and the
+  three-dimensional Goodwin model. On Goodwin the phase similarity is 0.88 over all
+  points and above 0.99 within 0.01 of the cycle (Table 7).
+- The method handles observation noise up to $\sigma_y = 1$ and observations of
+  dimension above two.
+
+The manuscript therefore claims the global and geometric side:
+
+1. **The whole basin against a reference.** The isochrons far from the cycle and their
+   hairpins are compared with the AUTO foliations of O7, on the slow-fast system too.
+2. **One invertible map.** The phase, the isostable coordinate and both response curves
+   are derivatives of the same diffeomorphism.
+3. **The choice of normal form.** A $C^1$ conjugacy preserves the eigenvalues at the
+   equilibrium, the period and the Floquet exponent. Those are four numbers, and the
+   Bautin form has four parameters where the cubic Hopf form has two. This argument was
+   deduced in the planning chat of 2026-12-03 and is checked against the literature
+   before the manuscript states it, starting from Kvalheim & Revzen 2021.
+4. **What a diffeomorphism cannot represent.** Winfree's model at $a = 0$ and $a > 0$
+   and the homoclinic basin give three kinds of phaseless set, each with a predicted
+   failure.
+5. **Regularity.** The same system is learned with $C^0$, $C^2$ and $C^\infty$ layers.
+
+| # | Item | Needs | Done when |
+|---|---|---|---|
+| S1 | The fixed point. `Evaluator` reports the learned equilibrium `ConjugateLatentDynamics.equilibrium` against the system's (`find_equilibrium`), and the eigenvalues of the latent normal form at the origin (`eigenvalues_origin`) against those of the system's Jacobian there. Claim 3 rests on this metric, so it comes first | nothing new | `train.py` reports both on Winfree $a < 0$, whose equilibrium and eigenvalues are closed-form, and on FitzHugh–Nagumo against $0.1339 \pm 0.9163i$ (Langfield et al. 2014) |
+| S2 | Dense sampling near the equilibrium. A data config draws initial conditions about the repelling slow manifold and the unstable equilibrium of the slow-fast system, and the learned isochrons are compared with the reference hairpins (`Isochron.hairpins`, `plot_isochron_hairpins`). May require backwards time integration to achieve this sampling (exact choice of methods needs surveying first). This replaces the pushforward loss as the first attempt at the region near the repelling slow manifold | the foliations of O7. A number for the hairpin mismatch is not yet defined | the comparison figure and the number, with and without the dense set |
+| S3 | Winfree $a = 0$ and $a > 0$, as predicted failures. At $a = 0$ the radial part of the conjugacy is $\rho(r) = C e^{-\alpha/r}$ near the origin, with $\alpha$ the latent growth rate there. It is a diffeomorphism of the punctured plane whose derivative vanishes at the origin, so a network whose inverse has Lipschitz bound $L$ is wrong inside a radius that shrinks like $\alpha / \ln L$. At $a > 0$ the circle $r = a$ would have to map to a point. Both statements were deduced on 2026-12-03 from the model in `systems/normal_forms/winfree.py` and are not cited results | data configs (`outside_basin=resample` for $a > 0$) | the phase error against the distance from the origin, the failure radius against the depth, and the Jacobian singular values that `Evaluator` logs |
+| S4 | O4, then the regularity study on the slow-fast system: `LinearSpline` ($C^0$), `CubicBSpline` ($C^2$) and a $C^\infty$ family. `MonotonicRQSpline` ($C^1$, the current default) joins only if the three show a difference worth resolving. The existing analytic bijections have fixed parameter counts (3, 5 and 4), so their capacity grows with depth alone. The $C^\infty$ family is settled in a design round of its own, which starts with a survey delivered to Joon. Candidates to survey, none verified yet: mixture-of-logistics CDF couplings, sums of sigmoids, mixtures of smooth bump functions, and a quintic B-spline ($C^4$) as one more step inside the spline family. That round also fixes what an equal compute budget means, the parameter count or the time per step | O4 and the PRC error of M, since regularity acts on derivatives | the PRC error and the phase error per class at an equal budget |
+| S5 | O5 and O6, then the van der Pol benchmark at $\gamma \le 1$ with the metrics of Koyama & Kobayashi 2026 (Eqs. 28–29), for a direct comparison on their own system | a van der Pol system declared as a `SymbolicODE`, with its configs | their Tables 2–4 beside this method's numbers |
+| S6 | Observation noise. A modest robustness experiment, since the comparison invites the question. It reopens the dataset format (ADR-0008): where the noise is added and how the metadata records it | S5's metrics | the metrics of S5 at two or three noise levels |
+| S7 | The homoclinic system that Joon named from Kuznetsov 2004 (Eq. 6.8; the locator is not re-checked here). It starts with a survey delivered to Joon: the basin, a reference for its isochrons, and how `in_basin` is decided without a closed form | a `SymbolicODE` system, basin handling (ADR-0013), cycle and AUTO configs | set by the survey |
+
+Order: S1 → S2 → S3 → S4 → S5 → S6 → S7. The relative order of S6 and S7 is provisional.
+Running the method of Koyama & Kobayashi 2026 on FitzHugh–Nagumo would be the strongest
+baseline. Their code is available on request only, so whether to ask is Joon's decision.
 
 ## Phase P — `prose` (current; rounds 0–3 landed 2026-10-26)
 
@@ -144,6 +199,12 @@ The `phase` branch's `design/phase-field.md` is a live survey and is revised whe
 
 ## Parked (with reason)
 
+- Systems of dimension above two — deferred 2026-12-03. The manuscript is planar.
+  Koyama & Kobayashi 2026 treat the three-dimensional Goodwin model, so the manuscript
+  states the restriction.
+- `MonotonicRQSpline` ($C^1$) in the regularity study (S4) — left out 2026-12-03 until
+  the $C^0$, $C^2$ and $C^\infty$ runs show a difference that a fourth class would
+  resolve.
 - `analysis.Cycle` as the shared abstraction of both halves (ADR-0012 §1, E1) — kept as
   implemented, not extended (2026-10-15): abstractions are decided after the `analysis.ode`
   functions exist, from what they actually share.
