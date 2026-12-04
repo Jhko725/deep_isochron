@@ -261,39 +261,39 @@ None.
 |---|---|---|
 | `src/deep_isochron/plotting/phase_portrait.py` — `PortraitStyle`, the shared helpers, `_kick_scene`, `animate_kick` | Confirmed | None |
 | `src/deep_isochron/plotting/__init__.py` — the exports of `PortraitStyle` and `animate_kick` | Confirmed | None |
-| `tests/test_phase_portrait.py` — the Δφ oracle, the frame count, the errors | | |
-| `tests/helpers.py` — `TOL["relaxed_phase"]` | | |
+| `tests/test_phase_portrait.py` — the Δφ oracle, the frame count, the errors | Two tests that check if an animation is writing every frame. Perhaps combine into one and reuse across animations? Also, think that plotting doesn't need much testing. Perhaps worth discussing the scope of the tests for plots. | To be discussed. |
+| `tests/helpers.py` — `TOL["relaxed_phase"]` | Confirmed. | None |
 | `src/deep_isochron/plotting/phase_portrait.py` — slower A1, the kick pause, the longer hold, larger Δφ labels, finer traces | Confirmed | None|
-| `tests/test_phase_portrait.py` — the frame durations with the kick pause and the longer hold | | |
+| `tests/test_phase_portrait.py` — the frame durations with the kick pause and the longer hold | Isn't the relaxed variable in test_kick_phase_shift_matches_relaxed_angles computing the phase difference? If so, use the phase_difference function. | To be discussed. |
 | `src/deep_isochron/plotting/phase_portrait.py` — A1 under the project style, equal panel heights, larger text, zoomed plane | Confirmed | None |
-| `tests/test_phase_portrait.py` — the frame count under the project style, the panel edges | | |
+| `tests/test_phase_portrait.py` — the frame count under the project style, the panel edges | Again, regarding the scope of the testing. test_panels_share_top_and_bottom is essentially checking is the two panels share x and y axes, no? But if that's the case, we could have just allowed the axes to share x and y, then trust matplotlib to handle that correctly, no? | To be discussed. |
 | `src/deep_isochron/plotting/phase_portrait.py` — deleted; its content moves to the subpackage below | Confirmed | None |
 | `src/deep_isochron/plotting/phase_portrait/__init__.py` — the subpackage docstring and the exports of `PortraitStyle` and `animate_kick` | Confirmed | None |
 | `src/deep_isochron/plotting/phase_portrait/style.py` — `PortraitStyle`, moved unchanged | Confirmed | None |
-| `src/deep_isochron/plotting/phase_portrait/drawing.py` — the shared private helpers and constants, moved unchanged | | |
-| `src/deep_isochron/plotting/phase_portrait/kick.py` — `MINUS`, `_KickScene`, `_kick_scene`, `_shift_label`, `animate_kick`, moved unchanged | | |
-| `tests/test_phase_portrait.py` — the import of `_kick_scene` from `phase_portrait.kick` | | |
-| `src/deep_isochron/plotting/phase_portrait/sync.py` — `_SyncScene`, `_sync_scene`, `animate_isochron_sync` with moving isochrons | | |
-| `src/deep_isochron/plotting/phase_portrait/style.py` — `pause_seconds` for `kick_pause_seconds`; new `group_colors` | | |
-| `src/deep_isochron/plotting/phase_portrait/kick.py` — reads `pause_seconds` | | |
-| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the export of `animate_isochron_sync` | | |
-| `src/deep_isochron/plotting/__init__.py` — the export of `animate_isochron_sync` | | |
-| `tests/test_phase_portrait.py` — the seeded phases, the moving isochron, the frame count, the errors of `animate_isochron_sync` | | |
-| `src/deep_isochron/plotting/phase_portrait/drawing.py` — the clock in a white box; `_draw_cycle` returns its line | | |
-| `src/deep_isochron/plotting/phase_portrait/sync.py` — φ labels in a white box, placed by `_place_labels` clear of the foreground | | |
-| `tests/test_phase_portrait.py` — `test_sync_labels_clear_the_foreground` | | |
-| `ksiam_animations.ipynb` — the A1 and A2 cells, the GIF and MP4 exports, the strips | | |
-| `docs/changes/2026-11-02-ksiam-animations.md` — summary, design, tests, open issues | | |
-| `docs/architecture.md` — the `phase_portrait/` subtree | | |
-| `docs/roadmap.md` — the *Done* row | | |
-| `src/deep_isochron/plotting/phase_portrait/labels.py` — the label search, moved from `sync.py` | | |
-| `src/deep_isochron/plotting/phase_portrait/sync.py` — imports the label search from `labels.py` | | |
-| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the docstring names `labels.py` | | |
-| `tests/test_phase_portrait.py` — `_MIN_LABEL_CLEARANCE_PX` imported from `phase_portrait.labels` | | |
-| `src/deep_isochron/plotting/phase_portrait/field.py` — `_FieldScene`, `_field_scene`, `animate_phase_field` | | |
-| `src/deep_isochron/plotting/phase_portrait/drawing.py` — `_plane_axis`, `_square_figure`; `MINUS` and the negative clock | | |
-| `src/deep_isochron/plotting/phase_portrait/style.py` — `figsize_square` | | |
-| `src/deep_isochron/plotting/phase_portrait/kick.py` — imports `MINUS` from `drawing.py` | | |
-| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the export of `animate_phase_field` | | |
-| `src/deep_isochron/plotting/__init__.py` — the export of `animate_phase_field` | | |
-| `tests/test_phase_portrait.py` — the masks, the lap-1 sweep, the frame count and the errors of `animate_phase_field` | | |
+| `src/deep_isochron/plotting/phase_portrait/drawing.py` — the shared private helpers and constants, moved unchanged | Do not like the cavalier use of global variables here. Except for perhaps MINUS, all others look like they should be configuration variables for the figure. (Keyword arguments with defaults and/or collect them into a dataclass and pass around.) Also, we probably draw the limit cycle for other plots in the codebase. Possible to use on function instead of a _draw_cycle here? _clock is creating only a box, correct? We use something similar for the invertible neural network deformation animation. Again, possible to write one common function? Any other common logic we are unnecessarily implementing here? | Confirmed. |
+| `src/deep_isochron/plotting/phase_portrait/kick.py` — `MINUS`, `_KickScene`, `_kick_scene`, `_shift_label`, `animate_kick`, moved unchanged | _kick_scene is constructor logic for _KickScene. Reason for keeping it separate? Also _KickScene is not a scene. It is the numerical results to be plotted in the scene. So want a different name that does not end with "scene". The animate_kick function is quite large and not super easy to parse. Getting the impression that it is a combination of code at different abstraction levels. Diagnose why I feel this way, and assess whether this is unavoidable complexity, or if the function could be improved with better code design. Perhaps a general animation helper may help since I expect the animation functions to all have similar code structure? | To be discussed. |
+| `tests/test_phase_portrait.py` — the import of `_kick_scene` from `phase_portrait.kick` | In test_animate_kick_raises, why are we testing for a phase outside [0,1)? Thought it has to be within the range? Is a real problem, and if so, why isn't this invariant upheld? | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/sync.py` — `_SyncScene`, `_sync_scene`, `animate_isochron_sync` with moving isochrons | Change the private globals to proper configuration parameters. Similar complaints as to kick.py. Don't like sync in the name for _SyncScene, _sync_scene is constructor logic for _SyncScene, the animation function is too large and hard to parse. | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/style.py` — `pause_seconds` for `kick_pause_seconds`; new `group_colors` | Confirmed. Maybe instead of one super large flat dataclass, grouping related configs into smaller dataclasses might improve legibility? | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/kick.py` — reads `pause_seconds` | Confirmed | None |
+| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the export of `animate_isochron_sync` | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the export of `animate_isochron_sync` | Confirmed | None |
+| `tests/test_phase_portrait.py` — the seeded phases, the moving isochron, the frame count, the errors of `animate_isochron_sync` | Isn't test_sync_scene_seeds_the_given_phases just testing system.isochron, which presumably is tested elsewhere? Plotting tests re-testing tested functionalities should be avoided. | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/drawing.py` — the clock in a white box; `_draw_cycle` returns its line | Confirmed | None |
+| `src/deep_isochron/plotting/phase_portrait/sync.py` — φ labels in a white box, placed by `_place_labels` clear of the foreground | Confirmed | None |
+| `tests/test_phase_portrait.py` — `test_sync_labels_clear_the_foreground` | Confirmed | None |
+| `ksiam_animations.ipynb` — the A1 and A2 cells, the GIF and MP4 exports, the strips | Confirmed. Currently, have to create the FFMpegWriter to save the animation. A utility function for this job (with the current codec and extra args set as default arguments) would be more ergonomic. Also, currently the notebook contains functions to create plot strips from gifs. Move this into the plotting package perhaps? Also, thinking if we lay down a common function for constructing animations or gifs, we could also write the strip generating function against that contract, so we get free strip generation for all animations/gifs we make. | To be discussed. |
+| `docs/changes/2026-11-02-ksiam-animations.md` — summary, design, tests, open issues | Regarding open issues: <ul><li> Fix the Bautin bug now. <li> The fixed margin is due to the bad use of globals. Make it a configuration parameter instead. <li>Makes sense that the animation functions also return fig, correct? Our plotting functions (or plotting functions people make with matplotlib) often returns fig so that the user can tweak and manipulate the figure, correct? Is not, what is the standard/best practice? <li> Used the MP4s. Maybe raise a warning when gifs are too large? <li> Is there a need for label search to run on all frames? <ul> | To be discussed. |
+| `docs/architecture.md` — the `phase_portrait/` subtree | Confirmed | None |
+| `docs/roadmap.md` — the *Done* row | The roadmap body itself does not seem upto date. Worth updating. | Deferred to Claude. |
+| `src/deep_isochron/plotting/phase_portrait/labels.py` — the label search, moved from `sync.py` | Seeing a lot of box related calculations both here and in the tests. If there are reoccurring logic, can we extract them and put them together (or as methods of) BBox? Also, don't like configuration parameters as globals unless there is a very good reason. | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/sync.py` — imports the label search from `labels.py` | Confirmed | None |
+| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the docstring names `labels.py` | Confirmed | None |
+| `tests/test_phase_portrait.py` — `_MIN_LABEL_CLEARANCE_PX` imported from `phase_portrait.labels` | Confirmed. | None |
+| `src/deep_isochron/plotting/phase_portrait/field.py` — `_FieldScene`, `_field_scene`, `animate_phase_field` | Same complaints as sync.py and kick.py - see above. | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/drawing.py` — `_plane_axis`, `_square_figure`; `MINUS` and the negative clock | _square_figure is doing more than just making a square figure. Case in point: it constructs and returns an axis as well. Recommend renaming. | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/style.py` — `figsize_square` | Come to think of it, may be it might be better to place the figure creation logic as a method of the configuration dataclass (PortraitStyle, or its sub-dataclass if we decide to go for a hierarchical config than a large flat dataclass) | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/kick.py` — imports `MINUS` from `drawing.py` | Will there really be a situation where we want to customize the minus sign? | To be discussed. |
+| `src/deep_isochron/plotting/phase_portrait/__init__.py` — the export of `animate_phase_field` | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — the export of `animate_phase_field` | Confirmed | None |
+| `tests/test_phase_portrait.py` — the masks, the lap-1 sweep, the frame count and the errors of `animate_phase_field` | Confirmed | None |
