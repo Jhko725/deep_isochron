@@ -49,45 +49,45 @@ Joon set the gate for this branch on 2026-12-05: `just check` and the test files
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `.gitignore` — the conflict takes `/data/` from `conjugacy-schematic`, which covers master's two `data/**` patterns | | |
-| `prototype.ipynb` — the `conjugacy-schematic` side, whole | | |
-| `prototype_analysis.ipynb` — the `conjugacy-schematic` side, with `inverse=True` of its one `animate_deformation` call renamed to `reverse=True`, and the three pullback cells of `master` added without outputs | | |
-| `src/deep_isochron/plotting/__init__.py` — master's `factor_ticks` and `resolve_colors` exports beside the schematic exports, without `curve_colors` | | |
-| `src/deep_isochron/plotting/style.py` — `curve_colors` of `conjugacy-schematic` removed, since master's `resolve_colors` is the same function | | |
-| `src/deep_isochron/plotting/schematic.py` — the four drawers call `resolve_colors` | | |
-| `src/deep_isochron/plotting/deformation/figures.py` — `draw_trajectories` of `inn-schematics` with master's body: `style.halo`, `resolve_colors` and `_start_marker` | | |
-| `tests/test_plotting.py` — both import sets, the test name `test_resolve_colors_forms`, and `resolve_colors` in the schematic test | | |
-| `tests/test_auto_stages.py` — the row assertions of `test_the_guides_stage_table_is_what_the_stages_pass` move into `_assert_row_states_constants` and `_assert_row_states_settings`, for `C901` | | |
-| `docs/references.bib` — the entry `koyama2026`, moved from the hand-written page of `manuscript-plan` | | |
-| `docs/references.md` — generated again, with `Koyama & Kobayashi 2026` | | |
-| `scripts/checks/check_changes.py` — `OLD_FORMAT` gains the `auto-docs` and `manuscript-plan` documents | | |
-| `docs/document-conventions.md` — 26 old-format documents, counted to the day the rounds format reached `master` | | |
-| `docs/coding-standards.md` — the same count in the row of the rounds check, and master's `updated` date kept in the conflict | | |
-| `docs/architecture.md` — the `scripts/` tree lists both `dump_auto_problem.py` and `scripts/docs/` | | |
-| `docs/index.md` — the `manuscript-plan` row after `conventions-sync`, and the row of this document | | |
-| `docs/roadmap.md` — the `updated` date of `manuscript-plan` kept in the conflict, and one ledger row for this branch | | |
-| `docs/changes/2026-10-30-auto-docs.md` — status `merged`, with the earlier status as the last line | | |
-| `docs/changes/2026-10-30-deformation-plots.md` — the reviewed rows of master under the status `merged` | | |
-| `docs/changes/2026-11-02-ksiam-animations.md` — the reviewed rows under the status `merged` | | |
-| `docs/changes/2026-11-04-conjugacy-schematic.md` — the reviewed rows under the status `merged`, and ledger item 3 recorded as dropped | | |
-| `docs/changes/2026-11-04-inn-schematics.md` — the reviewed rows under the status `merged` | | |
-| `docs/changes/2026-11-25-conventions-sync.md` — status `merged` | | |
-| `docs/changes/2026-12-03-manuscript-plan.md` — status `merged`, with the earlier status as the last line | | |
-| `docs/changes/2026-12-05-integration.md` — this document | | |
-| `docs/` — everything else under `docs/`, as the five branches left it and as their change documents list it | | |
-| `src/` — everything else under `src/`, as the five branches left it | | |
-| `tests/` — everything else under `tests/`, as the five branches left it | | |
-| `scripts/` — everything else under `scripts/`, from `conventions-sync` | | |
-| `.claude/` — the rules, hooks, settings and agent file of `conventions-sync` and `inn-schematics` | | |
-| `.github/` — the CI change of `conventions-sync` | | |
-| `configs/` — the configs that Joon changed on `conjugacy-schematic` | | |
-| `.gitmodules` — from `manuscript-plan` | | |
-| `paper` — the submodule of `manuscript-plan` | | |
-| `CLAUDE.md` — from `conventions-sync` | | |
-| `README.md` — from `conventions-sync` | | |
-| `justfile` — from `conventions-sync` | | |
-| `prek.toml` — from `conventions-sync` | | |
-| `pyproject.toml` — from `conventions-sync` | | |
-| `uv.lock` — from `conventions-sync` | | |
-| `ksiam_animations.ipynb` — Joon's commit on `conjugacy-schematic` | | |
-| `ksiam_schematics.ipynb` — from `inn-schematics` | | |
+| `.gitignore` — the conflict takes `/data/` from `conjugacy-schematic`, which covers master's two `data/**` patterns | Confirmed | None |
+| `prototype.ipynb` — the `conjugacy-schematic` side, whole | Confirmed | None |
+| `prototype_analysis.ipynb` — the `conjugacy-schematic` side, with `inverse=True` of its one `animate_deformation` call renamed to `reverse=True`, and the three pullback cells of `master` added without outputs | Confirmed | None |
+| `src/deep_isochron/plotting/__init__.py` — master's `factor_ticks` and `resolve_colors` exports beside the schematic exports, without `curve_colors` | Confirmed | None |
+| `src/deep_isochron/plotting/style.py` — `curve_colors` of `conjugacy-schematic` removed, since master's `resolve_colors` is the same function | Confirmed | None |
+| `src/deep_isochron/plotting/schematic.py` — the four drawers call `resolve_colors` | Confirmed | None |
+| `src/deep_isochron/plotting/deformation/figures.py` — `draw_trajectories` of `inn-schematics` with master's body: `style.halo`, `resolve_colors` and `_start_marker` | Confirmed | None |
+| `tests/test_plotting.py` — both import sets, the test name `test_resolve_colors_forms`, and `resolve_colors` in the schematic test | Confirmed | None |
+| `tests/test_auto_stages.py` — the row assertions of `test_the_guides_stage_table_is_what_the_stages_pass` move into `_assert_row_states_constants` and `_assert_row_states_settings`, for `C901` | Confirmed | None |
+| `docs/references.bib` — the entry `koyama2026`, moved from the hand-written page of `manuscript-plan` | Confirmed | None |
+| `docs/references.md` — generated again, with `Koyama & Kobayashi 2026` | Confirmed | None |
+| `scripts/checks/check_changes.py` — `OLD_FORMAT` gains the `auto-docs` and `manuscript-plan` documents | Confirmed | None |
+| `docs/document-conventions.md` — 26 old-format documents, counted to the day the rounds format reached `master` | Confirmed | None |
+| `docs/coding-standards.md` — the same count in the row of the rounds check, and master's `updated` date kept in the conflict | Confirmed | None |
+| `docs/architecture.md` — the `scripts/` tree lists both `dump_auto_problem.py` and `scripts/docs/` | Confirmed | None |
+| `docs/index.md` — the `manuscript-plan` row after `conventions-sync`, and the row of this document | Confirmed | None |
+| `docs/roadmap.md` — the `updated` date of `manuscript-plan` kept in the conflict, and one ledger row for this branch | Confirmed | None |
+| `docs/changes/2026-10-30-auto-docs.md` — status `merged`, with the earlier status as the last line | Confirmed | None |
+| `docs/changes/2026-10-30-deformation-plots.md` — the reviewed rows of master under the status `merged` | Confirmed | None |
+| `docs/changes/2026-11-02-ksiam-animations.md` — the reviewed rows under the status `merged` | Confirmed | None |
+| `docs/changes/2026-11-04-conjugacy-schematic.md` — the reviewed rows under the status `merged`, and ledger item 3 recorded as dropped | Confirmed | None |
+| `docs/changes/2026-11-04-inn-schematics.md` — the reviewed rows under the status `merged` | Confirmed | None |
+| `docs/changes/2026-11-25-conventions-sync.md` — status `merged` | Confirmed | None |
+| `docs/changes/2026-12-03-manuscript-plan.md` — status `merged`, with the earlier status as the last line | Confirmed | None |
+| `docs/changes/2026-12-05-integration.md` — this document | Confirmed | None |
+| `docs/` — everything else under `docs/`, as the five branches left it and as their change documents list it | Confirmed | None |
+| `src/` — everything else under `src/`, as the five branches left it | Confirmed | None |
+| `tests/` — everything else under `tests/`, as the five branches left it | Confirmed | None |
+| `scripts/` — everything else under `scripts/`, from `conventions-sync` | Confirmed | None |
+| `.claude/` — the rules, hooks, settings and agent file of `conventions-sync` and `inn-schematics` | Confirmed | None |
+| `.github/` — the CI change of `conventions-sync` | Confirmed | None |
+| `configs/` — the configs that Joon changed on `conjugacy-schematic` | Confirmed | None |
+| `.gitmodules` — from `manuscript-plan` | Confirmed | None |
+| `paper` — the submodule of `manuscript-plan` | Confirmed | None |
+| `CLAUDE.md` — from `conventions-sync` | Confirmed | None |
+| `README.md` — from `conventions-sync` | Confirmed | None |
+| `justfile` — from `conventions-sync` | Confirmed | None |
+| `prek.toml` — from `conventions-sync` | Confirmed | None |
+| `pyproject.toml` — from `conventions-sync` | Confirmed | None |
+| `uv.lock` — from `conventions-sync` | Confirmed | None |
+| `ksiam_animations.ipynb` — Joon's commit on `conjugacy-schematic` | Confirmed | None |
+| `ksiam_schematics.ipynb` — from `inn-schematics` | Confirmed | None |
