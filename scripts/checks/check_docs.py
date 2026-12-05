@@ -80,6 +80,7 @@ STATUSES: dict[str, tuple[str, ...]] = {
     "guide": ("tentative", "current"),
     "experiment": ("planned", "running", "concluded"),
     "plan": ("planned", "executed"),
+    "review": ("concluded",),
 }
 """The closed vocabularies: each ``type`` with the statuses it allows."""
 REQUIRED_HEADINGS: dict[str, tuple[str, ...]] = {
@@ -122,6 +123,11 @@ REQUIRED_HEADINGS: dict[str, tuple[str, ...]] = {
         "## 3. Results",
         "## 4. Reading",
         "## 5. Consequence",
+    ),
+    "review": (
+        "## Scope",
+        "## Counts",
+        "## Verdicts",
     ),
     "plan": (
         "## 1. Header",

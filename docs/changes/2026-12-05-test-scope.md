@@ -115,3 +115,6 @@ The reviewer's verdicts on the 369 tests are in the Project document `claude/tes
 | `tests/test_registry.py` — the `protects` marker on `test_abstractvars_are_not_init_args`, and `import pytest` moved from its body to the module's imports | | |
 | `src/deep_isochron/analysis/ode/auto/__init__.py` — exports `auto_dir`, `AutoNotInstalled`, `load_auto` and `pinned_commit` of `_env`, which the tests use; AUTO is still imported only when `load_auto` runs | | |
 | `tests/conftest.py` — the fixture `auto` takes `load_auto` and `AutoNotInstalled` from `deep_isochron.analysis.ode.auto` instead of `_env` | | |
+| `docs/reviews/2026-12-05-test-scope.md` — new: the reviewer's verdict on each of the 369 tests, Joon's replies of 2026-12-05 and what was done where that differs |  |  |
+| `scripts/checks/check_docs.py` — the document type `review` with its status `concluded` and its three headings |  |  |
+| `docs/document-conventions.md` — the section *Test reviews*, and the rows of `reviews/` in the two tables |  |  |

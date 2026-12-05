@@ -24,6 +24,7 @@ the conventions for code, tests and docstrings are in
 | `plans/` | the handoff of each implementation round, frozen when committed | reading why a branch was built the way it was |
 | `papers/` | one record per paper: what produces each figure, which code carries each equation and parameter | editing a paper or the code it reports |
 | `experiments/` | one report per question: the runs that answer it and what they show | planning or citing a result |
+| `reviews/` | one record per run of the `test-reviewer` agent: its verdict on each test, Joon's reply and what was done | asking why a test was kept, trimmed or removed |
 | [`glossary.md`](glossary.md) | every quantity once: its name, its symbol, its code name, its unit or range | naming anything |
 | [`findings.md`](findings.md) | the append-only ledger of anything that bears on a reported result | before trusting a result |
 | [`verification.md`](verification.md) | one row per numerical claim: its test, its oracle, its tolerance | making or checking a claim |
@@ -54,8 +55,9 @@ Every document opens with a frontmatter block: `type`, `status`, `updated` (the 
 | guide | `tentative`, `current` | unchecked; checked against the tool |
 | plan | `planned`, `executed` | committed at the start of its round; the round's documents are written |
 | experiment | `planned`, `running`, `concluded` | question and setup written; runs under way; results and reading written |
+| review | `concluded` | the verdicts are given and applied |
 
-A `merged` change document and a `concluded` experiment are history. Their text is not rewritten, and a correction is appended as a dated line.
+A `merged` change document, a `concluded` experiment and a test review are history. Their text is not rewritten, and a correction is appended as a dated line.
 
 The block is valid YAML, since GitHub renders it as a table only then, and `sources` is a block list with every item quoted:
 
@@ -229,6 +231,18 @@ the older spelling; `scripts/checks/check_references.py` refuses them under `des
 ```
 
 One report covers one question. A comparison of two bijection families is one report, and adding a third family later is a new report that cites the first. A number in a paper record or an experiment report carries **[measured: \<run id\>]** when the named run produced it and **[data: \<path\>]** when it was read in the named file, beside the labels of § Design documents.
+
+## Test reviews
+
+`reviews/<YYYY-MM-DD>-<branch>.md` records one run of the agent `test-reviewer` (`coding-standards.md` § Tests): the verdict on each test that the agent read, Joon's reply where he reviewed the row, and what was done where that differs. It is a separate document because a table with a row per test is too long for the change document, which every session on the branch reads first. The change document links it.
+
+```markdown
+## Scope      which test files the agent read, at which commit, and how the table was made
+## Counts     the number of each verdict
+## Verdicts   one row per test: Test | Verdict | Condition | Evidence | Joon | Applied
+```
+
+The reviewer's cells and Joon's cells are kept as written. A line number in an *Evidence* cell refers to the commit that *Scope* names. A review is history from the day it is committed: it is not updated when the tests change, and the next run of the agent is a new document.
 
 ## Glossary and notation
 
