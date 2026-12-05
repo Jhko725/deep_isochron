@@ -33,11 +33,23 @@ None so far.
 
 ## Tests
 
-The baseline is the plan's section 7, measured by the planning session at `3fc18c0` in a cloud session with a cold compilation cache: `uv run pytest tests -n auto -m "not slow" --hypothesis-profile=dev` gave 748 passed, 12 skipped and 1 xfailed in 627 s. The implementing session's own counts are added as each unit runs.
+The baseline is the plan's section 7, measured by the planning session at `3fc18c0` in a cloud session with a cold compilation cache: `uv run pytest tests -n auto -m "not slow" --hypothesis-profile=dev` gave 748 passed, 12 skipped and 1 xfailed in 627 s.
+
+What this session ran, each on the commit named:
+
+- **Coverage before any deletion, at `4be6f1d`.** The plan's command for unit 3 gave 748 passed, 12 skipped and 1 xfailed in 933 s, and 5,847 of 6,181 statements under `src/deep_isochron/` were executed (94.6%). The time is not comparable with the baseline, because coverage was on and a second process shared the two cores. The report is `/tmp/coverage-before.json` of the session and is not committed.
+- **The test index, at `c24a391`.** `uv run python scripts/checks/list_tests.py | wc -l` prints 369: the 368 tests of `3fc18c0` and the test of the index itself. `uv run just test dev tests/test_checks.py` gave 9 passed.
+- **`just check`:** clean at `c24a391`.
+
+The reviewer's verdicts on the 369 tests are in the Project document `claude/test-scope-verdicts-2026-12-05.md`. Of the 199 tests in the fifteen numerical files, 142 are `keep`, 31 `trim`, 2 `merge` and 24 `delete`. Of the 170 tests in the thirteen other files, 92 are `keep`, 35 `trim`, 6 `merge`, 10 `replace` and 27 `delete`.
 
 ## Open issues
 
-- **The suite is not slimmed yet.** The rule text, the reviewer and the verdicts come first, and Joon reviews the verdicts of the fifteen numerical files before any of those files changes.
+- **The round is paused at the gate after unit 3.** The commits `48ed4e9` (plan and records), `4be6f1d` (rule text) and `c24a391` (test index and reviewer) have landed. Joon reviews the verdicts of the fifteen numerical files, and unit 6 does not start before he has. Units 4 and 5 are next and do not wait for him.
+- **The agent types `implementer` and `test-reviewer` were not registered in the session that ran units 2 and 3.** That session attached the repository after it had started, so each subagent was a general-purpose agent on `opus`: the implementer read `.claude/agents/implementer.md` first, and each reviewer call opened with the body of `.claude/agents/test-reviewer.md`. No hook blocked a push for the implementer, and it did not push.
+- **Two verdicts were changed by the orchestrator.** Two reviewer calls each pointed at a test that the other call removed: the autoencoder run of `tests/test_experiment.py`, and the check `total == 2·aux` of `tests/test_baseline.py`. Both are kept, and the verdict document names them.
+- **`uv run just test-index | head -1` prints its line and then a `BrokenPipeError` traceback.** The index is larger than a pipe buffer, and `list_tests.py` does not catch the error. The reviewer reads the whole output, so nothing is wrong in use. Whether to catch the error is Joon's decision.
+- **The coverage report lives outside the repository.** A later session cannot compare against it unless this one stays alive, so unit 8 may have to measure the coverage of `4be6f1d` again in a separate worktree.
 
 ## Review notes
 
