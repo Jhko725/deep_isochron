@@ -26,17 +26,10 @@ def _fake_tree(root: Path) -> Path:
     return root
 
 
-def test_missing_tree_raises_and_names_the_install_script(tmp_path, monkeypatch):
-    """`auto_dir` raises `AutoNotInstalled` for a directory without a build, and the
-    message names ``scripts/install_auto.sh``."""
-    monkeypatch.setenv("DEEP_ISOCHRON_AUTO_DIR", str(tmp_path))
-    with pytest.raises(_env.AutoNotInstalled, match="scripts/install_auto.sh"):
-        _env.auto_dir()
-
-
 def test_variables_then_default(tmp_path, monkeypatch):
     """``DEEP_ISOCHRON_AUTO_DIR`` is consulted before ``AUTO_DIR``, and `DEFAULT_DIR`
-    when neither is set."""
+    when neither is set; a missing tree raises `AutoNotInstalled`, whose message names
+    the directory and ``scripts/install_auto.sh``."""
     ours, theirs = (_fake_tree(tmp_path / name) for name in ("ours", "theirs"))
     monkeypatch.setenv("DEEP_ISOCHRON_AUTO_DIR", str(ours))
     monkeypatch.setenv("AUTO_DIR", str(theirs))
@@ -45,7 +38,7 @@ def test_variables_then_default(tmp_path, monkeypatch):
     assert _env.auto_dir() == theirs
     monkeypatch.delenv("AUTO_DIR")
     monkeypatch.setattr(_env, "DEFAULT_DIR", tmp_path / "nowhere")
-    with pytest.raises(_env.AutoNotInstalled, match="nowhere"):
+    with pytest.raises(_env.AutoNotInstalled, match="nowhere.*scripts/install_auto.sh"):
         _env.auto_dir()
 
 

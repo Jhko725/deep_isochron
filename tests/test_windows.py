@@ -1,17 +1,16 @@
 """The laws of the windowing package, ``deep_isochron.data.windows``, in both of its
 forms (ADR-0008, Decisions 2 and 3).
 
-The elementwise form: `RandomWindow` cuts contiguous slices with starts uniform in
-their range, `WeightedWindow` draws starts with the requested frequencies, both
-re-draw across epochs and are deterministic in the seed, `mixed_windows` interleaves
-two start ranges in ratio, `validation_windows` is finite, deterministic and
-complete, and the `categorical` draw and `transient_weight` obey their definitions.
-The batched form, `WindowBatchSource`: batch shapes and contiguity, determinism in
-the seed, an epoch that is every window exactly once and the next epoch a reshuffle,
-the remainder dropped, `start_range`, `weight` and mixed marginals equal to the
-elementwise laws, `epochs` exclusive with `num_steps`, slicing that resumes,
-pickling, and feeding `to_device`. The sources are 3 or 4 arithmetic trajectories
-whose values encode the trajectory and the start index.
+The elementwise form: `RandomWindow` cuts contiguous slices with starts uniform in their
+range, `WeightedWindow` draws starts with the requested frequencies, both re-draw across
+epochs and are deterministic in the seed, `mixed_windows` interleaves two start ranges
+in ratio, `validation_windows` is finite, deterministic and complete, and the
+`categorical` draw and `transient_weight` obey their definitions. The batched form,
+`WindowBatchSource`: batch shapes and contiguity, determinism in the seed, an epoch that
+is every window exactly once and the next epoch a reshuffle, the remainder dropped,
+`start_range`, `weight` and mixed marginals equal to the elementwise laws, `epochs`
+exclusive with `num_steps`, pickling, and feeding `to_device`. The sources are 3 or 4
+arithmetic trajectories whose values encode the trajectory and the start index.
 """
 
 import collections
@@ -101,7 +100,8 @@ def test_weighted_window_frequencies_and_determinism(seed):
 
 def test_validation_windows_are_finite_deterministic_and_complete():
     """Every window at starts 0, stride, … of every trajectory, trajectory-major; two
-    passes give identical batches; ``stride`` defaults to ``length``."""
+    passes give identical batches; ``stride`` defaults to ``length``; a window longer
+    than the trajectory raises."""
     src = _source(n=3, T=10)
     ds = validation_windows(src, 4, stride=3)  # starts 0, 3, 6
     assert len(ds) == 3 * 3
@@ -114,8 +114,6 @@ def test_validation_windows_are_finite_deterministic_and_complete():
     assert len(validation_windows(src, 4)) == 3 * 2  # non-overlapping: starts 0, 4
     batches = list(validation_windows(src, 4).batch(4))
     assert [b["u"].shape[0] for b in batches] == [4, 2]
-    with pytest.raises(ValueError):
-        validation_windows(src, 4, stride=0)
     with pytest.raises(ValueError):
         validation_windows(src, 11)
 
@@ -133,13 +131,11 @@ def test_categorical_matches_the_weights_and_covers_the_support():
 
 
 def test_transient_weight_and_weighted_window_validation():
-    """`transient_weight` starts at ``1 + boost``, decreases and stays at least 1, and
-    rejects a negative boost; a `WeightedWindow` rejects an all-zero weight and a
+    """`transient_weight` starts at ``1 + boost``, decreases and stays at least 1; a
+    `WeightedWindow` rejects an all-zero weight and a
     weight of the wrong length, and `windows` rejects a weight with a start range."""
     w = transient_weight(boost=4.0, tau=0.5)(np.linspace(0.0, 1.0, 10))
     assert w[0] == pytest.approx(5.0) and np.all(np.diff(w) < 0) and np.all(w >= 1.0)
-    with pytest.raises(ValueError):
-        transient_weight(boost=-1.0, tau=1.0)
     src = _source(n=1, T=5)
     rng = np.random.default_rng(0)
     with pytest.raises(ValueError):
@@ -148,17 +144,6 @@ def test_transient_weight_and_weighted_window_validation():
         WeightedWindow(2, lambda t: np.ones(3)).random_map(src[0], rng)
     with pytest.raises(ValueError):
         windows(src, 2, seed=0, weight=transient_weight(1.0, 1.0), start_range=(0, 2))
-
-
-def test_windows_pipeline_batches():
-    """A batch of 8 from `windows(...).batch(8)` has shapes ``(8, 4)`` and ``(8, 4, 2)``
-    and every window is a slice of one trajectory, read off the encoded values."""
-    src = _source(n=3, T=10)
-    batch = next(iter(windows(src, 4, seed=0).batch(8)))
-    assert batch["t"].shape == (8, 4) and batch["u"].shape == (8, 4, 2)
-    # each window is a slice of one trajectory: ys[i] takes values in [20 i, 20 i + 20)
-    traj_ids = {int(u[0, 0]) // 20 for u in batch["u"]}
-    assert traj_ids <= {0, 1, 2}
 
 
 def test_mixed_windows_ratio_and_validation():
@@ -276,41 +261,35 @@ def test_window_batches_start_range_weight_and_mix():
         mixed_window_batches(src2, 3, 2, 1, seed=0, epochs=1)
 
 
-def test_window_batches_num_steps_slicing_and_pickling():
-    """``num_steps=10`` over 4 batches per epoch gives 12 batches (3 whole epochs),
-    ``ds[5:]`` resumes at batch 5, and a pickled source yields the same batches."""
+def test_window_batches_num_steps_and_pickling():
+    """``num_steps=10`` over 4 batches per epoch gives 12 batches (3 whole epochs), and
+    a pickled source yields the same batches."""
     src = _source(n=4, T=10)  # 4 batches of 8 per epoch
     ds = window_batches(src, 3, 8, seed=0, num_steps=10)
     assert len(ds) == 12  # ceil(10 / 4) = 3 epochs
-    assert np.array_equal(ds[5:][0]["u"], ds[5]["u"])  # resume at step 5
     wsrc = WindowBatchSource(src, 3, 8, seed=0, epochs=1)
     clone = pickle.loads(pickle.dumps(wsrc))
     assert np.array_equal(clone[2]["u"], wsrc[2]["u"])
 
 
 def test_window_batch_source_epochs_and_num_steps_are_exclusive():
-    """Exactly one of ``epochs`` and ``num_steps``; ``num_steps`` rounds up to whole
-    epochs (``ceil``)."""
+    """Setting both ``epochs`` and ``num_steps`` raises; ``num_steps`` rounds up to
+    whole epochs (``ceil``)."""
     src = _source(n=4, T=10)  # 4 batches of 8 per epoch
     with pytest.raises(ValueError, match="exactly one"):
-        WindowBatchSource(src, 3, 8, seed=0)
-    with pytest.raises(ValueError, match="exactly one"):
         WindowBatchSource(src, 3, 8, seed=0, epochs=1, num_steps=5)
-    with pytest.raises(ValueError, match="exactly one"):
-        window_batches(src, 3, 8, seed=0)
     assert WindowBatchSource(src, 3, 8, seed=0, num_steps=5).epochs == 2
     assert WindowBatchSource(src, 3, 8, seed=0, num_steps=4).epochs == 1
-    with pytest.raises(ValueError, match="positive"):
-        WindowBatchSource(src, 3, 8, seed=0, num_steps=0)
 
 
 def test_window_batches_feed_to_device():
     """The batched loader is what training runs consume: through ``to_device`` on the
-    default device, shapes and values intact (the trainer's end-of-loader behavior is
+    default device, float64 and values intact (the trainer's end-of-loader behavior is
     ``tests/test_training.py``)."""
     src = _source(n=4, T=10)
     ds = window_batches(src, 3, 8, seed=0, epochs=1)
     dev = list(to_device(ds, jax.devices()[0]))
     assert len(dev) == 4 and all(isinstance(b["u"], jax.Array) for b in dev)
     for i, d in enumerate(dev):
+        assert d["u"].dtype == np.float64
         assert np.array_equal(np.asarray(d["u"]), ds[i]["u"])

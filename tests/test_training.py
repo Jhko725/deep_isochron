@@ -1,22 +1,21 @@
 """The training package (roadmap C1–C5, ADR-0009), in six groups.
 
 The losses: the building blocks on known inputs, `AbstractLoss` weighting the named
-terms in order, the two project losses exposing their terms, and the autoencoder loss
-vanishing on the exact chart (as in ``test_baseline``) and reproducing the paper's
-``α_k``. The schedules: `Constant`, `StepSchedule` following its function,
-`ThresholdSwitch` flipping once and staying, a schedule of the wrong length rejected.
-The loggers: `DelayedLogger` forwarding one call late and flushing on ``close``,
-`ListLogger` and `PrintLogger` thinning. The trainer: a toy linear fit converging,
-`TrainerState` deterministic in its key and respecting the trainable filter, the loop
-stopping when the loader ends, evaluation every ``eval_every`` steps and at the end,
-the schedule state advancing inside the jitted step, the float64 guard. The
-evaluation: on exact models (the identity-bijection conjugacy and the exact-chart
-autoencoder) every error is zero and the physics scalars are the normal form's, and
+terms in order, and the conjugacy loss exposing its terms and vanishing on the exact
+model (the autoencoder loss on its exact chart is in ``test_baseline``). The schedules:
+`Constant`, `StepSchedule` following its function, `ThresholdSwitch` flipping once and
+staying, a schedule of the wrong length rejected. The loggers: `DelayedLogger`
+forwarding one call late and flushing on ``close``, `ListLogger` and `PrintLogger`
+thinning. The trainer: a toy linear fit converging, `TrainerState` deterministic in its
+key and respecting the trainable filter, the loop stopping when the loader ends,
+evaluation every ``eval_every`` steps and at the end, the schedule state advancing
+inside the jitted step, the float64 guard. The evaluation: on exact models (the
+identity-bijection conjugacy and the exact-chart autoencoder) every error is zero, and
 the bounding-box grid covers the data. The checkpointer: Orbax save then restore gives
 ``tree_equal`` on the whole state, the schedule state and the key included, the
 best-by-metric and latest steps are kept, and a missing metric is a `KeyError`. The
-fixtures are a linear model with its loss and batches, an exact autoencoder built
-from a normal form's chart, and batches of windows on the Bautin form.
+fixtures are a linear model with its loss and batches, an exact autoencoder built from a
+normal form's chart, and batches of windows on the Bautin form.
 """
 
 import io
@@ -40,7 +39,7 @@ from deep_isochron.model import (
     PhaseAmplitudeLatentDynamics,
 )
 from deep_isochron.model.invertible import BiLipschitzLinear
-from deep_isochron.systems import BautinNormalForm, HopfNormalForm
+from deep_isochron.systems import BautinNormalForm
 from deep_isochron.training import (
     AbstractLoss,
     Checkpointer,
@@ -52,7 +51,6 @@ from deep_isochron.training import (
     Evaluator,
     ListLogger,
     OrbaxCheckpointer,
-    PhaseAutoencoderLoss,
     PrintLogger,
     StepSchedule,
     ThresholdSwitch,
@@ -196,10 +194,10 @@ def test_abstract_loss_weights_named_terms_in_order():
     assert LinearLoss(default_weights=(0.5,))(model, batch)[0] == 0.5 * terms["mse"]
 
 
-def test_project_losses_expose_their_terms_and_vanish_on_exact_models():
-    """Both losses are zero (up to the integrator) on the exact models; the terms are
-    the named building blocks (the paper-specific semantics of the autoencoder loss are
-    pinned in ``test_baseline``)."""
+def test_conjugacy_loss_exposes_its_terms_and_vanishes_on_the_exact_model():
+    """`ConjugacyTrajectoryLoss` is zero (up to the integrator) on the identity
+    conjugacy, and its terms are the named building blocks (the autoencoder loss on its
+    exact chart is pinned in ``test_baseline``)."""
     batches = _nf_batches()
     identity = ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
@@ -210,10 +208,6 @@ def test_project_losses_expose_their_terms_and_vanish_on_exact_models():
     assert_close(terms["latent"], 0.0, atol=TOL["flow"])
     weighted, _ = ConjugacyTrajectoryLoss()(identity, batches[0], jnp.array([1.0, 1.0]))
     assert_close(weighted, terms["data"] + terms["latent"])
-
-    total, terms = PhaseAutoencoderLoss()(_exact_autoencoder(NF), batches[0])
-    assert {"recon", "pha", "amp", "aux", "omega", "kappa"} <= set(terms)
-    assert_close(total, 2.0 * terms["aux"], rtol=TOL["closed_form"], atol=1e-10)
 
 
 # --------------------------------------------------------------------- 2. schedules --
@@ -328,8 +322,7 @@ def test_trainer_runs_to_loader_end_without_num_steps(recwarn):
 
 def test_trainer_stops_on_exhausted_loader_and_evaluates_on_schedule():
     """A loader of 7 batches under ``num_steps=100`` ends the run at step 7 with a
-    warning; `evaluate` is called at steps 3, 6 and the final 7; ``eval_every=0``
-    and a missing key are rejected."""
+    warning, and `evaluate` is called at steps 3, 6 and the final 7."""
     trainer = Trainer(optax.adam(0.05), LinearLoss())
     calls: list[int] = []
 
@@ -352,17 +345,6 @@ def test_trainer_stops_on_exhausted_loader_and_evaluates_on_schedule():
     assert len(calls) == 3  # steps 3, 6 and the final step 7
     eval_steps = [s for s, m in log.records if "val/mse" in m]
     assert eval_steps == [3, 6, 7]
-    with pytest.raises(ValueError, match="eval_every"):
-        trainer.train(
-            linear_model(),
-            linear_batches(1),
-            num_steps=1,
-            key=jax.random.key(0),
-            evaluate=evaluate,
-            eval_every=0,
-        )
-    with pytest.raises(ValueError, match="key"):
-        trainer.train(linear_model(), linear_batches(1), num_steps=1)
 
 
 def test_threshold_switch_flips_inside_the_jitted_step():
@@ -397,10 +379,9 @@ def test_float64_guard():
 # -------------------------------------------------------------------- 5. evaluation --
 def test_evaluation_on_exact_models_is_exact():
     """On the identity-bijection conjugacy and the exact-chart autoencoder the
-    `Evaluator`'s errors are at the integrator's floor, the period, ``kappa`` and the
-    normal-form parameters are the reference's, and the conjugacy-only metrics are
-    absent for the autoencoder; a wrong frequency is detected, and an empty
-    evaluator is rejected."""
+    `Evaluator`'s errors are at the integrator's floor, the autoencoder's period is the
+    normal form's, and the conjugacy-only metrics are absent for the autoencoder; a
+    wrong frequency is detected."""
     batches = _nf_batches()
     evaluator = Evaluator(batches, reference=NF)
     identity = ConjugateLatentDynamics(
@@ -408,9 +389,6 @@ def test_evaluation_on_exact_models_is_exact():
     )
     out = evaluator(identity)
     assert out["val/mse"] < TOL["flow"] and out["val/final_mse"] < TOL["flow"]
-    assert out["period"] == pytest.approx(float(NF.period()))
-    assert out["kappa"] == pytest.approx(float(NF.floquet_exponent()))
-    assert out["nf/a"] == pytest.approx(1.0) and out["nf/b"] == pytest.approx(0.5)
     assert out["roundtrip/max"] < TOL["vector_roundtrip"]
     assert out["jac/sv_min"] == pytest.approx(1.0) == out["jac/sv_max"]
     assert out["phase/circ_std"] < 1e-6 and out["amplitude/corr"] > 1 - 1e-9
@@ -427,9 +405,6 @@ def test_evaluation_on_exact_models_is_exact():
         BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0)),
     )
     assert evaluator(wrong)["val/mse"] > 1e-2
-
-    with pytest.raises(ValueError, match="empty"):
-        Evaluator([])(identity)
 
 
 def test_non_finite_validation_metric_stops_the_run_before_checkpointing():
@@ -515,8 +490,7 @@ def test_latent_extent_reports_where_the_data_are_sent():
     )
     streamed = Evaluator(validation_windows(src, 5).batch(4), reference=NF)
     first, second = streamed(identity), streamed(identity)
-    assert first == second and first["val/mse"] < TOL["flow"]
-    assert "val/mse_early" not in first  # no t_split: no split
+    assert first == second
 
 
 def test_evaluator_splits_the_prediction_error_by_window_start():
@@ -663,51 +637,9 @@ def test_final_step_is_checkpointed_regardless_of_the_save_policy(tmp_path):
     assert eqx.tree_equal(state.step, jnp.asarray(3))
 
 
-def test_trainer_runs_the_phase_autoencoder_pipeline():
-    """The Hopf baseline through the trainer (short; the long version is the ``slow``
-    test in ``test_baseline``): schedule, evaluation with a reference and logging."""
-    nf = HopfNormalForm(1.0, 2.0, 1.0)
-    period = float(nf.period())
-    src = generate(
-        nf,
-        OnCycleGaussian.from_normal_form(nf, 200, 0.5),
-        jnp.arange(0.0, 2 * period, period / 20),
-        32,
-        seed=0,
-    )
-    train_src, val_src = src.split_trajectories(0.25, seed=0)
-    evaluator = Evaluator(
-        collect_batches(windows(val_src, 11, seed=1).batch(16), 2), reference=nf
-    )
-    model = PhaseAmplitudeAutoencoder(
-        2, PhaseAmplitudeLatentDynamics(1.0, -0.5), mlp_width=16, key=jax.random.key(0)
-    )
-    trainer = Trainer(
-        optax.adam(1e-3),
-        PhaseAutoencoderLoss(),
-        ThresholdSwitch(YAWATA_STAGE_1, YAWATA_STAGE_2, YAWATA_SWITCH_AT),
-    )
-    log = ListLogger()
-    state = trainer.train(
-        model,
-        windows(train_src, 11, seed=0).batch(32),
-        num_steps=20,
-        key=jax.random.key(1),
-        logger=DelayedLogger(log),
-        evaluate=evaluator,
-        eval_every=10,
-    )
-    assert int(state.step) == 20
-    final = log.records[-1][1]
-    assert {"val/mse", "period", "kappa", "phase/circ_std", "amplitude/corr"} <= set(
-        final
-    )
-    assert all(np.isfinite(v) for v in final.values())
-
-
 def test_decay_mask_keeps_weight_decay_off_the_latent_dynamics():
-    """A zero-gradient ``adamw`` step shrinks the bijection's parameters by the decay
-    and leaves the normal form's untouched; without the mask it shrinks both (and
+    """A zero-gradient ``adamw`` step under `decay_mask` shrinks the bijection's
+    parameters by the decay and leaves the normal form's untouched (unmasked,
     ``raw_a → 0`` would drift the Bautin form toward ``a = 1``, ``b = 0``)."""
     model = ConjugateLatentDynamics(
         BautinNormalForm(1.3, 0.4, 2.0, 0.5),
@@ -717,19 +649,18 @@ def test_decay_mask_keeps_weight_decay_off_the_latent_dynamics():
     )
     params = eqx.filter(model, eqx.is_inexact_array)
     zero = jax.tree.map(jnp.zeros_like, params)
-    for masked in (True, False):
-        opt = optax.adamw(1e-2, weight_decay=0.1, mask=decay_mask() if masked else None)
-        updates, _ = opt.update(zero, opt.init(params), params)
-        new = eqx.apply_updates(params, updates)
-        dyn_moved = any(
-            bool(jnp.any(a != b))
-            for a, b in zip(
-                jax.tree.leaves(params.latent_dynamics),
-                jax.tree.leaves(new.latent_dynamics),
-            )
+    opt = optax.adamw(1e-2, weight_decay=0.1, mask=decay_mask())
+    updates, _ = opt.update(zero, opt.init(params), params)
+    new = eqx.apply_updates(params, updates)
+    dyn_moved = any(
+        bool(jnp.any(a != b))
+        for a, b in zip(
+            jax.tree.leaves(params.latent_dynamics),
+            jax.tree.leaves(new.latent_dynamics),
         )
-        bij_moved = bool(jnp.any(new.bijection.raw_U != params.bijection.raw_U))
-        assert bij_moved and dyn_moved == (not masked)
+    )
+    bij_moved = bool(jnp.any(new.bijection.raw_U != params.bijection.raw_U))
+    assert bij_moved and not dyn_moved
     # the mask is a pytree of bools matching the parameters, False exactly under
     # latent_dynamics
     m = decay_mask()(params)

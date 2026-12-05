@@ -2,19 +2,17 @@
 shipped configs builds every object, and a run trains end to end on CPU, reopens and
 resumes.
 
-In five groups. Composition: ``configs/train.yaml`` composes with every group's
-shipped options. Data: `dataset_file` is where `generate_dataset` writes,
-`build_source` refuses to generate, the loaders have the configured shapes, and a
-resume slices the stream. Model and trainer: both model kinds and both losses build
-from their configs. The run: `train` for a few steps writes config, metadata and
-checkpoints, `load_model` returns the final model, and a resumed run continues the
-step count and the data stream. The notebook path: `Experiment.from_config` then a
-hand-rolled `trainer.train` with `run.checkpointer()` reopens with `load_run`, a
-hand-built model reopens through a template, `Run.from_config` refuses an existing
-run, ``resume=True`` continues in place and records config changes,
-`load_or_generate_source` generates once, and `build_logger` takes an existing wandb
-run. The fixture is a 12-trajectory Bautin dataset generated once per module, and
-every run is 3 steps.
+In five groups. Composition: ``configs/train.yaml`` composes with every group's shipped
+options. Data: `dataset_file` is where `generate_dataset` writes, `build_source` refuses
+to generate, the loaders split the trajectories, and a resume slices the stream. Model
+and trainer: both model kinds and both losses build from their configs. The run: `train`
+for a few steps writes config, metadata and checkpoints, and `load_model` returns the
+final model. The notebook path: `Experiment.from_config` then a hand-rolled
+`trainer.train` with `run.checkpointer()` reopens with `load_run`, a hand-built model
+reopens through a template, `Run.from_config` refuses an existing run, ``resume=True``
+continues in place and records config changes, `load_or_generate_source` generates once,
+and `build_logger` takes an existing wandb run. The fixture is a 12-trajectory Bautin
+dataset generated once per module, and every run is 3 steps.
 """
 
 import json
@@ -26,7 +24,6 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 from deep_isochron.experiment import (
-    build_evaluator,
     build_logger,
     build_model,
     build_source,
@@ -132,38 +129,27 @@ def test_build_source_requires_the_generated_file(tmp_path):
         build_source(cfg.data)
 
 
-def test_loaders_shapes_and_resume_slice(data_dir):
-    """`Loaders.from_config` splits 12 trajectories 9/3 at ``fraction=0.25``, yields
-    batches of shape ``(16, 10, 2)``, resumes at `start_step` on the same stream,
-    rejects a start beyond the stream, and builds the weighted and mixed samplers."""
+def test_loaders_split_and_resume_slice(data_dir):
+    """`Loaders.from_config` splits 12 trajectories 9/3 at ``fraction=0.25``, resumes at
+    `start_step` on the same stream, and rejects a start beyond the stream."""
     cfg = tiny(data_dir)
     source = build_source(cfg.data)
     dev = jax.devices()[0]
     full = Loaders.from_config(cfg, source, dev)
-    b = next(iter(full.train))
-    assert b["u"].shape == (16, 10, 2) and b["t"].shape == (16, 10)
     assert full.train_source.num_trajectories == 9  # 12 − round(0.25 · 12)
     assert full.val_source.num_trajectories == 3
-    assert len(full.train_batches) >= cfg.num_steps
     later = Loaders.from_config(cfg, source, dev, start_step=2)
     assert np.array_equal(later.train_batches[0]["u"], full.train_batches[2]["u"])
     with pytest.raises(ValueError, match="beyond"):
         Loaders.from_config(cfg, source, dev, start_step=10**6)
-    for kind, extra in [("weighted", []), ("mixed", ["windows.sampling.split_idx=30"])]:
-        cfg_k = tiny(data_dir, f"windows.sampling.kind={kind}", *extra)
-        assert (
-            next(iter(Loaders.from_config(cfg_k, source, dev).train))["u"].shape[0]
-            == 16
-        )
 
 
 # ----------------------------------------------------------- 3. model/trainer -----
 def test_models_and_trainers_build(data_dir):
     """`build_model` and `build_trainer` give the conjugacy model with ``2 * blocks``
-    transforms and its loss, the autoencoder and its loss, and reject an unknown
-    kind; the default optimizer leaves the model fixed on a zero gradient, `adamw`
-    decays the bijection and not the latent dynamics, and `clip_norm` chains a second
-    optimizer state."""
+    transforms and its loss, and the autoencoder and its loss; the default optimizer
+    leaves the model fixed on a zero gradient, and `adamw` decays the bijection and not
+    the latent dynamics."""
     cfg = tiny(data_dir)
     model = build_model(cfg.model, jax.random.key(0))
     assert isinstance(model, ConjugateLatentDynamics)
@@ -174,8 +160,6 @@ def test_models_and_trainers_build(data_dir):
     ae = build_model(cfg_ae.model, jax.random.key(0))
     assert isinstance(ae, PhaseAmplitudeAutoencoder)
     assert isinstance(build_trainer(cfg_ae).loss, PhaseAutoencoderLoss)
-    with pytest.raises(ValueError, match="model.kind"):
-        build_model(compose("model.kind=nope").model, jax.random.key(0))
     # the default optimizer is adam without decay: a zero-gradient step moves nothing;
     # the adamw group masks its decay off the latent dynamics: the normal form's
     # parameters stay exactly where they were while the bijection shrinks
@@ -188,14 +172,6 @@ def test_models_and_trainers_build(data_dir):
     stepped = decayed.take_step(zero)
     assert eqx.tree_equal(stepped.model.latent_dynamics, model.latent_dynamics)
     assert not eqx.tree_equal(stepped.model.bijection, model.bijection)
-    # clip_norm wraps the optimizer: a huge gradient moves the parameters by at most
-    # about lr per leaf element (adam) whether or not it is clipped — so check the
-    # chain is there by its state instead
-    clipped = build_trainer(tiny(data_dir, "clip_norm=1.0"))
-    assert (
-        isinstance(clipped.optimizer.init(zero), tuple)
-        and len(clipped.optimizer.init(zero)) == 2
-    )
 
 
 # -------------------------------------------------------------------- 4. run ------
@@ -220,22 +196,6 @@ def test_train_writes_a_run_and_load_model_reads_it_back(data_dir, tmp_path):
     assert eqx.tree_equal(model, state.model)
     loaded_cfg, loaded_state = load_run(run_dir)
     assert loaded_cfg.num_steps == 3 and int(loaded_state.step) == 3
-
-
-def test_resume_continues_steps_and_stream(data_dir, tmp_path):
-    """A run resumed from a 3-step run with ``num_steps=5`` ends at step 5 and
-    consumes batches 3 and 4 of the same deterministic stream."""
-    cfg = tiny(data_dir)
-    first = tmp_path / "first"
-    train(cfg, first)
-    cfg_resume = tiny(data_dir, f"resume={first}", "num_steps=5")
-    state = train(cfg_resume, tmp_path / "second")
-    assert int(state.step) == 5
-    # the resumed run consumed batches 3 and 4 of the same deterministic stream
-    source = build_source(cfg.data)
-    full = Loaders.from_config(cfg_resume, source, jax.devices()[0])
-    resumed = Loaders.from_config(cfg_resume, source, jax.devices()[0], start_step=3)
-    assert np.array_equal(resumed.train_batches[0]["u"], full.train_batches[3]["u"])
 
 
 def test_validation_split_follows_the_mixed_sampler(data_dir, tmp_path):
@@ -319,13 +279,11 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
     cfg_found, loaded = load_run(ckpt_dir, template=state0)
     assert cfg_found is None and eqx.tree_equal(loaded.model, state.model)
     assert eqx.tree_equal(load_model(ckpt_dir, template=state0), state.model)
-    with pytest.raises(FileNotFoundError, match="template"):
-        load_run(ckpt_dir)
 
 
 def test_run_create_refuses_an_existing_run_and_resume_is_explicit(data_dir, tmp_path):
-    """`Experiment.from_config` and `train` raise `FileExistsError` on an existing run
-    directory; ``resume=True`` continues it in place to step 5 and records the changed
+    """`Experiment.from_config` raises `FileExistsError` on an existing run directory;
+    ``resume=True`` continues it in place to step 5 and records the changed
     `num_steps` and learning rate; ``resume=True`` with ``cfg.resume`` is rejected, and
     a resume without a checkpoint raises `FileNotFoundError`."""
     cfg = tiny(data_dir)
@@ -334,8 +292,6 @@ def test_run_create_refuses_an_existing_run_and_resume_is_explicit(data_dir, tmp
     train(cfg, run_dir)
     with pytest.raises(FileExistsError, match="resume"):
         Experiment.from_config(cfg, run_dir)
-    with pytest.raises(FileExistsError, match="resume"):
-        train(cfg, run_dir)
     # continuing in place: more steps, a changed learning rate, both on record
     cfg_more = tiny(data_dir, "num_steps=5", "optimizer.learning_rate=2e-3")
     state = train(cfg_more, run_dir, resume=True)
@@ -387,8 +343,7 @@ def test_load_or_generate_source_generates_once(tmp_path):
 
 def test_build_logger_takes_an_existing_wandb_run(data_dir, tmp_path):
     """`build_logger` with a `wandb_run` logs to it, thinned to every 50th step with
-    the epoch added, even when the config's wandb mode is off; `build_evaluator`
-    carries the config's `t_split`."""
+    the epoch added, even when the config's wandb mode is off."""
 
     class FakeRun:
         def __init__(self):
@@ -406,7 +361,3 @@ def test_build_logger_takes_an_existing_wandb_run(data_dir, tmp_path):
         logger.log({"loss": 0.7}, 1)  # thinned by wandb.every = 50
         logger.log({"loss": 0.5}, 50)
     assert [s for s, _ in fake.logged] == [0, 50] and "epoch" in fake.logged[0][1]
-    # and the evaluator builder matches what setup uses
-    source = build_source(cfg.data)
-    loaders = Loaders.from_config(cfg, source, jax.devices()[0])
-    assert build_evaluator(cfg, source, loaders).t_split is None

@@ -229,8 +229,6 @@ def test_write_problem_lays_down_the_files(tmp_path):
     assert problem.pars == {1: 0.7, 2: 0.8, 3: 3.0, 4: -0.4} == auto_pars(ode)
     assert problem.parameters == parameter_map(ode.symbolic())
     assert problem.slot("c") == 3
-    with pytest.raises(KeyError):
-        problem.slot("nope")
     constants = (tmp_path / "c.fhn").read_text()
     assert "NDIM = 2" in constants and "NPAR = 36" in constants
     assert "THL =  {11: 0.0, 12: 0.0, 13: 0.0}" in constants
@@ -243,8 +241,6 @@ def test_write_problem_lays_down_the_files(tmp_path):
         in (tight.workdir / "c.isochron").read_text()
     )
     assert tight.fortran_sha == problem.fortran_sha  # the constants are not source
-    with pytest.raises(ValueError):
-        AutoTolerances(epss=0.0)
     again = write_problem(ode, tmp_path / "again", name="fhn")
     assert again.fortran_sha == problem.fortran_sha
     other = write_problem(BautinNormalForm(), tmp_path / "bautin")

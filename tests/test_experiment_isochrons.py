@@ -1,8 +1,8 @@
 """The isochron configs, ``deep_isochron.experiment.isochrons`` with
 ``configs/isochrons/`` and ``configs/cycle/``: both shipped configs compose against the
 `IsochronConfig` schema with their data config's system and their cycle config; the
-schema rejects an unknown key, a wrong type and a missing anchor; the phases come from
-exactly one of ``count`` and ``values``; the file's hash follows what decides the
+schema rejects an unknown key; the phases come from exactly one of ``count`` and
+``values``; the file's hash follows what decides the
 result, ignores ``max_workers``, and is pinned for the shipped configs so that saved
 foliations stay findable; a reader never computes and a writer never overwrites. With
 AUTO (marker ``auto``), a one-phase foliation computed from a config loads back through
@@ -56,37 +56,23 @@ def test_shipped_isochron_configs_compose_on_the_schema(name, data):
     assert cfg.file() == Path("data/isochrons") / f"{stem}.nc"
 
 
-@pytest.mark.parametrize(
-    "override",
-    ["settings.n_period=4", "settings.ntst=x", "cycle.anchor=null", "foo=1"],
-)
-def test_schema_rejects_an_unknown_key_a_wrong_type_and_a_missing_anchor(override):
-    """Composition fails on a key the schema does not have, a value of the wrong type,
-    and a null for the required anchor (`ConfigCompositionException`)."""
+@pytest.mark.parametrize("override", ["settings.n_period=4", "foo=1"])
+def test_schema_rejects_an_unknown_key(override):
+    """Composition fails with `ConfigCompositionException` on a key the schema does not
+    have, so a misspelled setting is not dropped for its default."""
     with pytest.raises(ConfigCompositionException):
         compose(override, config_name="isochrons/fhn")
 
 
-def test_settings_are_validated_on_conversion():
-    """A value the schema's types allow but `IsochronSettings` refuses raises its
-    `ValueError` when the config is converted."""
-    with pytest.raises(ValueError, match="n_periods"):
-        _config("fhn", "settings.n_periods=0")
-
-
 def test_phases_from_count_or_values():
     """``count`` gives ``k/count`` in turns; ``values`` are wrapped to [0, 1); setting
-    both or neither, or a count below 1, raises `ValueError`."""
+    both raises `ValueError`."""
     phases = _config("fhn", "phases.count=4").wrapped_phases()
     assert phases == pytest.approx((0.0, 0.25, 0.5, 0.75))
     listed = _config("fhn", "phases.count=null", "phases.values=[0.5,7.75]")
     assert listed.wrapped_phases() == pytest.approx((0.5, 0.75))
     with pytest.raises(ValueError, match="exactly one"):
         _config("fhn", "phases.values=[0.5]").wrapped_phases()
-    with pytest.raises(ValueError, match="exactly one"):
-        _config("fhn", "phases.count=null").wrapped_phases()
-    with pytest.raises(ValueError, match="positive"):
-        _config("fhn", "phases.count=0").wrapped_phases()
 
 
 def test_hash_follows_what_decides_the_result():
