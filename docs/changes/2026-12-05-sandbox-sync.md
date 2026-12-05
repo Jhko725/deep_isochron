@@ -57,21 +57,21 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/roadmap.md` — the body rewritten with the plan first: the branches in order, the manuscript plan, the open analysis items, the open review themes and *Parked*. The tables of the finished phases are removed, and three ledger rows are appended | | |
-| `src/deep_isochron/systems/normal_forms/bautin.py` — `basin_radii` returns $(0, 1/\sqrt{-b})$ for $-1 < b < 0$ and $(0, \infty)$ otherwise | | |
-| `tests/test_normal_forms.py` — `test_bautin_basin_ends_at_the_outer_cycle` | | |
-| `justfile` — the recipe `paper` | | |
-| `docs/index.md` — the row of this document | | |
-| `scripts/checks/check_changes.py` — `review_commits` reads the `Co-Authored-By` trailer beside the author email | | |
-| `tests/test_check_changes.py` — new, from `sandbox`: which commits count as reviews | | |
-| `scripts/checks/check_docs.py` — the types `paper` and `experiment` with their statuses and headings, and a `planned` experiment needs its first two sections only | | |
-| `docs/document-conventions.md` — the sections *Paper records* and *Experiment reports*, their rows in the two tables, the trailer in the definition of a review commit, and the roadmap text of a handoff | | |
-| `CLAUDE.md` — `just setup` first in a fresh clone, `docs/findings.md` in the reading list, the roadmap's current branch, and how a commit by Claude is authored | | |
-| `.claude/agents/implementer.md` — a commit is authored as Claude with `--author` | | |
-| `src/deep_isochron/plotting/phase_portrait/drawing.py` — the constant `MINUS` removed, the minus sign written in `_clock_label` | | |
-| `src/deep_isochron/plotting/phase_portrait/kick.py` — the minus sign written in `_shift_label` | | |
-| `tests/test_phase_portrait.py` — `test_kick_phase_shift_matches_relaxed_angles` calls `phase_difference` | | |
-| `docs/findings.md` — finding 2, the cause of the equinox `__name__` problem | | |
-| `tests/test_experiment.py` — `TINY_RUN` states the `uniform` sampler, which two tests had read from the default of `configs/train.yaml` | | |
-| `docs/changes/2026-12-05-integration.md` — status `merged`, so that the rounds check skips it | | |
-| `docs/changes/2026-12-05-sandbox-sync.md` — this document | | |
+| `docs/roadmap.md` — the body rewritten with the plan first: the branches in order, the manuscript plan, the open analysis items, the open review themes and *Parked*. The tables of the finished phases are removed, and three ledger rows are appended | Confirmed | None |
+| `src/deep_isochron/systems/normal_forms/bautin.py` — `basin_radii` returns $(0, 1/\sqrt{-b})$ for $-1 < b < 0$ and $(0, \infty)$ otherwise | Looks good. | None |
+| `tests/test_normal_forms.py` — `test_bautin_basin_ends_at_the_outer_cycle` | Confirmed | None |
+| `justfile` — the recipe `paper` | Confirmed | None |
+| `docs/index.md` — the row of this document | Confirmed | None |
+| `scripts/checks/check_changes.py` — `review_commits` reads the `Co-Authored-By` trailer beside the author email | Confirmed | None |
+| `tests/test_check_changes.py` — new, from `sandbox`: which commits count as reviews | Confirmed | None |
+| `scripts/checks/check_docs.py` — the types `paper` and `experiment` with their statuses and headings, and a `planned` experiment needs its first two sections only | Confirmed | None |
+| `docs/document-conventions.md` — the sections *Paper records* and *Experiment reports*, their rows in the two tables, the trailer in the definition of a review commit, and the roadmap text of a handoff | Confirmed | None |
+| `CLAUDE.md` — `just setup` first in a fresh clone, `docs/findings.md` in the reading list, the roadmap's current branch, and how a commit by Claude is authored | Confirmed | None |
+| `.claude/agents/implementer.md` — a commit is authored as Claude with `--author` | Confirmed | None |
+| `src/deep_isochron/plotting/phase_portrait/drawing.py` — the constant `MINUS` removed, the minus sign written in `_clock_label` | Confirmed | None |
+| `src/deep_isochron/plotting/phase_portrait/kick.py` — the minus sign written in `_shift_label` | Confirmed | None |
+| `tests/test_phase_portrait.py` — `test_kick_phase_shift_matches_relaxed_angles` calls `phase_difference` | Confirmed | None |
+| `docs/findings.md` — finding 2, the cause of the equinox `__name__` problem | Confirmed | None |
+| `tests/test_experiment.py` — `TINY_RUN` states the `uniform` sampler, which two tests had read from the default of `configs/train.yaml` | Confirmed | None |
+| `docs/changes/2026-12-05-integration.md` — status `merged`, so that the rounds check skips it | Confirmed | None |
+| `docs/changes/2026-12-05-sandbox-sync.md` — this document | Confirmed | None |
