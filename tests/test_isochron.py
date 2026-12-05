@@ -73,6 +73,10 @@ def _distance_to_curve(
         {"max_steps": 0},
     ],
 )
+@pytest.mark.protects(
+    "stage 4 would trace a zero-period segment, a box that cuts the cycle, swapped "
+    "halves or an empty half"
+)
 def test_settings_refuse_bad_values(kwargs):
     """`IsochronSettings` raises `ValueError` for a value outside its range."""
     with pytest.raises(ValueError):
@@ -102,6 +106,7 @@ def test_the_guides_settings_rows_are_the_fields():
         assert row in guide, row
 
 
+@pytest.mark.protects("a repeated phase would give a duplicated isochron")
 def test_phases_that_repeat_after_wrapping_are_refused():
     """A phase that repeats another after wrapping to $[0, 1)$ raises `ValueError`
     naming it (G9)."""
@@ -116,6 +121,7 @@ def hopf_foliation() -> IsochronFoliation:
     return hand_foliation()
 
 
+@pytest.mark.protects("an existing foliation file would be overwritten")
 def test_foliation_round_trips_through_netcdf(hopf_foliation, tmp_path):
     """`save` then `load` with the same cycle returns every isochron, the failures,
     the settings and the provenance unchanged."""
@@ -133,6 +139,9 @@ def test_foliation_round_trips_through_netcdf(hopf_foliation, tmp_path):
         hopf_foliation.save(path)
 
 
+@pytest.mark.protects(
+    "a foliation loaded onto another cycle would mislabel every isochron's phase"
+)
 def test_load_refuses_another_cycle(hopf_foliation, tmp_path):
     """`load` raises `ValueError` naming the mismatch for a cycle of other
     parameters, and for the same cycle with another phase origin."""
@@ -147,6 +156,7 @@ def test_load_refuses_another_cycle(hopf_foliation, tmp_path):
         IsochronFoliation.load(path, moved)
 
 
+@pytest.mark.protects("a file of angles would be read as turns, off by 2 pi")
 def test_load_refuses_a_file_without_a_phase_unit(hopf_foliation, tmp_path):
     """`save` records the phase in turns, and `load` raises `ValueError` for a file
     whose phase has no unit, as a file written before ADR-0020 has (decision 5)."""
@@ -199,6 +209,9 @@ def test_resample_spaces_points_evenly_on_the_traced_curve():
     assert np.all(np.diff(np.abs(out.eta[zero:])) >= 0)
 
 
+@pytest.mark.protects(
+    "an infinite spacing would return a one-point isochron with nan arclength"
+)
 def test_resample_is_exact_on_a_line_and_refuses_a_bad_spacing():
     """On a straight segment the resampled points are the exact points at their
     arclength; an infinite spacing raises `ValueError`."""

@@ -246,6 +246,9 @@ def test_asymptotic_phase_advances_with_the_flow(hopf_cycle, radius, angle, s):
     assert _gap(b - a, advance).max() < TOL["phase"]
 
 
+@pytest.mark.protects(
+    "a cycle found in reverse time would return the phase of the reversed flow"
+)
 def test_asymptotic_phase_refuses_a_repelling_cycle(hopf_cycle):
     """A cycle found in reverse time is repelling, and its phase is refused."""
     with pytest.raises(ValueError, match="attracting"):
@@ -271,6 +274,7 @@ def test_phase_grid_orients_the_field_and_masks_the_equilibrium(hopf_cycle):
     assert_close(field[0, 4], one.phase, atol=TOL["jit_eager"])
 
 
+@pytest.mark.protects("in float32 the grid would return wrong phases without warning")
 def test_phase_grid_refuses_float32(hopf_cycle):
     """`phase_grid` raises `RuntimeError` when float64 is off."""
     with jax.enable_x64(False), pytest.raises(RuntimeError, match="float64"):

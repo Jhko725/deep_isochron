@@ -65,6 +65,9 @@ def test_random_window_cuts_contiguous_slices(T, data):
         assert_close(w["u"], src.ys[1, k : k + L], rtol=TOL["identity"])
 
 
+@pytest.mark.protects(
+    "an overlong range or window would cut a silently truncated slice"
+)
 def test_random_window_start_range_and_validation():
     """A `start_range` of ``(2, 5)`` produces the starts ``{2, 3, 4}`` over 200 draws;
     an empty, negative, overlong or reversed range and a window longer than the
@@ -98,6 +101,9 @@ def test_weighted_window_frequencies_and_determinism(seed):
     assert len({_start_of(ds[i], src) for i in range(50)}) > 1  # re-drawn per visit
 
 
+@pytest.mark.protects(
+    "a window longer than the trajectory would leave the validation set silently empty"
+)
 def test_validation_windows_are_finite_deterministic_and_complete():
     """Every window at starts 0, stride, … of every trajectory, trajectory-major; two
     passes give identical batches; ``stride`` defaults to ``length``; a window longer
@@ -130,6 +136,10 @@ def test_categorical_matches_the_weights_and_covers_the_support():
     assert all(categorical(rng, np.array([0.0, 0.0, 2.0])) == 2 for _ in range(50))
 
 
+@pytest.mark.protects(
+    "an all-zero or misaligned weight would give a meaningless start distribution; a "
+    "start range beside a weight would be ignored"
+)
 def test_transient_weight_and_weighted_window_validation():
     """`transient_weight` starts at ``1 + boost``, decreases and stays at least 1; a
     `WeightedWindow` rejects an all-zero weight and a
@@ -146,6 +156,7 @@ def test_transient_weight_and_weighted_window_validation():
         windows(src, 2, seed=0, weight=transient_weight(1.0, 1.0), start_range=(0, 2))
 
 
+@pytest.mark.protects("a split_idx near an end would leave an empty start range")
 def test_mixed_windows_ratio_and_validation():
     """`mixed_windows` with weights ``(1, 2)`` draws every start from one of the two
     ranges, one third from the early range over 300 draws; a `split_idx` too close
@@ -210,6 +221,10 @@ def test_window_batches_epoch_is_every_window_once_then_reshuffled():
     assert set(second) == all_windows and first != second  # same set, new order
 
 
+@pytest.mark.protects(
+    "a batch larger than the window count would give a zero-batch epoch; an index "
+    "past the last batch would read past the stream"
+)
 def test_window_batches_drop_remainder_and_too_large_batch():
     """24 windows in batches of 10 give 2 batches of 20 distinct windows, the 4 others
     dropped; a batch larger than the window count is rejected, and an index past the
@@ -228,6 +243,7 @@ def test_window_batches_drop_remainder_and_too_large_batch():
         wsrc[2]
 
 
+@pytest.mark.protects("a weight or a start range would be ignored silently")
 def test_window_batches_start_range_weight_and_mix():
     """`start_range`, `weight` and the mixed form give the same marginals as the
     elementwise laws: starts in the range only, the weighted frequencies over 4000
@@ -272,6 +288,9 @@ def test_window_batches_num_steps_and_pickling():
     assert np.array_equal(clone[2]["u"], wsrc[2]["u"])
 
 
+@pytest.mark.protects(
+    "with both set, one of epochs and num_steps would be ignored silently"
+)
 def test_window_batch_source_epochs_and_num_steps_are_exclusive():
     """Setting both ``epochs`` and ``num_steps`` raises; ``num_steps`` rounds up to
     whole epochs (``ceil``)."""

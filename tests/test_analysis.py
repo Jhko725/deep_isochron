@@ -69,6 +69,9 @@ def test_circle_evaluation_derivative_and_queries():
     )
 
 
+@pytest.mark.protects(
+    "too few points would give a minimum-norm curve with zero residual"
+)
 def test_from_points_recovers_a_fourier_curve_and_reports_the_residual():
     """`Cycle.from_points` recovers a three-harmonic curve from 500 unordered samples
     to `TOL["closed_form"]`, reports a residual at the noise level when the samples
@@ -234,6 +237,10 @@ def test_fitzhugh_nagumo_cycle_matches_langfield_et_al():
     assert np.all(np.abs(est.period_samples - 11.2279) < 2e-3)
 
 
+@pytest.mark.protects(
+    "a tail longer than the data would read crossings before the first sample as "
+    "t[0]; tail_periods < 1 would make converged vacuously true"
+)
 def test_protophase_helpers_and_input_checks():
     """`protophase` is monotone along a trajectory; `phase_from_protophase` is the
     identity on a uniform protophase and undoes a sinusoidal warp; the time-integral

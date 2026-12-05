@@ -356,6 +356,10 @@ def test_bautin_basin_ends_at_the_outer_cycle(b, a):
     assert BautinNormalForm(a, 0.0, 1.0).basin_radii()[1] == jnp.inf
 
 
+@pytest.mark.protects(
+    "a form with kappa = 0, a cycle that does not attract, would be used without "
+    "warning"
+)
 def test_bautin_rejects_unstable_cycle():
     """Constructing Bautin with ``b = -1`` or Hopf with ``a = 0`` raises
     `ValueError`."""
@@ -584,6 +588,7 @@ def test_winfree_isochrons_are_langfield_eq_12(theta, r):
     assert_close(ours, point, rtol=TOL["closed_form"], atol=TOL["closed_form"])
 
 
+@pytest.mark.protects("a = 1 would give kappa = 0, a cycle that does not attract")
 def test_winfree_a_zero_is_the_limit_of_small_a():
     """The explicit a = 0 formulas (h = w(1 − 1/r), Ψ = (r−1)/r e^{1/r−1}) are the
     a → 0 limits of the general ones."""

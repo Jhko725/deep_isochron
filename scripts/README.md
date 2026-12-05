@@ -38,6 +38,7 @@ flags anything.
 | `check_changes.py` | each review round of a change document covers exactly the files changed in it |
 | `check_containers.py` | no `jax.Array` in a frozen dataclass or a static field, no `NamedTuple` outside the `*Params` bundles |
 | `check_dependencies.py` | every imported package is declared, and the package imports nothing from `scripts`, `notebooks` or `tests` |
+| `check_tests.py` | every test that uses `pytest.raises` carries `@pytest.mark.protects("<reason>")`, and no test imports a private name of the package outside `PRIVATE_IMPORTS` in `tests/helpers.py` |
 | `check_handoff.py` | the paths, lines, recipes and tests that a handoff names exist at a commit; run by hand, `uv run python scripts/checks/check_handoff.py <plan> --commit <commit>` |
 
 `markdown.py` is the Markdown reader that the document checks share.

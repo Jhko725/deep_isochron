@@ -178,6 +178,7 @@ def test_two_sided_map_visits_the_four_intersections_of_a_non_convex_cycle():
     assert_close(fp.tau, float(jnp.sum(taus)), atol=TOL["return_map"])
 
 
+@pytest.mark.protects("an unconverged iterate would be returned as a fixed point")
 def test_fixed_point_contracts_at_the_floquet_multiplier():
     """`fixed_point` from off the Hopf cycle converges to radius 1 with the reported
     contraction ``e^{κT}`` within 2 %, and a one-iteration budget raises
@@ -231,6 +232,7 @@ def test_return_time_derivative_matches_finite_differences():
     assert_close(dtau_h, 0.0, atol=TOL["return_map"])
 
 
+@pytest.mark.protects("non-finite returns would be iterated as a fixed point")
 def test_return_map_without_a_crossing_returns_inf():
     """A section the Hopf cycle never reaches gives an infinite ``tau`` with
     ``throw=False``, and makes `fixed_point` raise `NotConvergedError` with stage
@@ -421,6 +423,7 @@ def test_limit_cycle_fitzhugh_nagumo_against_langfield():
     _check_invariants(lc, -1)
 
 
+@pytest.mark.protects("a barely contracting settle would be passed on as converged")
 def test_limit_cycle_near_hopf_needs_the_polish():
     """A Bautin cycle with κ → 0: the return map barely contracts, so the fixed-point
     stage runs out of iterations at a tight tolerance, while a loose settle plus the
@@ -448,6 +451,7 @@ def test_limit_cycle_reverse_time_finds_the_repelling_cycle():
     _check_invariants(lc, -1)
 
 
+@pytest.mark.protects("a collapsed period would be returned as a cycle")
 def test_limit_cycle_guards_against_a_collapsed_period(monkeypatch):
     """The shooting equations are solved by T → 0 (Parker & Chua §5.5, "Extraneous
     solutions"): a guess with a tiny period converges there; ``find_limit_cycle``
@@ -672,6 +676,11 @@ class _Linear3D(AbstractODE):
         return -u
 
 
+@pytest.mark.protects(
+    "in 3-D the Schur chain would leave the transverse block unreduced; Liouville "
+    "would report the sum of all exponents as one; orientation would read a "
+    "projection"
+)
 def test_floquet_refuses_non_planar_systems():
     """`periodic_schur` raises `NotImplementedError` and `floquet` and
     `LimitCycle.orientation` raise `ValueError` on a three-dimensional cycle."""

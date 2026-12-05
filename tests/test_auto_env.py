@@ -26,6 +26,9 @@ def _fake_tree(root: Path) -> Path:
     return root
 
 
+@pytest.mark.protects(
+    "the auto tests would run without a built AUTO tree instead of skipping"
+)
 def test_variables_then_default(tmp_path, monkeypatch):
     """``DEEP_ISOCHRON_AUTO_DIR`` is consulted before ``AUTO_DIR``, and `DEFAULT_DIR`
     when neither is set; a missing tree raises `AutoNotInstalled`, whose message names

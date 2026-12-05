@@ -121,6 +121,9 @@ def test_compose_group_is_the_groups_node():
 
 
 # ------------------------------------------------------------------- 2. data ------
+@pytest.mark.protects(
+    "training would silently generate a dataset that is not the recorded one"
+)
 def test_build_source_requires_the_generated_file(tmp_path):
     """`build_source` raises `FileNotFoundError` on a missing dataset rather than
     generating it."""
@@ -129,6 +132,7 @@ def test_build_source_requires_the_generated_file(tmp_path):
         build_source(cfg.data)
 
 
+@pytest.mark.protects("a resume past the end would train on an empty stream")
 def test_loaders_split_and_resume_slice(data_dir):
     """`Loaders.from_config` splits 12 trajectories 9/3 at ``fraction=0.25``, resumes at
     `start_step` on the same stream, and rejects a start beyond the stream."""
@@ -281,6 +285,10 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
     assert eqx.tree_equal(load_model(ckpt_dir, template=state0), state.model)
 
 
+@pytest.mark.protects(
+    "an existing run would be overwritten; a named warm start would be ignored; a "
+    "resume without a checkpoint would start at step 0"
+)
 def test_run_create_refuses_an_existing_run_and_resume_is_explicit(data_dir, tmp_path):
     """`Experiment.from_config` raises `FileExistsError` on an existing run directory;
     ``resume=True`` continues it in place to step 5 and records the changed

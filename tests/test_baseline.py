@@ -84,6 +84,7 @@ def test_latent_flow_is_rotation_and_decay(omega, kappa, y0):
     assert_close(again[-1], ys[-1], rtol=TOL["scalar_roundtrip"], atol=1e-12)
 
 
+@pytest.mark.protects("kappa = 0 would leave the amplitude silently never decaying")
 def test_latent_dynamics_requires_a_stable_cycle():
     """``kappa = 0`` raises `ValueError`."""
     with pytest.raises(ValueError):
@@ -176,6 +177,7 @@ def test_loss_is_differentiable_through_the_mlps():
 
 
 # --------------------------------------------------------------------- sampler ---
+@pytest.mark.protects("a one-point cycle would give sigma = 0 and no noise at all")
 def test_on_cycle_gaussian_sampler():
     """Eqs. 27–28: cycle point + γ₂ σ ⊙ ξ; γ₂ = 0 gives points of the cycle, the
     radial spread is about γ₂ σ, and a single cycle point raises `ValueError`."""

@@ -184,6 +184,7 @@ def test_internal_indices_follow_the_system_block(n):
     assert len(constants) == len(values)
 
 
+@pytest.mark.protects("an eleventh parameter would overlap PAR(11), the period slot")
 def test_more_than_ten_parameters_is_not_supported_yet():
     """`internal_indices` raises `NotImplementedError` for eleven parameters."""
     with pytest.raises(NotImplementedError):
@@ -247,6 +248,9 @@ def test_write_problem_lays_down_the_files(tmp_path):
     assert other.fortran_sha != problem.fortran_sha
 
 
+@pytest.mark.protects(
+    "a non-planar system would get the planar file's hard-coded slices"
+)
 def test_non_planar_systems_are_rejected(tmp_path):
     """`write_problem` raises `NotImplementedError` for Hodgkin–Huxley."""
     with pytest.raises(NotImplementedError, match="planar"):

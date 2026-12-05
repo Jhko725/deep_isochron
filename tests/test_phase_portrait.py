@@ -104,6 +104,7 @@ def test_animate_kick_saves_a_gif(tmp_path: Path):
         plt.close("all")
 
 
+@pytest.mark.protects("a kick outside the basin would give a meaningless phase shift")
 def test_animate_kick_refuses_a_kick_outside_the_basin():
     """A kick into the hole of Winfree's model, outside the basin, raises `ValueError`
     naming the kick, since its phase shift would be meaningless."""
@@ -233,6 +234,7 @@ def test_sync_labels_clear_the_foreground():
         assert clearance >= _MIN_LABEL_CLEARANCE_PX
 
 
+@pytest.mark.protects("seeds outside the basin would be drawn off their isochron")
 def test_animate_isochron_sync_refuses_a_seed_outside_the_basin():
     """Seeds at radius 0.1 in the hole of Winfree's model, outside the basin, raise
     `ValueError` naming the phase and the radius of each, since they would be drawn off

@@ -273,6 +273,7 @@ scripts/                                        the command-line entry points (s
     ├── check_containers.py                     the container rule: no Array in a frozen dataclass or a static field; NamedTuple only for *Params
     ├── check_changes.py                        each review round of a change document covers the files changed in it
     ├── check_dependencies.py                   every imported package is declared; the package imports no scripts, notebooks or tests
+    ├── check_tests.py                          a protects marker on every test of a raise; private imports only from PRIVATE_IMPORTS
     ├── check_handoff.py                        a handoff's paths, lines, recipes and tests exist at a commit (run by hand)
     └── list_tests.py                           the test index for the test-reviewer agent; flags nothing (just test-index)
 .github/workflows/ci.yml                        lint · ty · math · spelling · citations · tests; slow + end-to-end run

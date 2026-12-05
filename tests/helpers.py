@@ -190,6 +190,43 @@ PHASE_T_END = {
 }
 
 
+# The private names of the package that a test may import, each with the reason, by
+# name. A test imports no private name otherwise, and an entry is removed when its
+# reason ends; `scripts/checks/check_tests.py` parses this literal (it never imports
+# this module) and flags an unlisted private import and an entry that nothing imports.
+PRIVATE_IMPORTS: dict[str, str] = {
+    "_env": "no public route yet",
+    "_stage_sequence": (
+        "the reversed stage order and its maps are computed only here; the public "
+        "figure functions that call it return figures, which tests do not inspect"
+    ),
+    "_SAMPLES_PER_FRAME": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+    "_TEXT_BOX_PAD": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+    "_FIELD_RESOLUTION": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+    "_field_scene": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+    "_kick_scene": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+    "_MIN_LABEL_CLEARANCE_PX": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+    "_INNER_RADIUS": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+    "_sync_scene": (
+        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
+    ),
+}
+
+
 # The coworker's FitzHugh–Nagumo isochrons (tests/golden/fncMultiSeg_Iso_*.csv), the
 # oracle of O7 and O3: file k is the isochron at phase 1 - k/100, in turns, after his
 # phase 0, the base point of file 100.

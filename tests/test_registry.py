@@ -7,6 +7,7 @@ import inspect
 import pkgutil
 
 import deep_isochron.model.invertible as pkg
+import pytest
 from deep_isochron.model.invertible.base import (
     AbstractBijection,
     AbstractScalarBijection,
@@ -71,11 +72,13 @@ def test_smoothness_declared(key):
         assert f.smoothness is None or isinstance(f.smoothness, int), type(f).__name__
 
 
+@pytest.mark.protects(
+    "a declared property (dim, smoothness, num_params) that became a constructor "
+    "argument would go unnoticed (ADR-0004)"
+)
 def test_abstractvars_are_not_init_args(key):
     """`dim`, `smoothness`, `num_params` are declared properties of a class, never
     constructor arguments (ADR-0004)."""
-    import pytest
-
     for f in list(SCALAR_TEMPLATES.values()) + [
         b(key) for b in VECTOR_BUILDERS.values()
     ]:

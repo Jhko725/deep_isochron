@@ -57,6 +57,9 @@ def test_shipped_isochron_configs_compose_on_the_schema(name, data):
 
 
 @pytest.mark.parametrize("override", ["settings.n_period=4", "foo=1"])
+@pytest.mark.protects(
+    "a misspelled setting would be dropped and the foliation computed with the default"
+)
 def test_schema_rejects_an_unknown_key(override):
     """Composition fails with `ConfigCompositionException` on a key the schema does not
     have, so a misspelled setting is not dropped for its default."""
@@ -64,6 +67,7 @@ def test_schema_rejects_an_unknown_key(override):
         compose(override, config_name="isochrons/fhn")
 
 
+@pytest.mark.protects("one of count and values would be ignored silently")
 def test_phases_from_count_or_values():
     """``count`` gives ``k/count`` in turns; ``values`` are wrapped to [0, 1); setting
     both raises `ValueError`."""
@@ -89,6 +93,9 @@ def test_hash_follows_what_decides_the_result():
         assert _config("fhn", override).result_digest() != base, override
 
 
+@pytest.mark.protects(
+    "a load would compute a new foliation; a compute would overwrite a saved one"
+)
 def test_reader_never_computes_and_writer_never_overwrites(tmp_path):
     """`load_isochrons` without a file raises `FileNotFoundError` naming the script;
     `compute_isochrons` with a file in place raises `FileExistsError` before any

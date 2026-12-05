@@ -185,6 +185,9 @@ def test_conjugacy_loss_exposes_its_terms_and_vanishes_on_the_exact_model():
 
 
 # --------------------------------------------------------------------- 2. schedules --
+@pytest.mark.protects(
+    "a weight list of the wrong length would be clamped by JAX and mis-weight a term"
+)
 def test_schedules():
     """`Constant` returns its weights; `StepSchedule` follows its function of the step;
     `ThresholdSwitch` starts on stage 1, flips to stage 2 once ``pha`` falls below its
@@ -340,6 +343,7 @@ def test_threshold_switch_flips_inside_the_jitted_step():
     assert all(w == 5.0 for w in weights[flip:])  # once and for all
 
 
+@pytest.mark.protects("float64 batches would be downcast to float32 without notice")
 def test_float64_guard():
     """`check_batch_dtype` accepts float64 arrays with x64 on, rejects them with x64
     off naming the dtype, and accepts float32 with x64 off."""
@@ -381,6 +385,7 @@ def test_evaluation_on_exact_models_is_exact():
     assert evaluator(wrong)["val/mse"] > 1e-2
 
 
+@pytest.mark.protects("a nan state would be checkpointed")
 def test_non_finite_validation_metric_stops_the_run_before_checkpointing():
     """A ``nan`` validation metric raises ``FloatingPointError`` at that evaluation
     and the state is not offered to the checkpointer, so the last checkpoint stays
@@ -543,6 +548,7 @@ def test_align_phases_recovers_sense_and_offset_and_ignores_nan():
 
 
 # -------------------------------------------------------------------- 6. checkpoint --
+@pytest.mark.protects("the best checkpoint would be chosen without its metric")
 def test_orbax_checkpointer_round_trip(tmp_path):
     """Over a 20-step run with ``save_every=5`` the checkpointer keeps the best (10)
     and the latest (20) steps; restoring the latest gives `tree_equal` on the whole

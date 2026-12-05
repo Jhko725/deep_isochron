@@ -192,6 +192,7 @@ def _normal_form_class(
     return Planted
 
 
+@pytest.mark.protects("rho = rdot/r would compile and be singular at the origin")
 def test_polar_template_lacking_the_factor_r_is_refused_at_class_creation():
     """A normal form whose ``ṙ`` lacks the factor ``r`` raises `ValueError` at class
     creation; the well-formed control compiles."""
@@ -203,6 +204,9 @@ def test_polar_template_lacking_the_factor_r_is_refused_at_class_creation():
         _normal_form_class(AbstractNormalForm, lambda r, t: 1 - r, lambda r, t: 1)
 
 
+@pytest.mark.protects(
+    "the _sq rates would contain sqrt(s) and give nan derivatives at the origin"
+)
 def test_even_family_membership_is_checked_at_class_creation():
     """A declared `AbstractEvenNormalForm` whose rates are not functions of ``r²``
     raises `ValueError` at class creation, for an odd power and for a function of

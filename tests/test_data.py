@@ -136,6 +136,7 @@ def test_save_load_round_trip(tmp_path):
     assert back.metadata == src.metadata  # every group, nested dicts included
 
 
+@pytest.mark.protects("float32 data would be loaded silently as float64")
 def test_load_dtype_mismatch_is_loud(tmp_path):
     """Loading a float32 file with ``dtype=np.float64`` raises a `TypeError` naming
     the stored dtype; asking for float32 returns float32."""
@@ -147,6 +148,9 @@ def test_load_dtype_mismatch_is_loud(tmp_path):
     assert TimeSeriesDataSource.load(path, dtype=np.float32).ys.dtype == np.float32
 
 
+@pytest.mark.protects(
+    "a dataset file would be written without the metadata and hash that identify it"
+)
 def test_save_requires_metadata(tmp_path):
     """A source without metadata cannot be saved."""
     with pytest.raises(ValueError, match="metadata"):
@@ -196,6 +200,7 @@ def test_generate_bautin():
     assert dataset_path("data", "bautin", m).name == f"bautin-{m.config_hash}.nc"
 
 
+@pytest.mark.protects("failed integrations would enter the dataset")
 def test_generate_fhn_and_failure():
     """`generate` on FitzHugh–Nagumo records its parameters and an empty integration,
     draws `u0` inside the box, and raises a `RuntimeError` naming the failed
@@ -218,6 +223,7 @@ def test_generate_fhn_and_failure():
         )
 
 
+@pytest.mark.protects("phaseless initial conditions would enter the dataset")
 def test_generate_handles_initial_conditions_outside_the_basin():
     """Winfree's model has a phaseless disk ``r <= a``. Initial conditions drawn there
     are an error by default; with ``outside_basin="resample"`` they are replaced by
@@ -261,6 +267,7 @@ def test_resolve_device_explicit_index_and_cpu_default():
     assert resolve_device() == jax.devices()[0]  # one device / CPU: JAX's default
 
 
+@pytest.mark.protects("a run would land on an unassigned accelerator")
 def test_resolve_device_refuses_unassigned_accelerators(monkeypatch):
     """With two accelerators visible and no ``*_VISIBLE_DEVICES`` variable set,
     `resolve_device()` raises rather than picking one. The fakes cannot pass the

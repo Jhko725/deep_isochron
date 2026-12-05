@@ -127,6 +127,7 @@ addopts = "-ra --import-mode=importlib --strict-markers"
 markers = [
     "slow: full-pipeline tests; deselect with -m 'not slow'",
     "auto: needs a built AUTO-07p tree (scripts/install_auto.sh); skipped without one",
+    "protects(reason): a test of a raise that protects a result; the reason says what goes wrong without the raise",
 ]
 filterwarnings = [
     "error::DeprecationWarning:deep_isochron.*",

@@ -51,6 +51,9 @@ def _sine(a: Float[np.ndarray, "2"], b: Float[np.ndarray, "2"]) -> float:
 
 # -------------------------------------------------------------- the session ----
 @pytest.mark.auto
+@pytest.mark.protects(
+    "AUTO's files would be gone after a failure, with nothing left to inspect"
+)
 def test_session_keeps_its_directory_on_a_raise_or_on_request(auto):
     """`auto_session` works in a directory of its own, deletes it after a block that
     returns, and keeps it after one that raises or when `keep` is set."""

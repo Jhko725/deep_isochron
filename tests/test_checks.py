@@ -1,11 +1,13 @@
 # Adapted from Jhko725/UniversalForceReconstruction tests/test_checks.py at b9e4cc3.
 """Directed tests of the pure functions of ``scripts/checks/check_handoff.py``,
-``scripts/checks/list_tests.py`` and ``scripts/docs/generate_references.py``.
+``scripts/checks/list_tests.py``, ``scripts/checks/check_tests.py`` and
+``scripts/docs/generate_references.py``.
 
 The handoff script reads a handoff document and checks it against git, ``just`` and
 pytest; these tests cover only the parts that read text, so they need no repository
 state. The index's test reads a test file written in the test. The generator's test
-renders a BibTeX string written in the test.
+renders a BibTeX string written in the test. The tests of ``check_tests.py`` write a
+small ``tests/`` tree in ``tmp_path`` and count its problems.
 """
 
 import importlib.util
@@ -14,6 +16,7 @@ from pathlib import Path
 from types import ModuleType
 
 import check_handoff
+import check_tests
 import list_tests
 import markdown
 import pytest
@@ -67,6 +70,10 @@ def test_keyword_matcher_follows_pytest(
     assert check_handoff.keyword_matcher(expression)(node_id) is expected
 
 
+@pytest.mark.protects(
+    "an unparsable -k expression would crash the handoff check instead of becoming a "
+    "finding"
+)
 def test_keyword_matcher_rejects_an_unparsable_expression() -> None:
     """An expression that ends in an operator raises `ValueError`."""
     with pytest.raises(ValueError, match="does not parse"):
@@ -104,6 +111,80 @@ def test_y(n):
     assert [list_tests.format_entry(e) for e in list_tests.index(tmp_path)] == [
         "tests/test_x.py::test_y\tgiven,raises\t5\tThe first sentence."
     ]
+
+
+CLEAN_HELPERS = """PRIVATE_IMPORTS = {"_kept": "a reason"}
+"""
+
+CLEAN_TEST = """import pytest
+from deep_isochron.analysis import _kept, public
+
+
+@pytest.mark.protects("a wrong number would go unnoticed")
+def test_marked():
+    with pytest.raises(ValueError):
+        public()
+"""
+
+
+def _tree(tmp_path: Path, test: str, helpers: str = CLEAN_HELPERS) -> Path:
+    """A repository root in `tmp_path` whose ``tests/`` holds `helpers` as
+    ``helpers.py`` and `test` as ``test_x.py``."""
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "helpers.py").write_text(helpers, encoding="utf-8")
+    (tests / "test_x.py").write_text(test, encoding="utf-8")
+    return tmp_path
+
+
+def test_test_check_passes_a_marked_raise_and_a_listed_private_import(
+    tmp_path: Path,
+) -> None:
+    """A raise with its marker and a private import listed in `PRIVATE_IMPORTS` give no
+    problem."""
+    assert check_tests.problems(_tree(tmp_path, CLEAN_TEST)) == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "line"),
+    [
+        ('@pytest.mark.protects("a wrong number would go unnoticed")\n', "", 5),
+        ('protects("a wrong number would go unnoticed")', "protects()", 5),
+        ('protects("a wrong number would go unnoticed")', 'protects("  ")', 5),
+        (
+            "    with pytest.raises(ValueError):\n        public()",
+            "    public()",
+            5,
+        ),
+        ("_kept, public", "_kept, _other, public", 2),
+    ],
+    ids=[
+        "raise-without-marker",
+        "marker-without-reason",
+        "marker-with-blank-reason",
+        "marker-without-raise",
+        "unlisted-private-import",
+    ],
+)
+def test_test_check_flags_one_problem_per_violation(
+    tmp_path: Path, before: str, after: str, line: int
+) -> None:
+    """Each violation of a rule of the check is one problem, on its line of
+    ``tests/test_x.py``."""
+    assert before in CLEAN_TEST
+    root = _tree(tmp_path, CLEAN_TEST.replace(before, after))
+    found = check_tests.problems(root)
+    assert [(p.path, p.line) for p in found] == [("tests/test_x.py", line)]
+
+
+def test_test_check_flags_a_stale_private_import(tmp_path: Path) -> None:
+    """A key of `PRIVATE_IMPORTS` that no file under ``tests/`` imports is one
+    problem, on its line of ``tests/helpers.py``."""
+    helpers = (
+        'PRIVATE_IMPORTS = {\n    "_kept": "a reason",\n    "_gone": "a reason",\n}\n'
+    )
+    found = check_tests.problems(_tree(tmp_path, CLEAN_TEST, helpers))
+    assert [(p.path, p.line) for p in found] == [("tests/helpers.py", 3)]
 
 
 @pytest.fixture(scope="module")

@@ -128,12 +128,18 @@ def test_is_constrained_rejects_outsiders(name):
     assert not c.is_constrained(bad)
 
 
+@pytest.mark.protects(
+    "the spline widths would freeze or go negative and break monotonicity"
+)
 def test_widths_rejects_impossible_floor():
     """``Widths`` raises ``ValueError`` when ``n * min_rel >= 1`` leaves no room."""
     with pytest.raises(ValueError):
         Widths(1.0, 0.3)(jnp.zeros(4))  # 4 * 0.3 >= 1
 
 
+@pytest.mark.protects(
+    "an at_zero on or outside the image would map every raw to the bound or to nan"
+)
 def test_shifted_primitives_validate_at_zero():
     """``GreaterThan``, ``Interval`` and ``BoundedPositive`` raise ``ValueError`` for an
     ``at_zero`` outside their image."""
