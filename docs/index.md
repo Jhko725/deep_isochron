@@ -114,6 +114,7 @@ No ADR is superseded.
 | `conventions-sync` | [`2026-11-25-conventions-sync.md`](changes/2026-11-25-conventions-sync.md) |
 | `manuscript-plan` | [`2026-12-03-manuscript-plan.md`](changes/2026-12-03-manuscript-plan.md) |
 | `integration` | [`2026-12-05-integration.md`](changes/2026-12-05-integration.md) |
+| `sandbox-sync` | [`2026-12-05-sandbox-sync.md`](changes/2026-12-05-sandbox-sync.md) |
 
 ## Plans (`plans/`) — the handoff of each implementation round, frozen when committed
 

@@ -1,125 +1,49 @@
 ---
 type: roadmap
 status: current
-updated: 2026-12-03
+updated: 2026-12-05
 sources:
   - "joon"
   - "claude"
+  - "Review notes of the five change documents merged on 2026-12-05"
 ---
 
 # Roadmap
 
-The current plan for `deep_isochron`. This file is a statement of intent and is kept
-*correct now*: finished work moves to the **Done** ledger at the bottom (one line per item,
-linking the branch's change document; chronological — new rows are appended at the end), parked work is listed with its reason, and the
-history is `git log -p docs/roadmap.md`. It is updated in the same commit as the work that
-changes it, never on its own. Decisions live in `docs/decisions/`; branch-level detail in
+The current plan for `deep_isochron`. The plan comes first: the branches in the order
+they are taken, the manuscript plan, the analysis items that are still open, and the
+themes that Joon's reviews left open. Finished work is in the *Done* ledger at the
+bottom, one row per item in chronological order, and the history is
+`git log -p docs/roadmap.md`. The file is updated in the same commit as the work that
+changes it. Decisions live in `docs/decisions/` and in the change documents under
 `docs/changes/`.
 
-Order of the phases was set 2026-09-29: invertible package → data generation → trainer →
-Hydra/wandb/Orbax → science.
+Five reviewed branches reached `master` on 2026-12-05 through
+[`2026-12-05-integration`](changes/2026-12-05-integration.md). The phases A to D and P of the earlier roadmap are
+finished, and their items are rows of the ledger.
 
----
+## The branches, in order
 
-## Phase A — `invertible-cleanup` (merged 2026-10-02)
+Joon set this order on 2026-12-05.
 
-All items in the Done ledger; see `docs/changes/2026-10-02-invertible-cleanup.md`.
-
-## Phase B — `data-generation` (current; B1–B12 landed; review round 3 applied 2026-10-04)
-
-Decisions taken 2026-10-02 (ADR-0007, ADR-0008) and refined by the review of 2026-10-03.
-B1–B7 landed; the review (change document, *Review notes*) set the remaining items, in
-this order:
-
-| # | Item | Why | Done when |
+| # | Branch | What it does | State |
 |---|---|---|---|
-| B8 | Mechanical review fixes: single `flow -> diffrax.Solution`; `strategy` → `integration` (`normal_forms/integration.py`, `AbstractFlowIntegration`); `systems/normal_forms/{base,hopf,bautin}.py`; `AbstractODE.params()` contract; `GreaterThan(lower, at_zero=lower+1)` with `Positive` as alias; `test_normal_forms.py` split from `test_systems.py` with Langfield et al. cited | review of `6c0fdc2` | *done 2026-10-03* |
-| B9 | Data layer as grain transforms: whole-trajectory frozen-dataclass source (`copy.replace`), `RandomWindow` / `WeightedWindow`, `mixed_windows`; grouped `DatasetMetadata`; `test_data.py` rewritten; ADR-0008 amended | review: idiomatic grain; organized metadata | *done 2026-10-03* |
-| B10 | `docs/design/normal-forms.md` — **agreed 2026-10-03** (Joon's revision merging the B10 draft with his derivation notes): `Θ`/`Ψ` notation, `κ = ρ'(1)`, Wilson–Moehlis normalization `∂ᵣΨ(1) = 1`, Option B (`_sq` hooks), `ClosedFormIntegration` + `(Θ, Ψ)` chart in B11, log-polar member deferred. Amended 2026-10-03: §5.1 corollary sign fixed (confirmed); §5.3 rewritten from the paper and §5.4 Kvalheim & Revzen added — both *proposed*, pending Joon | review: `r`/`s` inconsistency; math laid down before implementation | *done 2026-10-03* |
-| B11 | `AbstractNormalForm` reimplemented against the design document §9 (`_sq` hooks, API in `r`, `κ = ρ'(1)`, `Ψ` normalized, `eigenvalues_origin`, `(Θ, Ψ)` chart with differentiable `Ψ⁻¹`, `ClosedFormIntegration`); tests per §10; ADR-0007 amended | — | *done 2026-10-03* |
-| B12 | Yawata et al. (Chaos 34, 063111, 2024) baseline per `docs/design/normal-forms.md` §5.3: `PhaseAmplitudeLatentDynamics(omega, kappa)` (replaces `LinearLatentDynamics`), `PhaseAmplitudeAutoencoder` with unit-circle normalization, `phase`/`phase_sensitivity`; `PhaseAutoencoderLoss` (Eqs. 21–26, `α_k` and weight schedules); `OnCycleGaussian` sampler; `tests/test_baseline.py` against the exact chart + a `slow` training test on Hopf (Θ asserted up to a constant; Ψ, κ reported) | the paper's baseline; §5.4 says what it learns | *done 2026-10-03* |
+| 1 | `sandbox-sync` | The conventions of the `sandbox` repository, this rewrite of the roadmap, the basin of `BautinNormalForm` for $-1 < b < 0$, and the `just paper` recipe | current |
+| 2 | `test-scope` | A rule for what a test is for, settled in a grilling round, and the whole suite slimmed against it. The plotting rows of theme T1 below are resolved here | next |
+| 3 | `plotting-shared` | The plotting functions that the manuscript figures will use, one function for each job (theme T2) | after `test-scope` |
+| 4 | The manuscript plan | S1 to S7 below. S1 can start once `test-scope` has merged, alongside `plotting-shared` | after `test-scope` |
 
-## Phase C — `trainer` (current; C1–C9 landed 2026-10-05; review round 2 applied, C9 under review)
+Held, each with its reason:
 
-Decisions taken with Joon on 2026-10-04 (ADR-0009): step-dependent loss weights for
-curricula; the one-step-delayed logging kept as a `DelayedLogger` adapter (JAX cookbook
-pattern; see the change document for the measurements); evaluation on a validation
-loader with `val/mse` as the checkpoint metric and the dataset's bounding box as the
-diagnostic grid; FHN reports prediction error and learned period until Phase E;
-checkpoint directories owned by the caller (Hydra in D3); `scripts/training/` deleted.
+- The redesign of `plotting/phase_portrait/` (theme T3) waits until an animation is
+  needed again. The KSIAM talk has passed, and the manuscript figures are static.
+- The second pass over docstrings and documents with the `clear-prose` skill waits
+  until `plotting-shared` has merged, since that branch rewrites many of the
+  docstrings. It is then limited to what `plotting-shared` did not touch.
+- The cleanup of the training modules (theme T4) waits until Joon's current
+  experiments allow it, since it changes the code that they run.
 
-| # | Item | Done when |
-|---|---|---|
-| C1 | `Trainer(optimizer, loss, schedule)`; `TrainerState` with schedule state; pure jitted `train_step`; `train(…, logger, checkpointer, evaluate, eval_every)`; `Logger`/`Checkpointer` base classes, `Null`/`List`/`Print`/`Wandb` loggers, `DelayedLogger` | *done 2026-10-04* |
-| C2 | Losses as weighted named terms (`AbstractLoss`, building blocks); weights from the trainer's schedule (`Constant`, `StepSchedule`, `ThresholdSwitch`) | *done 2026-10-04* |
-| C3 | `Evaluator(val_batches, reference)`: `val/mse`, `val/final_mse`, `period`, `kappa`, normal-form params, bijection round trip and Jacobian singular values on the bounding-box grid, phase circular std and amplitude correlation against a reference normal form | *done 2026-10-04* |
-| C4 | `OrbaxCheckpointer(directory, save_every, metric, custom_metadata)`: whole `TrainerState`, `FixedInterval` + `Any([LatestN(1), BestN])`, `restore(template, step)`, resume | *done 2026-10-04* |
-| C5 | `tests/test_training.py` (15 tests); the slow B12 test runs through the trainer | *done 2026-10-04* |
-| C6 | `scripts/training/` deleted; notebook on the new API; ADR-0009; architecture | *done 2026-10-04* |
-| C7 | Data-pipeline prefetch. `data.to_device(dataset, device)` is the training-run path; **found**: grain's default 16 reader threads (bare `iter(MapDataset)` / default `to_iter_dataset()`) contend with the loop for the GIL — 6× slower dispatch on CPU; fixed with a single reader (`single_threaded`). V100 (2026-10-05): `to_device` 94 ms/step vs 92 device-resident, dispatch floors 0.8 ms for committed/uncommitted/NumPy (no state commit needed); NumPy-in-loop 488, `mp_prefetch(4)+to_device` 464 — both rejected | *done 2026-10-05* |
-| C8 | The step was host-bound on the V100 (88 ms at batch 512, dispatch ≈ total): `bench_dataloader.py --hlo-stats` found ≈ 1 700 conditionals per step from `jax.scipy.linalg.expm`'s 16-step scan of `lax.cond` in `BiLipschitzLinear` (0.649 ms per 2×2 call measured; each conditional a device-to-host round trip on GPU). **Fixed and confirmed**: Cayley transforms (ADR-0010) — 0 conditionals, step 88 → 33 ms. Remaining step: ≈ 20 ms fixed (≈ 1 900 launches) + ≈ 10.7 ms device work per 512 windows (31 ms at 512, 63 at 2 048); the root solve's 112 serialized iterations per point are the lever for both — fewer iterations / `unroll`, Phase D | *done 2026-10-05* |
-| C9 | The fetch was the bound after C8 (grain per-element pipeline: 89 ms per batch of 512 on the V100 host vs a 33 ms step). **Done**: `WindowBatchSource` — a `RandomAccessDataSource` whose element is a whole batch, one vectorized gather (0.6–0.9 ms per batch on the dev CPU vs 50), epochs of every window once with a fresh permutation each, concrete `len`, resumable by slicing; `window_batches`/`mixed_window_batches`; `Trainer.train(num_steps=None)` runs the finite loader to its end (ADR-0008 Decision 3). V100: fetch 88.5 → 0.7 ms per batch, `to_device` 32.6 ms per step vs 31.0 device-resident | *done 2026-10-05* |
-
-## Phase D — `experiment-config` (current; D1–D4, D6–D8 landed 2026-10-05; D5 Joon's)
-
-Decisions taken with Joon on 2026-10-05 (ADR-0011): YAML + `_target_` configs (no
-dataclass schema for now); builders in `deep_isochron.experiment`; `PrintLogger` default
-with wandb `online`/`offline` as config groups; `num_steps` as the run's unit with epochs
-logged; training never generates data (the file must exist); the pre-existing red test
-fixed by keeping bijection-law points off the regularization radius instead of `xfail`.
-
-| # | Item | Done when |
-|---|---|---|
-| D1 | Config layout: `configs/train.yaml` composing `data/` (the generation configs), `model/{conjugacy,autoencoder}`, `loss/`, `schedule/{constant,yawata}`, `optimizer/adam`, `wandb/{off,online,offline}`; `windows.sampling` uniform / weighted / mixed; `validation`; `checkpoint`; `resume` | *done 2026-10-05* |
-| D2 | Builders: `experiment.instantiate` (lists → tuples), `build_source` (file by generation hash, no generation), `build_window_source`/`build_loaders` (resume slice), `build_model` (`_target_` layers + keys + `flip`), `build_loss`/`build_schedule`/`build_optimizer`/`build_trainer`, `build_logger` | *done 2026-10-05* |
-| D3 | `scripts/train.py`: Hydra run dir, `resolve_device`, x64, config/metadata/checkpoints in the run dir, final step always checkpointed, `resume=` continues the same stream, multirun group for wandb | *done 2026-10-05* |
-| D4 | `load_run(run_dir, step)` / `load_model` from the checkpoint's `custom_metadata` (config) | *done 2026-10-05* |
-| D5 | Notebook on `hydra.compose` + the builders (Joon, as Phase E runs start). 2026-10-07: the notebook's hand-rolled loop could not be reopened → `Run`/`setup`/explicit resume (branch `run-layout`, ADR-0011 §6 amended); the notebook moves onto `setup` | in progress |
-| D6 | CI: `.github/workflows/ci.yml` — ruff, ty, `check_md_math`, `pytest --hypothesis-profile=ci -n 4 -m "not slow"`; `slow` job + 20-step end-to-end `train.py` run; the `circular_rq (K=8)` failure fixed (test domain off the `eps_r` disc) | *done 2026-10-05*; red since 2026-10-06 on `uvx ty` drifting to 0.0.88 — fixed 2026-10-15 (`ci-ty`: seven ADR-0004 overrides, CI on `ty@latest` by choice) |
-| D7 | `scripts/bench_dataloader.py --config <overrides>` benchmarks a training config's own pipeline, model and loss | *done 2026-10-05* |
-| D8 | ADR-0011; `docs/architecture.md` (`experiment/`, scripts, config→run data flow); change document; design doc §7 | *done 2026-10-05* |
-
-## Phase E — `analysis`, then science (current; replanned 2026-10-15 and 2026-12-03; E1 landed 2026-10-06)
-
-**Replanned 2026-10-15** (Joon; ADR-0012 amended). `deep_isochron.analysis` keeps its
-two halves, but their roles and priority are now:
-
-- **`analysis.ode`** — *given* an `AbstractODE`, compute the reference objects of a
-  limit-cycle oscillator: the cycle, its Floquet exponent, the asymptotic phase, the phase
-  response curve (PRC/PSF), the amplitude (isostable) coordinate and its response curve.
-  These are what a trained model is **assessed** against (does its phase / isochrons /
-  PRC match the ground-truth system's?). **The priority.**
-- **`analysis.data`** — from sampled trajectories, the quantities that automate
-  **training decisions**: winding sense → the latent `w` sign; transient detection →
-  the split index of a `mixed` dataset. Later, as the runs demand.
-
-Method, per item: **a literature survey first, delivered to Joon** (what exists, what to
-credit, candidate numerical schemes, the oracles), who reads it, extends it and may
-prototype; implementation follows in its own commit, with the survey recorded in the
-item's design document under `docs/design/`. Abstractions come *last*: functions first, shared objects
-once several functions exist (the `Cycle` object of E1 is kept as it is and reassessed
-then — Parked).
-
-| # | Item | Method candidates (surveyed before implementation) | Oracle / done when |
-|---|---|---|---|
-| E1 | `analysis.Cycle` + `analysis.data.estimate_cycle` — the cycle from trajectory tails (data half) | Revzen & Guckenheimer; Kralemann et al. 2008 protophase-to-phase | *done 2026-10-06*: normal forms to 1e-8; FHN period 11.2279 (Langfield et al. 2014) |
-| O1 | `analysis.ode`: `find_limit_cycle(ode, x0)` — points on $\gamma$ and the period $T$ | settle → first-return map on a flow-normal section (`PoincareMap`, differentiable in the point, with the minimum-period test as period-$k$ detection) → multiple shooting on the time-$T$ flow with AD Jacobians and Levenberg–Marquardt; `reverse_time` for repelling cycles; ADR-0014 | *done 2026-10-18*, review round 1 applied: normal forms to 1e-8 (T, radius; $e^{\kappa T}$ from `jacfwd` of the map), integrating the vector field numerically against the closed forms; Guckenheimer & Meloon's algebraic orbit $\max\vert g\vert < 10^{-8}$; FHN $T = 11.22789$ (Langfield et al.); Winfree's repelling inner cycle in reverse time |
-| O3 | `analysis.ode`: `asymptotic_phase(ode, cycle, x)` — the phase field on a grid | direct method: integrate $x$ for $n$ periods, read the phase of the cycle point it lands beside (Guckenheimer 1975's definition made numerical; Yawata et al. 2024, Fig. 8); error controlled by $\kappa$ and $n$; survey in [`design/phase-field.md`](design/phase-field.md) §2, ledger P1–P12 in §3.3 | normal forms' exact `phase` (Hopf, Bautin, Winfree); the learned-phase comparison plot. Route (a) *landed 2026-10-28* (branch `phase-field`, merged) for the fhn and fhn-easy fields: `asymptotic_phase`, `phase_grid`, the comparison cells of `prototype_analysis.ipynb`; the method of `phase-field.md` §3.1 remains O3 proper |
-| O4 | `analysis.ode`: `phase_sensitivity(ode, cycle, θ)` — PRC/PSF $Z(\theta) = \nabla\Theta$ on $\gamma$ | adjoint equation, backward integration, normalization $Z \cdot F = \omega$ ($1/T$ in turns, ADR-0020) (Ermentrout & Kopell 1991; Brown et al. 2004, App. A; the "true PSF" of Yawata et al. 2024, Figs. 9/12/15); direct finite-perturbation cross-check | normal forms: $\nabla\Theta$ of the closed-form chart by autodiff; FHN: direct vs adjoint |
-| O2 | `analysis.ode`: `floquet(cycle)` — $\mu$, $\kappa$, the Floquet vectors | the periodic Schur chain on the shooting-segment Jacobians, seeded with the flow direction and run in the attracting direction (the method; Bojanczyk et al. 1992, Lust 2001, Dieci et al. 1997); the explicit monodromy and Liouville's $\int\mathrm{div} f$ as checks; the trace of $DP$ rejected (leaks the trivial multiplier's error); ADR-0015 | *done 2026-10-20*: normal forms $\kappa = \rho'(1)$ to 1e-8 by all routes; Winfree's repeller forward-time; the Cassini oval's $\kappa T = -\oint\Vert\nabla g\Vert d\ell$ and $T = \oint d\ell/(s\Vert\nabla g\Vert)$ by solver-free line integrals ($\mu \approx 10^{-16}$, beyond the monodromy's reach); FHN $\mu = 1.69\cdot10^{-12}$ with the $\varepsilon/\mu$ floor of the monodromy made visible |
-| O5 | `analysis.ode`: `isostable(ode, cycle, x)` — the amplitude coordinate $\Psi$ | direct: fit $d(t) \approx C e^{\kappa t}$ along the settling trajectory, normalized $\partial_r\Psi(1) = 1$; alternatively Laplace averages (Mauroy et al. 2013) | normal forms' exact `amplitude` |
-| O6 | `analysis.ode`: `isostable_response(ode, cycle, θ)` — IRC/ARC $I(\theta) = \nabla\Psi$ on $\gamma$ | adjoint-type equation for the isostable gradient (Wilson & Moehlis 2016, Eqs. 9–14; Shirasaka et al. 2017; Wilson & Ermentrout 2018) | normal forms: $\nabla\Psi$ of the chart by autodiff |
-| O7 | `analysis.ode.auto`: isochrons of a planar system by AUTO-07p continuation of the multi-segment two-point BVP (Langfield et al. 2014; the coworker's reproduction, `isochron2pbvp/`, read at commit `3af99f2`), on demand as an `IsochronFoliation` dataclass; the orbit from O1, the bundle and the η-continuation in AUTO; plan `claude/isochron-auto-plan-2026-10-22` (Project doc); derivation in [`design/isochrons.md`](design/isochrons.md); the saved foliation (`IsochronFoliation.load`) is the input of the comparison with the learned isochrons, which resamples the stored points as it needs | step 1 *done 2026-10-22* (`symbolic-systems`; review round 1 applied 2026-10-27): systems declared once in SymPy, normal forms through a polar template, JAX `rhs` derived, Fortran `RHS` + exact Jacobian generated and `INCLUDE`d into the generic BVP file (ADR-0016); step 2 *done 2026-10-28* (branch `auto-isochrons`, merged): the staged pipeline, dataclasses, netCDF persistence, `scripts/install_auto.sh` and the `auto` test job, [ADR-0017](decisions/0017-isochrons-by-auto-continuation.md) | generated Fortran equals the coworker's hand-written `RHS`; the generic file compiles with every planar system's includes; a gfortran driver's `RHS` vs `rhs`/`jacfwd`; AUTO orbit and the Hopf route vs O1; bundle vs O2's Floquet vectors and $w\cdot F$ constant; Bautin/Winfree isochrons vs closed-form `phase`; FitzHugh–Nagumo vs the coworker's isochrons and forward integration; bundle vs O4's $Z(\theta)$ when O4 exists |
-| M | Model-side metrics in `training/evaluation.py`, one per oracle as it lands: aligned phase-field error (offset and orientation by the circular mean, shared with the plot), PRC error in the first $k$ Fourier modes and the normalization residual $Z \cdot F - 1/T$ (ADR-0020), amplitude correlation, ARC error; `amplitude_sensitivity` on `AbstractPhaseAmplitudeModel`. Added 2026-12-03: the learned equilibrium and its eigenvalues against the system's (S1 of the manuscript plan), and for the van der Pol benchmark (S5) the phase similarity and the coefficients of determination of the two sensitivity functions (Koyama & Kobayashi 2026, Eqs. 28–29) | the aligned phase-field error *landed 2026-10-29* as `align_phases` (`PhaseAlignment`: sense, offset, residual, RMS), seeded by `analysis.phase_offset`, and shared with `plotting.plot_phase_comparison`; not yet reported by `Evaluator` | `train.py data=winfree` / `fhn` report them |
-| D2 | `analysis.data`: winding sense → `build_model` sets the signs of `w`, `w0` (E1's `winding`) | — | no manual sign intervention on FHN/Winfree |
-| D3 | `analysis.data`: transient detection (`settling_time` against a cycle; shared `log d(t)` fit with O5) → `t_settle` in dataset metadata, default `validation.t_split`; the far-from-cycle validation set (`UniformAnnulus`, design document `validation-split.md`) | O1 or E1 | `t_settle = ln(d_0/\epsilon)/\vert\kappa\vert` on the normal forms |
-| E7 | Experiments. Since 2026-12-03 they are the manuscript plan below (S1–S7). Runs exist for Winfree $a < 0$, the easy FitzHugh–Nagumo system and the slow-fast one (Joon, 2026-12-03). The Bautin identity check and the Yawata baseline stay as listed before. The other losses and diagnostics (pushforward near the slow manifold, Hessian matching, Jacobian anisotropy, INN depth, periodic spline endpoints) wait until a run asks for them | M | figures and tables |
-| E8 | Docs: one design document per analysis; ADR-0012 amendments; architecture; `docs/figures/` from `scripts/figures.py` once the plots module exists (Joon moves plot code from notebooks as it stabilizes) | — | — |
-
-Order: O1 → O2 (done 2026-10-20) → O3, then the manuscript plan below, which places O4,
-O5 and O6 where an experiment first needs each. D2/D3 when a run asks for them.
-
-### The manuscript plan (agreed 2026-12-03)
+## The manuscript plan (agreed 2026-12-03)
 
 The manuscript shows what an invertible network learns of a planar oscillator's global
 phase geometry, and where a diffeomorphism must fail. It is planned as a ladder of
@@ -174,28 +98,48 @@ Order: S1 → S2 → S3 → S4 → S5 → S6 → S7. The relative order of S6 an
 Running the method of Koyama & Kobayashi 2026 on FitzHugh–Nagumo would be the strongest
 baseline. Their code is available on request only, so whether to ask is Joon's decision.
 
-## Phase P — `prose` (current; rounds 0–3 landed 2026-10-26)
+## Analysis items that are still open
 
-Docstrings and documents revised under the `clear-prose` skill, with the missing public
-docstrings written. The standard is ADR-0018 and `docs/coding-standards.md` § Docstrings:
-the module docstring is the map, a function docstring is the contract, the reasoning
-lives in the ADRs. Each round is one commit, reviewed before the next starts; the ruff
-`D` rules are switched on for a round's modules in that round's commit.
+`deep_isochron.analysis` has two halves (ADR-0012). `analysis.ode` computes the
+reference objects of a limit-cycle oscillator from its `AbstractODE`, and a trained
+model is assessed against them. `analysis.data` computes from sampled trajectories the
+quantities that automate training decisions. Each item starts with a literature survey
+delivered to Joon, and the implementation follows in its own commit. The manuscript
+plan places O4, O5 and O6 where an experiment first needs each, and D2 and D3 are taken
+when a run asks for them.
 
-| # | Round | Done when |
+| # | Item | Method candidates (surveyed before implementation) | Oracle / done when |
+|---|---|---|---|
+| O3 | `analysis.ode`: `asymptotic_phase(ode, cycle, x)` — the phase field on a grid | direct method: integrate $x$ for $n$ periods, read the phase of the cycle point it lands beside (Guckenheimer 1975's definition made numerical; Yawata et al. 2024, Fig. 8); error controlled by $\kappa$ and $n$; survey in [`design/phase-field.md`](design/phase-field.md) §2, ledger P1–P12 in §3.3 | normal forms' exact `phase` (Hopf, Bautin, Winfree); the learned-phase comparison plot. Route (a) *landed 2026-10-28* (branch `phase-field`, merged) for the fhn and fhn-easy fields: `asymptotic_phase`, `phase_grid`, the comparison cells of `prototype_analysis.ipynb`; the method of `phase-field.md` §3.1 remains O3 proper |
+| O4 | `analysis.ode`: `phase_sensitivity(ode, cycle, θ)` — PRC/PSF $Z(\theta) = \nabla\Theta$ on $\gamma$ | adjoint equation, backward integration, normalization $Z \cdot F = \omega$ ($1/T$ in turns, ADR-0020) (Ermentrout & Kopell 1991; Brown et al. 2004, App. A; the "true PSF" of Yawata et al. 2024, Figs. 9/12/15); direct finite-perturbation cross-check | normal forms: $\nabla\Theta$ of the closed-form chart by autodiff; FHN: direct vs adjoint |
+| O5 | `analysis.ode`: `isostable(ode, cycle, x)` — the amplitude coordinate $\Psi$ | direct: fit $d(t) \approx C e^{\kappa t}$ along the settling trajectory, normalized $\partial_r\Psi(1) = 1$; alternatively Laplace averages (Mauroy et al. 2013) | normal forms' exact `amplitude` |
+| O6 | `analysis.ode`: `isostable_response(ode, cycle, θ)` — IRC/ARC $I(\theta) = \nabla\Psi$ on $\gamma$ | adjoint-type equation for the isostable gradient (Wilson & Moehlis 2016, Eqs. 9–14; Shirasaka et al. 2017; Wilson & Ermentrout 2018) | normal forms: $\nabla\Psi$ of the chart by autodiff |
+| O7 | `analysis.ode.auto`: isochrons of a planar system by AUTO-07p continuation of the multi-segment two-point BVP (Langfield et al. 2014; the coworker's reproduction, `isochron2pbvp/`, read at commit `3af99f2`), on demand as an `IsochronFoliation` dataclass; the orbit from O1, the bundle and the η-continuation in AUTO; plan `claude/isochron-auto-plan-2026-10-22` (Project doc); derivation in [`design/isochrons.md`](design/isochrons.md); the saved foliation (`IsochronFoliation.load`) is the input of the comparison with the learned isochrons, which resamples the stored points as it needs | step 1 *done 2026-10-22* (`symbolic-systems`; review round 1 applied 2026-10-27): systems declared once in SymPy, normal forms through a polar template, JAX `rhs` derived, Fortran `RHS` + exact Jacobian generated and `INCLUDE`d into the generic BVP file (ADR-0016); step 2 *done 2026-10-28* (branch `auto-isochrons`, merged): the staged pipeline, dataclasses, netCDF persistence, `scripts/install_auto.sh` and the `auto` test job, [ADR-0017](decisions/0017-isochrons-by-auto-continuation.md) | generated Fortran equals the coworker's hand-written `RHS`; the generic file compiles with every planar system's includes; a gfortran driver's `RHS` vs `rhs`/`jacfwd`; AUTO orbit and the Hopf route vs O1; bundle vs O2's Floquet vectors and $w\cdot F$ constant; Bautin/Winfree isochrons vs closed-form `phase`; FitzHugh–Nagumo vs the coworker's isochrons and forward integration; bundle vs O4's $Z(\theta)$ when O4 exists |
+| M | Model-side metrics in `training/evaluation.py`, one per oracle as it lands: aligned phase-field error (offset and orientation by the circular mean, shared with the plot), PRC error in the first $k$ Fourier modes and the normalization residual $Z \cdot F - 1/T$ (ADR-0020), amplitude correlation, ARC error; `amplitude_sensitivity` on `AbstractPhaseAmplitudeModel`. Added 2026-12-03: the learned equilibrium and its eigenvalues against the system's (S1 of the manuscript plan), and for the van der Pol benchmark (S5) the phase similarity and the coefficients of determination of the two sensitivity functions (Koyama & Kobayashi 2026, Eqs. 28–29) | the aligned phase-field error *landed 2026-10-29* as `align_phases` (`PhaseAlignment`: sense, offset, residual, RMS), seeded by `analysis.phase_offset`, and shared with `plotting.plot_phase_comparison`; not yet reported by `Evaluator` | `train.py data=winfree` / `fhn` report them |
+| D2 | Builders: `experiment.instantiate` (lists → tuples), `build_source` (file by generation hash, no generation), `build_window_source`/`build_loaders` (resume slice), `build_model` (`_target_` layers + keys + `flip`), `build_loss`/`build_schedule`/`build_optimizer`/`build_trainer`, `build_logger` | *done 2026-10-05* |
+| D3 | `scripts/train.py`: Hydra run dir, `resolve_device`, x64, config/metadata/checkpoints in the run dir, final step always checkpointed, `resume=` continues the same stream, multirun group for wandb | *done 2026-10-05* |
+| E8 | Docs: one design document per analysis; ADR-0012 amendments; architecture; `docs/figures/` from `scripts/figures.py` once the plots module exists (Joon moves plot code from notebooks as it stabilizes) | — | — |
+
+One item of the experiment configuration is also open:
+
+| # | Item | Done when |
 |---|---|---|
-| P0 | Standards: ADR-0018, the coding-standards sections, `docs/references.md` with every citation normalized, `scripts/check_references.py`, ruff `D100`–`D103` with the frontier in `per-file-ignores` | *done 2026-10-26* |
-| P1 | `systems/` (all twelve modules) and `analysis/ode/auto/` | *done 2026-10-26*: `D` on for both |
-| P2 | `analysis/` (all eleven modules) | *done 2026-10-26*: `D` on; nothing needed moving, ADR-0015 and `analysis.md` §2–3 already held everything cut |
-| P3 | `data/`, `training/`, `experiment/` (24 modules) | *done 2026-10-26*: `D` on for the three; the `**Returns:**`/`**Raises:**` header form fixed tree-wide |
-| P4 | `model/invertible/*`, `model/*`, `plotting/`, `utils/` (the most missing docstrings) | *done 2026-10-26*: `D` on for the three; the numbered reference blocks of `model/invertible/` replaced by keys |
-| P5 | `tests/`: one-sentence docstrings per module and test, `helpers.py`, `strategies.py` | *done 2026-10-27*: `D` on for `tests/` and `scripts/`; only notebooks and `src/Isochron2PBVP` exempt |
-| P6 | Documents: ADRs, `architecture.md`, `coding-standards.md` in full; `analysis.md`, `cubic-bspline.md`, `training-step-performance.md`, `validation-split.md` paragraph and word passes | *done 2026-10-27*: 23 files, invariants compared mechanically; ADR-0018's example and claim corrected |
-| P7 | `docs/design/normal-forms.md`, alone (966 lines; manuscript source) | *done 2026-10-27*: invariants unchanged by the comparison |
-| P8 | ADR format (ADR-0019): Motivation and Forces, current design in the main text, History; relative links checked; all 17 ADRs restructured | *done 2026-10-27* |
-| P9 | Documentation layout: `docs/guides/` (AUTO, isochrons, experiments), `docs/document-conventions.md`, `design/analysis.md` split per item, `scripts/{checks,diagnostics}/`, `CLAUDE.md` down to the protocol and the facts; `check_docstrings.py` covers private functions and module length, `check_references.py` covers `README.md` | *done 2026-10-29* (branch `docs-layout`) |
+| D5 | Notebook on `hydra.compose` + the builders (Joon, as Phase E runs start). 2026-10-07: the notebook's hand-rolled loop could not be reopened → `Run`/`setup`/explicit resume (branch `run-layout`, ADR-0011 §6 amended); the notebook moves onto `setup` | in progress |
 
-The `phase` branch's `design/phase-field.md` is a live survey and is revised when `phase` is reviewed, not here.
+## Open review themes
+
+The reviews of the five merged branches left rows marked "To be discussed". They are
+grouped here by theme. Each theme names the change documents whose *Review notes* hold
+the rows, and the branch that takes it.
+
+| # | Theme | What Joon asked | Rows in | Taken by |
+|---|---|---|---|---|
+| T1 | The scope of tests | Plotting tests check matplotlib, `copy.replace`, the bijections and `system.isochron` a second time. A test of `AffineCoupling` belongs in its own suite. Two tests of animation frames can be one shared test. Joon wants a rule, and an agent that evaluates a suite against it | [`2026-11-02-ksiam-animations`](changes/2026-11-02-ksiam-animations.md), [`2026-11-04-conjugacy-schematic`](changes/2026-11-04-conjugacy-schematic.md), [`2026-11-04-inn-schematics`](changes/2026-11-04-inn-schematics.md) | `test-scope` |
+| T2 | One plotting function for each job | One function that draws a limit cycle, closing it only there (`cycle_curve` against `cycle.sample`). One function that draws trajectories, with line style and markers as arguments (`_curves` of `schematic.py`, `draw_trajectories`). One figure of a bijection written against `AbstractBijection`, in place of `coupling_warp.py`. One routine for panel limits. `resolve_colors` as a `match` statement | [`2026-11-04-conjugacy-schematic`](changes/2026-11-04-conjugacy-schematic.md), [`2026-11-04-inn-schematics`](changes/2026-11-04-inn-schematics.md) | `plotting-shared` |
+| T3 | The design of `phase_portrait/` | Module globals become configuration, the fixed bottom margin among them. `_KickScene` and `_SyncScene` hold numerical results, so they get other names and absorb `_kick_scene` and `_sync_scene`. `PortraitStyle` is grouped into smaller dataclasses, and figure creation may become its method. The repeated box arithmetic of `labels.py` moves to `BBox`. `_square_figure` is renamed. The animation functions return the figure, and a helper saves an animation with the current codec as its default | [`2026-11-02-ksiam-animations`](changes/2026-11-02-ksiam-animations.md) | held |
+| T4 | The training modules | `trainer.py` has a trivial wrapper (`_initial_state`) and a function that does several things (`_evaluate_and_save`). `evaluation.py` mixes the metrics with the `Evaluator`. `_run_epochs` of `data/windows/batched.py` is not windowing logic | [`2026-11-25-conventions-sync`](changes/2026-11-25-conventions-sync.md) | held |
+| T5 | Questions owed an answer | Whether `relaxed` in `test_kick_phase_shift_matches_relaxed_angles` is a phase difference. Why `test_animate_kick_raises` tests a phase outside $[0, 1)$. Whether the minus sign of `kick.py` needs to be configurable. Whether the equinox problem noted in `coupling_warp.py` is known and fixed upstream. Why `check_references.py` skips `plans/` | [`2026-11-02-ksiam-animations`](changes/2026-11-02-ksiam-animations.md), [`2026-11-04-inn-schematics`](changes/2026-11-04-inn-schematics.md), [`2026-11-25-conventions-sync`](changes/2026-11-25-conventions-sync.md) | `test-scope` for the two test questions, `sandbox-sync` for the rest |
+| T6 | Handoffs carry the roadmap text | A grilling round writes the updated roadmap into its handoff, and the implementing session applies that text | [`2026-11-25-conventions-sync`](changes/2026-11-25-conventions-sync.md) | `sandbox-sync` |
 
 ## Parked (with reason)
 
@@ -234,8 +178,6 @@ The `phase` branch's `design/phase-field.md` is a live survey and is revised whe
 - `_Shifted` as a mixin rather than a base — not worth the effort now.
 - `at_zero` as a declared attribute on `Constraint` — not uniform (`Widths` maps 0 to a vector;
   `Free`/`Arcsinh` to 0); `is_constrained` covers the checkable half of the contract.
-
----
 
 ## Done
 
@@ -311,3 +253,6 @@ The `phase` branch's `design/phase-field.md` is a live survey and is revised whe
 | 2026-11-25 | `conventions-sync` | `check_references.py` resolves keys against `references.bib` and fails on a hand edit of the page. |
 | 2026-11-25 | `conventions-sync` | The documents: `CLAUDE.md` on `.claude/rules/`, rounds, the lock file and history rewrites; `coding-standards.md`; `glossary.md`, `verification.md` and `findings.md`; the architecture's `scripts/` tree. |
 | 2026-12-05 | `integration` | The five reviewed branches merged into one branch for `master`: `ksiam-animations`, `conjugacy-schematic`, `inn-schematics`, `conventions-sync` and `manuscript-plan`, with `resolve_colors` as the one color helper. |
+| 2026-12-05 | `sandbox-sync` | The roadmap body rewritten with the plan first: the branches in order, the manuscript plan, the open analysis items and the open review themes T1 to T6. |
+| 2026-12-05 | `sandbox-sync` | `BautinNormalForm.basin_radii` ends the basin at the outer repelling cycle for $-1 < b < 0$. |
+| 2026-12-05 | `sandbox-sync` | `just paper` moves the manuscript submodule to the newest commit of its remote. |
