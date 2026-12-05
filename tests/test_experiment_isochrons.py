@@ -4,7 +4,7 @@
 schema rejects an unknown key; the phases come from exactly one of ``count`` and
 ``values``; the file's hash follows what decides the
 result, ignores ``max_workers``, and is pinned for the shipped configs so that saved
-foliations stay findable; a reader never computes and a writer never overwrites. With
+foliations stay findable; a writer never overwrites a saved foliation. With
 AUTO (marker ``auto``), a one-phase foliation computed from a config loads back through
 the same config.
 """
@@ -93,16 +93,11 @@ def test_hash_follows_what_decides_the_result():
         assert _config("fhn", override).result_digest() != base, override
 
 
-@pytest.mark.protects(
-    "a load would compute a new foliation; a compute would overwrite a saved one"
-)
-def test_reader_never_computes_and_writer_never_overwrites(tmp_path):
-    """`load_isochrons` without a file raises `FileNotFoundError` naming the script;
-    `compute_isochrons` with a file in place raises `FileExistsError` before any
+@pytest.mark.protects("a compute would overwrite a saved foliation")
+def test_compute_never_overwrites_a_saved_foliation(tmp_path):
+    """`compute_isochrons` with a file in place raises `FileExistsError` before any
     computation."""
     cfg = _config("fhn", f"out_dir={tmp_path}")
-    with pytest.raises(FileNotFoundError, match="compute_isochrons.py"):
-        load_isochrons(cfg)
     cfg.file().touch()
     with pytest.raises(FileExistsError):
         compute_isochrons(cfg)

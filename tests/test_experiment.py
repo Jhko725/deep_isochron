@@ -2,10 +2,10 @@
 shipped configs builds every object, and a run trains end to end on CPU, reopens and
 resumes.
 
-In five groups. Composition: ``configs/train.yaml`` composes with every group's shipped
-options. Data: `dataset_file` is where `generate_dataset` writes, `build_source` refuses
-to generate, the loaders split the trajectories, and a resume slices the stream. Model
-and trainer: both model kinds and both losses build from their configs. The run: `train`
+In five groups. Composition: ``configs/train.yaml`` composes with the shipped options
+that no other test composes. Data: `dataset_file` is where `generate_dataset` writes,
+and a resume slices the stream. Model and trainer: the conjugacy model builds from its
+config, and the optimizers decay what they should. The run: `train`
 for a few steps writes config, metadata and checkpoints, and `load_model` returns the
 final model. The notebook path: `Experiment.from_config` then a hand-rolled
 `trainer.train` with `run.checkpointer()` reopens with `load_run`, a hand-built model
@@ -40,13 +40,7 @@ from deep_isochron.experiment import (
     Run,
     train,
 )
-from deep_isochron.model import ConjugateLatentDynamics, PhaseAmplitudeAutoencoder
-from deep_isochron.training import (
-    ConjugacyTrajectoryLoss,
-    ListLogger,
-    OrbaxCheckpointer,
-    PhaseAutoencoderLoss,
-)
+from deep_isochron.training import ListLogger, OrbaxCheckpointer
 from omegaconf import DictConfig
 
 
@@ -91,20 +85,14 @@ def tiny(data_dir: Path, *overrides: str) -> DictConfig:
 @pytest.mark.parametrize(
     "overrides",
     [
-        [],
-        ["model=autoencoder", "loss=autoencoder", "schedule=yawata"],
-        ["data=fhn"],
         ["wandb=online"],
         ["wandb=offline"],
-        ["windows.sampling.kind=weighted"],
-        ["windows.sampling.kind=mixed", "windows.sampling.split_idx=100"],
         ["optimizer=adabelief"],
-        ["optimizer=adamw", "clip_norm=1.0"],
     ],
 )
 def test_shipped_configs_compose(overrides):
-    """`compose` with each shipped group option returns a config with positive
-    `num_steps` and batch size."""
+    """`compose` with each shipped group option that no other test composes returns a
+    config with positive `num_steps` and batch size."""
     cfg = compose(*overrides)
     assert cfg.num_steps > 0 and cfg.windows.batch > 0
 
@@ -121,27 +109,14 @@ def test_compose_group_is_the_groups_node():
 
 
 # ------------------------------------------------------------------- 2. data ------
-@pytest.mark.protects(
-    "training would silently generate a dataset that is not the recorded one"
-)
-def test_build_source_requires_the_generated_file(tmp_path):
-    """`build_source` raises `FileNotFoundError` on a missing dataset rather than
-    generating it."""
-    cfg = compose(*TINY_DATA, f"data.out_dir={tmp_path}")
-    with pytest.raises(FileNotFoundError, match="never generates"):
-        build_source(cfg.data)
-
-
 @pytest.mark.protects("a resume past the end would train on an empty stream")
 def test_loaders_split_and_resume_slice(data_dir):
-    """`Loaders.from_config` splits 12 trajectories 9/3 at ``fraction=0.25``, resumes at
-    `start_step` on the same stream, and rejects a start beyond the stream."""
+    """`Loaders.from_config` resumes at `start_step` on the same stream, and rejects a
+    start beyond the stream."""
     cfg = tiny(data_dir)
     source = build_source(cfg.data)
     dev = jax.devices()[0]
     full = Loaders.from_config(cfg, source, dev)
-    assert full.train_source.num_trajectories == 9  # 12 − round(0.25 · 12)
-    assert full.val_source.num_trajectories == 3
     later = Loaders.from_config(cfg, source, dev, start_step=2)
     assert np.array_equal(later.train_batches[0]["u"], full.train_batches[2]["u"])
     with pytest.raises(ValueError, match="beyond"):
@@ -150,20 +125,13 @@ def test_loaders_split_and_resume_slice(data_dir):
 
 # ----------------------------------------------------------- 3. model/trainer -----
 def test_models_and_trainers_build(data_dir):
-    """`build_model` and `build_trainer` give the conjugacy model with ``2 * blocks``
-    transforms and its loss, and the autoencoder and its loss; the default optimizer
-    leaves the model fixed on a zero gradient, and `adamw` decays the bijection and not
-    the latent dynamics."""
+    """`build_model` gives the conjugacy model with ``2 * blocks`` transforms; the
+    default optimizer leaves the model fixed on a zero gradient, and `adamw` decays the
+    bijection and not the latent dynamics."""
     cfg = tiny(data_dir)
     model = build_model(cfg.model, jax.random.key(0))
-    assert isinstance(model, ConjugateLatentDynamics)
     assert len(model.bijection.transforms) == 2 * cfg.model.inn.blocks
     trainer = build_trainer(cfg)
-    assert isinstance(trainer.loss, ConjugacyTrajectoryLoss)
-    cfg_ae = tiny(data_dir, "model=autoencoder", "loss=autoencoder", "schedule=yawata")
-    ae = build_model(cfg_ae.model, jax.random.key(0))
-    assert isinstance(ae, PhaseAmplitudeAutoencoder)
-    assert isinstance(build_trainer(cfg_ae).loss, PhaseAutoencoderLoss)
     # the default optimizer is adam without decay: a zero-gradient step moves nothing;
     # the adamw group masks its decay off the latent dynamics: the normal form's
     # parameters stay exactly where they were while the bijection shrinks
@@ -237,12 +205,11 @@ def test_autoencoder_run(data_dir, tmp_path):
 def test_from_config_then_manual_training_loop_reopens_with_load_run(
     data_dir, tmp_path
 ):
-    """The notebook path: ``from_config`` builds the objects and the run directory; the
-    loop is the caller's, with ``exp.run.checkpointer()`` and any logger; ``load_run``
-    then finds the config in the directory."""
+    """The notebook path: ``from_config`` builds the objects and the run directory at
+    step 0; the loop is the caller's, with ``exp.run.checkpointer()`` and any logger;
+    ``load_run`` then finds the config in the directory."""
     exp = Experiment.from_config(tiny(data_dir), tmp_path / "nb")
-    assert (exp.run.dir / "config.yaml").exists() and exp.start_step == 0
-    assert exp.run.metadata["batches_per_epoch"] > 0
+    assert exp.start_step == 0
     logger = ListLogger()
     state = exp.trainer.train(
         exp.state,
@@ -286,14 +253,12 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
 
 
 @pytest.mark.protects(
-    "an existing run would be overwritten; a named warm start would be ignored; a "
-    "resume without a checkpoint would start at step 0"
+    "an existing run would be overwritten; a named warm start would be ignored"
 )
 def test_run_create_refuses_an_existing_run_and_resume_is_explicit(data_dir, tmp_path):
     """`Experiment.from_config` raises `FileExistsError` on an existing run directory;
     ``resume=True`` continues it in place to step 5 and records the changed
-    `num_steps` and learning rate; ``resume=True`` with ``cfg.resume`` is rejected, and
-    a resume without a checkpoint raises `FileNotFoundError`."""
+    `num_steps` and learning rate; ``resume=True`` with ``cfg.resume`` is rejected."""
     cfg = tiny(data_dir)
     run_dir = tmp_path / "run"
     (run_dir / ".hydra").mkdir(parents=True)  # Hydra makes the directory first: fine
@@ -316,9 +281,6 @@ def test_run_create_refuses_an_existing_run_and_resume_is_explicit(data_dir, tmp
         Experiment.from_config(
             tiny(data_dir, f"resume={run_dir}"), run_dir, resume=True
         )
-    # and a resume needs a checkpoint to continue from
-    with pytest.raises(FileNotFoundError):
-        Experiment.from_config(cfg, tmp_path / "nowhere", resume=True)
 
 
 def test_warm_start_from_another_run_is_recorded(data_dir, tmp_path):

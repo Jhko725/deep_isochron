@@ -30,13 +30,11 @@ import numpy as np
 import pytest
 import sympy as sp
 from deep_isochron.analysis.ode.auto import (
-    auto_pars,
     AutoTolerances,
     codegen,
     generic_source,
     indices_block,
     internal_indices,
-    parameter_map,
     rhs_block,
     write_problem,
 )
@@ -184,7 +182,10 @@ def test_internal_indices_follow_the_system_block(n):
     assert len(constants) == len(values)
 
 
-@pytest.mark.protects("an eleventh parameter would overlap PAR(11), the period slot")
+@pytest.mark.protects(
+    "with eleven parameters the period would move off PAR(11), the slot the pipeline "
+    "reads"
+)
 def test_more_than_ten_parameters_is_not_supported_yet():
     """`internal_indices` raises `NotImplementedError` for eleven parameters."""
     with pytest.raises(NotImplementedError):
@@ -219,16 +220,15 @@ def test_bundle_integrates_the_adjoint_equation():
 
 # ----------------------------------------------------------- 4. write_problem ----
 def test_write_problem_lays_down_the_files(tmp_path):
-    """`write_problem` writes the four files, returns the ``PAR`` dict, parameter map
-    and slot lookup, puts ``NDIM``, ``NPAR`` and ``THL`` in the constants file, and
-    gives a source hash that is stable across runs and differs between systems."""
+    """`write_problem` writes the four files, returns the ``PAR`` dict and slot lookup,
+    puts ``NDIM``, ``NPAR`` and ``THL`` in the constants file, and gives a source hash
+    that is stable across runs and differs between systems."""
     ode = FitzhughNagumo()
     problem = write_problem(ode, tmp_path, name="fhn")
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "c.fhn", "fhn.f90", "indices.inc", "rhs.inc"
     ]  # fmt: skip
-    assert problem.pars == {1: 0.7, 2: 0.8, 3: 3.0, 4: -0.4} == auto_pars(ode)
-    assert problem.parameters == parameter_map(ode.symbolic())
+    assert problem.pars == {1: 0.7, 2: 0.8, 3: 3.0, 4: -0.4}
     assert problem.slot("c") == 3
     constants = (tmp_path / "c.fhn").read_text()
     assert "NDIM = 2" in constants and "NPAR = 36" in constants

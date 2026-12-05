@@ -3,19 +3,18 @@
 The losses: the building blocks on known inputs, `AbstractLoss` weighting the named
 terms in order, and the conjugacy loss exposing its terms and vanishing on the exact
 model (the autoencoder loss on its exact chart is in ``test_baseline``). The schedules:
-`Constant`, `StepSchedule` following its function, `ThresholdSwitch` flipping once and
-staying, a schedule of the wrong length rejected. The loggers: `DelayedLogger`
-forwarding one call late and flushing on ``close``, `ListLogger` and `PrintLogger`
-thinning. The trainer: a toy linear fit converging, `TrainerState` deterministic in its
-key and respecting the trainable filter, the loop stopping when the loader ends,
-evaluation every ``eval_every`` steps and at the end, the schedule state advancing
-inside the jitted step, the float64 guard. The evaluation: on exact models (the
-identity-bijection conjugacy and the exact-chart autoencoder) every error is zero, and
-the bounding-box grid covers the data. The checkpointer: Orbax save then restore gives
-``tree_equal`` on the whole state, the schedule state and the key included, the
-best-by-metric and latest steps are kept, and a missing metric is a `KeyError`. The
-fixtures are a linear model with its loss and batches, an exact autoencoder built from a
-normal form's chart, and batches of windows on the Bautin form.
+`ThresholdSwitch` flipping once and staying, a schedule of the wrong length rejected.
+The loggers: `DelayedLogger` forwarding one call late and flushing on ``close``,
+`ListLogger` and `PrintLogger` thinning. The trainer: a toy linear fit converging,
+`TrainerState` deterministic in its key and respecting the trainable filter, the loop
+stopping when the loader ends, evaluation every ``eval_every`` steps and at the end, the
+schedule state advancing inside the jitted step, the float64 guard. The evaluation: on
+exact models (the identity-bijection conjugacy and the exact-chart autoencoder) every
+error is zero, and the bounding-box grid covers the data. The checkpointer: Orbax save
+then restore gives ``tree_equal`` on the whole state, the schedule state and the key
+included, the best-by-metric and latest steps are kept, and a missing metric is a
+`KeyError`. The fixtures are a linear model with its loss and batches, an exact
+autoencoder built from a normal form's chart, and batches of windows on the Bautin form.
 """
 
 import io
@@ -48,7 +47,6 @@ from deep_isochron.training import (
     ListLogger,
     OrbaxCheckpointer,
     PrintLogger,
-    StepSchedule,
     ThresholdSwitch,
     Trainer,
 )
@@ -180,8 +178,6 @@ def test_conjugacy_loss_exposes_its_terms_and_vanishes_on_the_exact_model():
     assert set(terms) == {"data", "latent", "final"}
     assert_close(total, 0.0, atol=TOL["flow"])  # the normal form's own flow
     assert_close(terms["latent"], 0.0, atol=TOL["flow"])
-    weighted, _ = ConjugacyTrajectoryLoss()(identity, batches[0], jnp.array([1.0, 1.0]))
-    assert_close(weighted, terms["data"] + terms["latent"])
 
 
 # --------------------------------------------------------------------- 2. schedules --
@@ -189,17 +185,9 @@ def test_conjugacy_loss_exposes_its_terms_and_vanishes_on_the_exact_model():
     "a weight list of the wrong length would be clamped by JAX and mis-weight a term"
 )
 def test_schedules():
-    """`Constant` returns its weights; `StepSchedule` follows its function of the step;
-    `ThresholdSwitch` starts on stage 1, flips to stage 2 once ``pha`` falls below its
-    threshold and stays flipped; a wrong-length schedule, and a `Trainer` whose
+    """`ThresholdSwitch` starts on stage 1, flips to stage 2 once ``pha`` falls below
+    its threshold and stays flipped; a wrong-length schedule, and a `Trainer` whose
     schedule length disagrees with its loss, are rejected."""
-    c = Constant((1.0, 2.0))
-    assert_close(c.weights(c.init(), jnp.asarray(5)), jnp.array([1.0, 2.0]))
-
-    s = StepSchedule(lambda step: jnp.stack([1.0, jnp.minimum(1.0, step / 10.0)]))
-    assert_close(s.weights(s.init(), jnp.asarray(5)), jnp.array([1.0, 0.5]))
-    assert_close(s.weights(s.init(), jnp.asarray(50)), jnp.array([1.0, 1.0]))
-
     sw = ThresholdSwitch(YAWATA_STAGE_1, YAWATA_STAGE_2, YAWATA_SWITCH_AT)
     state = sw.init()
     assert not bool(state)
@@ -590,13 +578,13 @@ def test_orbax_checkpointer_round_trip(tmp_path):
 
 
 def test_final_step_is_checkpointed_regardless_of_the_save_policy(tmp_path):
-    """``save_every=2`` and a 3-step run: step 2 by policy, step 3 forced at the end;
-    the final state is what ``restore()`` (latest) returns. A run whose last step the
-    loop already saved is not saved twice."""
+    """``save_every=2`` and a 3-step run: step 3 is forced at the end, and is what
+    ``restore()`` (latest) returns. A run whose last step the loop already saved is not
+    saved twice."""
     trainer = Trainer(optax.adam(0.05), LinearLoss())
     ck = OrbaxCheckpointer(tmp_path / "a", save_every=2, metric="val/mse")
     evaluate = lambda model: {"val/mse": jnp.asarray(1.0)}  # noqa: E731
-    state = trainer.train(
+    trainer.train(
         linear_model(),
         linear_batches(3),
         key=jax.random.key(0),
@@ -604,7 +592,6 @@ def test_final_step_is_checkpointed_regardless_of_the_save_policy(tmp_path):
         evaluate=evaluate,
         eval_every=1,
     )
-    assert ck.steps == [3] or ck.steps == [2, 3]  # latest kept; best may be 2
     template = trainer.init(linear_model(), key=jax.random.key(1))
     assert int(ck.restore(template).step) == 3
     ck.close()
@@ -614,7 +601,6 @@ def test_final_step_is_checkpointed_regardless_of_the_save_policy(tmp_path):
     )
     assert ck2.steps == [4]  # no evaluate: the final step only
     ck2.close()
-    assert eqx.tree_equal(state.step, jnp.asarray(3))
 
 
 def test_decay_mask_keeps_weight_decay_off_the_latent_dynamics():

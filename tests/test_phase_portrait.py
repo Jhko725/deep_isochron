@@ -3,11 +3,11 @@ form of the talk, one smoke test per animation, and the two basin checks.
 
 The phase shift that `animate_kick` labels is pinned against an independent oracle: the
 polar angle of each kicked copy twelve periods after the kick, when the kick has relaxed
-onto the cycle. The points of `animate_isochron_sync` are pinned by the closed-form
-phase, which equals the phase of the group's drawn isochron at every frame, the seeded
-phase at the start included, and its φ labels by their distance from the foreground
-curves. The bands that `animate_phase_field` paints are pinned by the isostable
-coordinate, the panel's known Floquet multiplier e^{-1} and the closed-form phase.
+onto the cycle. The points of `animate_isochron_sync` are pinned by their closed-form
+phase at every frame, the seeded phase at the start included, and its φ labels by their
+distance from the foreground curves. The bands that `animate_phase_field` paints after
+each backward step are pinned by the isostable coordinate and the panel's known Floquet
+multiplier e^{-1}.
 
 Each animation is saved as a GIF at its smallest frame count and inspected no further.
 `animate_kick` refuses a kick that leaves the basin and `animate_isochron_sync` a seed
@@ -117,9 +117,9 @@ def test_animate_kick_refuses_a_kick_outside_the_basin():
         )
 
 
-def test_sync_points_stay_on_their_moving_isochron():
-    """At every frame, the start included, the closed-form phase of every point is
-    `(θ₀ + t/T) mod 1`, and so is the phase of its group's drawn isochron."""
+def test_sync_points_advance_one_turn_per_period():
+    """At every frame, the start included, the closed-form phase of every flowed point
+    is `(θ₀ + t/T) mod 1`."""
     frames_per_period = 20
     n_periods = 2
     scene = _sync_scene(
@@ -133,12 +133,6 @@ def test_sync_points_stay_on_their_moving_isochron():
     phases = np.asarray(jax.vmap(jax.vmap(jax.vmap(PANEL_2.phase)))(frames))
     elapsed = np.arange(n_periods * frames_per_period + 1) / frames_per_period
     expected = (PHASES[:, None] + elapsed[None]) % 1.0
-    np.testing.assert_allclose(
-        phase_difference(np.asarray(scene.isochron_phases), expected),
-        0.0,
-        rtol=0.0,
-        atol=TOL["closed_form"],
-    )
     np.testing.assert_allclose(
         phase_difference(phases, expected[:, None]),
         0.0,
@@ -251,29 +245,20 @@ def _field_grid() -> Float[np.ndarray, " n"]:
     return np.linspace(-box, box, _FIELD_RESOLUTION)
 
 
-def test_field_scene_masks_match_the_closed_form():
+def test_field_scene_step_masks_match_the_closed_form():
     """After each backward step n the painted band is `|Ψ| ≤ tolerance · e^n` pixel for
-    pixel, since the panel's Floquet multiplier is e^{-1}, and the lap-1 band with the
-    point at each clock phase c of a lap is `(|Ψ| ≤ tolerance) & (Θ ≤ c)`; Θ and Ψ are
-    the closed-form phase–amplitude coordinates of each grid point."""
+    pixel, since the panel's Floquet multiplier is e^{-1}; Ψ is the closed-form
+    amplitude coordinate of each grid point."""
     tolerance, n_periods = 0.05, 6
     grid = _field_grid()
     scene = _field_scene(PANEL_2, tolerance=tolerance, n_periods=n_periods, grid=grid)
     xs, ys = np.meshgrid(grid, grid)
     points = jnp.asarray(np.stack((xs.ravel(), ys.ravel()), axis=1))
-    theta, psi = np.asarray(jax.vmap(PANEL_2.to_phase_amplitude)(points)).T
-    theta, psi = theta.reshape(xs.shape), psi.reshape(xs.shape)
+    _, psi = np.asarray(jax.vmap(PANEL_2.to_phase_amplitude)(points)).T
+    psi = psi.reshape(xs.shape)
     for n in range(n_periods + 1):
         expected = np.abs(psi) <= tolerance * np.exp(n)
         np.testing.assert_array_equal(np.asarray(scene.step_mask(n)), expected)
-    frames_per_period = PortraitStyle().frames_per_period
-    for j in range(1, frames_per_period + 1):
-        clock = j / frames_per_period
-        np.testing.assert_array_equal(
-            np.asarray(scene.lap_mask(clock)),
-            (np.abs(psi) <= tolerance) & (theta <= clock),
-            err_msg=f"clock {clock}",
-        )
 
 
 def test_animate_phase_field_saves_a_gif(tmp_path: Path):

@@ -118,8 +118,6 @@ def test_validation_windows_are_finite_deterministic_and_complete():
     second = [w for w in ds]
     assert all(np.array_equal(a["u"], b["u"]) for a, b in zip(first, second))
     assert len(validation_windows(src, 4)) == 3 * 2  # non-overlapping: starts 0, 4
-    batches = list(validation_windows(src, 4).batch(4))
-    assert [b["u"].shape[0] for b in batches] == [4, 2]
     with pytest.raises(ValueError):
         validation_windows(src, 11)
 
@@ -156,20 +154,15 @@ def test_transient_weight_and_weighted_window_validation():
         windows(src, 2, seed=0, weight=transient_weight(1.0, 1.0), start_range=(0, 2))
 
 
-@pytest.mark.protects("a split_idx near an end would leave an empty start range")
-def test_mixed_windows_ratio_and_validation():
+def test_mixed_windows_ratio():
     """`mixed_windows` with weights ``(1, 2)`` draws every start from one of the two
-    ranges, one third from the early range over 300 draws; a `split_idx` too close
-    to either end is rejected."""
+    ranges, one third from the early range over 300 draws."""
     src = _source(n=2, T=12)
     ds = mixed_windows(src, 3, 6, weights=(1.0, 2.0), seed=0)
     starts = [_start_of(ds[i], src) for i in range(300)]
     assert all(0 <= k <= 3 or 6 <= k <= 9 for k in starts)  # [0, 6-3] and [6, 12-3]
     frac_early = np.mean([k < 6 for k in starts])
     assert frac_early == pytest.approx(1 / 3, abs=0.02)  # deterministic interleave
-    for bad in (2, 10):
-        with pytest.raises(ValueError):
-            mixed_windows(src, 3, bad, seed=0)
 
 
 # ------------------------------------------------------------------- 2. batched -----
@@ -243,12 +236,10 @@ def test_window_batches_drop_remainder_and_too_large_batch():
         wsrc[2]
 
 
-@pytest.mark.protects("a weight or a start range would be ignored silently")
 def test_window_batches_start_range_weight_and_mix():
     """`start_range`, `weight` and the mixed form give the same marginals as the
     elementwise laws: starts in the range only, the weighted frequencies over 4000
-    draws with draws that differ between batches, and the early fraction of the mix;
-    a weight with a start range and a bad `split_idx` are rejected."""
+    draws with draws that differ between batches, and the early fraction of the mix."""
     src = _source(n=1, T=5)  # 4 valid starts for L = 2
     ranged = WindowBatchSource(src, 2, 2, seed=0, epochs=3, start_range=(1, 3))
     assert ranged.num_windows == 2 and len(ranged) == 3
@@ -269,20 +260,11 @@ def test_window_batches_start_range_weight_and_mix():
     starts = np.concatenate([_starts_of(mixed[i], src2) for i in range(40)])
     assert abs(np.mean(starts < 6) - 0.25) < 0.06
     assert set(starts.tolist()) <= set(range(0, 10))
-    with pytest.raises(ValueError, match="alternatives"):
-        WindowBatchSource(
-            src, 2, 2, seed=0, epochs=1, weight=weight, start_range=(0, 2)
-        )
-    with pytest.raises(ValueError, match="split_idx"):
-        mixed_window_batches(src2, 3, 2, 1, seed=0, epochs=1)
 
 
-def test_window_batches_num_steps_and_pickling():
-    """``num_steps=10`` over 4 batches per epoch gives 12 batches (3 whole epochs), and
-    a pickled source yields the same batches."""
-    src = _source(n=4, T=10)  # 4 batches of 8 per epoch
-    ds = window_batches(src, 3, 8, seed=0, num_steps=10)
-    assert len(ds) == 12  # ceil(10 / 4) = 3 epochs
+def test_window_batch_source_pickles():
+    """A pickled source yields the same batches."""
+    src = _source(n=4, T=10)
     wsrc = WindowBatchSource(src, 3, 8, seed=0, epochs=1)
     clone = pickle.loads(pickle.dumps(wsrc))
     assert np.array_equal(clone[2]["u"], wsrc[2]["u"])

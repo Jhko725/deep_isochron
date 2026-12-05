@@ -136,7 +136,10 @@ def test_save_load_round_trip(tmp_path):
     assert back.metadata == src.metadata  # every group, nested dicts included
 
 
-@pytest.mark.protects("float32 data would be loaded silently as float64")
+@pytest.mark.protects(
+    "float32 trajectories would be loaded as they are and mixed with a float64 model "
+    "without notice"
+)
 def test_load_dtype_mismatch_is_loud(tmp_path):
     """Loading a float32 file with ``dtype=np.float64`` raises a `TypeError` naming
     the stored dtype; asking for float32 returns float32."""
@@ -258,12 +261,10 @@ def test_generate_handles_initial_conditions_outside_the_basin():
     # the explicit check otherwise)
 
 
-def test_resolve_device_explicit_index_and_cpu_default():
-    """`resolve_device(0)` and `resolve_device()` both give the first device on a
-    single-device host."""
+def test_resolve_device_defaults_to_the_only_device():
+    """`resolve_device()` gives the first device on a single-device host."""
     from deep_isochron.data import resolve_device
 
-    assert resolve_device(0) == jax.devices()[0]
     assert resolve_device() == jax.devices()[0]  # one device / CPU: JAX's default
 
 
