@@ -26,10 +26,6 @@ from ...systems.normal_forms.base import AbstractNormalForm
 from .style import PortraitStyle
 
 
-MINUS = "\N{MINUS SIGN}"
-"""The minus sign of the negative clock times and the phase-shift labels, wider than a
-hyphen."""
-
 _SAMPLES_PER_FRAME = 10
 """Trajectory samples per frame, so that traces and tails show no corners on a slide."""
 
@@ -171,7 +167,7 @@ def _clock(ax: Axes, style: PortraitStyle) -> Text:
 def _clock_label(frame: int, frames_per_period: int) -> str:
     """The clock's string at `frame`, the time in periods to two decimals, as in
     `t = 1.25T`, and with a Unicode minus before a negative time, as in `t = −2.00T`."""
-    sign = MINUS if frame < 0 else ""
+    sign = "\N{MINUS SIGN}" if frame < 0 else ""
     return f"t = {sign}{abs(frame) / frames_per_period:.2f}T"
 
 

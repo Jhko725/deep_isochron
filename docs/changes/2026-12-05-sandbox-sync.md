@@ -23,6 +23,12 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 7. **Paper records and experiment reports become document types.** `docs/papers/<paper>.md` ties each figure, equation, parameter and number of a draft to the code, and `docs/experiments/<date>-<slug>.md` answers one question with runs. The forms are `sandbox`'s, and `check_docs.py` holds their statuses and headings. No record is written here: the first paper record comes with the first manuscript number, in S1. `sandbox`'s dataset records are not adopted, since Joon chose the two types above.
 8. **A handoff carries the roadmap text of its round.** The rule is one bullet of § Plans. The required headings of a plan are unchanged, so the committed plan of `conventions-sync` still passes.
 9. **`sandbox`'s jit rule is not adopted.** Joon dropped it on 2026-12-05. A function stays undecorated here and the caller jits, as `.claude/rules/python.md` says.
+10. **The questions of theme T5 are answered.** Joon decided each on 2026-12-05.
+    - The constant `MINUS` of `phase_portrait/drawing.py` is inlined at its two uses, since no caller could set it.
+    - The equinox problem behind `eqx.filter_jit(layer.__call__)` has its cause in `docs/findings.md`, finding 2: a field with `init=False` and a default makes equinox 0.13.8 take the module for a wrapper when it rebuilds it.
+    - `test_kick_phase_shift_matches_relaxed_angles` calls `phase_difference` in place of its own arithmetic.
+    - `check_references.py` skips `plans/` because a plan is frozen when committed, and its citations and line numbers refer to the commit it names (`docs/document-conventions.md` § Plans).
+    - The test of a kick phase outside $[0, 1)$ pins the argument check of `animate_kick`. Joon wants such tests of input validation removed, in the `test-scope` round.
 
 ## Bugs fixed
 
@@ -34,12 +40,13 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 - `just test dev tests/test_normal_forms.py tests/test_symbolic.py tests/test_data.py tests/test_phase_portrait.py`: 101 passed in 151 s on two workers, run on the tip's code.
 - `tests/test_check_changes.py`, copied from `sandbox`, pins which commits count as reviews: neither a commit that Claude authored nor one under a `Co-Authored-By` trailer of Claude is a review.
 - `just test dev tests/test_check_changes.py tests/test_checks.py`: 9 passed, run on the tip's code.
+- `just test dev tests/test_phase_portrait.py` after the minus sign and the helper: 21 passed, run on the tip's code.
 - `just check`: clean at the tip.
 
 ## Open issues
 
 - **The check scripts of the two repositories still differ in other places.** Only the lines behind the four chosen conventions were ported. A full comparison of the scripts was not made.
-- **Two questions of theme T5 are not answered yet.** They are the configurable minus sign of `kick.py` and the equinox problem noted in `coupling_warp.py`. The third has its answer in `docs/document-conventions.md` § Plans: a plan is frozen when committed, and its citations and line numbers refer to the commit it names, so `check_references.py` cannot hold them to the current tree.
+- **The equinox problem of finding 2 is not reported upstream.** Whether to report it is Joon's decision.
 - **CI on `master` after the integration had not finished when this branch was cut.** A failure there is fixed on this branch.
 
 ## Review notes
@@ -59,5 +66,9 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 | `docs/document-conventions.md` — the sections *Paper records* and *Experiment reports*, their rows in the two tables, the trailer in the definition of a review commit, and the roadmap text of a handoff | | |
 | `CLAUDE.md` — `just setup` first in a fresh clone, `docs/findings.md` in the reading list, the roadmap's current branch, and how a commit by Claude is authored | | |
 | `.claude/agents/implementer.md` — a commit is authored as Claude with `--author` | | |
+| `src/deep_isochron/plotting/phase_portrait/drawing.py` — the constant `MINUS` removed, the minus sign written in `_clock_label` | | |
+| `src/deep_isochron/plotting/phase_portrait/kick.py` — the minus sign written in `_shift_label` | | |
+| `tests/test_phase_portrait.py` — `test_kick_phase_shift_matches_relaxed_angles` calls `phase_difference` | | |
+| `docs/findings.md` — finding 2, the cause of the equinox `__name__` problem | | |
 | `docs/changes/2026-12-05-integration.md` — status `merged`, so that the rounds check skips it | | |
 | `docs/changes/2026-12-05-sandbox-sync.md` — this document | | |

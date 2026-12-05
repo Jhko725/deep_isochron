@@ -32,7 +32,6 @@ from .drawing import (
     _SAMPLES_PER_FRAME,
     _set_tail,
     _time_axis,
-    MINUS,
 )
 from .style import PortraitStyle
 
@@ -134,7 +133,7 @@ def _kick_scene(
 def _shift_label(phase_shift: float) -> str:
     """The label of a phase shift, signed to two decimals with a Unicode minus, as in
     `Δφ = −0.15` or `Δφ = +0.15`; exactly zero reads as an advance."""
-    sign = MINUS if phase_shift < 0 else "+"
+    sign = "\N{MINUS SIGN}" if phase_shift < 0 else "+"
     return f"Δφ = {sign}{abs(phase_shift):.2f}"
 
 

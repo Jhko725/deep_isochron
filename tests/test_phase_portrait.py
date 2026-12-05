@@ -83,7 +83,7 @@ def test_kick_phase_shift_matches_relaxed_angles():
     )
     final = np.asarray(scene.trajectories[:, -1])
     angles = np.arctan2(final[:, 1], final[:, 0]) / (2 * np.pi)
-    relaxed = (angles[1:] - angles[0] + 0.5) % 1.0 - 0.5
+    relaxed = phase_difference(angles[1:], angles[0])
     np.testing.assert_allclose(
         np.asarray(scene.phase_shifts), relaxed, rtol=0.0, atol=TOL["relaxed_phase"]
     )
