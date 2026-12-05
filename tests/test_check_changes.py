@@ -1,0 +1,58 @@
+"""Tests of ``scripts/checks/check_changes.py``: which commits count as reviews."""
+
+import subprocess
+from pathlib import Path
+
+import check_changes
+import pytest
+
+
+DOCUMENT = Path("docs/changes/2026-01-01-example.md")
+JOON = ("Joon", "joon@example.org")
+CLAUDE = ("Claude", check_changes.CLAUDE_EMAIL)
+TRAILER = f"Co-Authored-By: Claude <{check_changes.CLAUDE_EMAIL}>"
+
+
+def _document(*rows: str) -> str:
+    """A change document whose *Review notes* hold one round with `rows`."""
+    head = "## Review notes\n\n### Round 1: from `0000000`\n\n"
+    table = "| Change | Thoughts | Modifications |\n|---|---|---|\n"
+    return head + table + "".join(f"{row}\n" for row in rows)
+
+
+def _commit(text: str, author: tuple[str, str], message: str) -> str:
+    """Commit `text` as the document under `author`, and return the commit's hash."""
+    DOCUMENT.parent.mkdir(parents=True, exist_ok=True)
+    DOCUMENT.write_text(text, encoding="utf-8")
+    name, email = author
+    identity = ["-c", f"user.name={name}", "-c", f"user.email={email}"]
+    subprocess.run(["git", "add", "."], check=True)
+    subprocess.run(
+        ["git", *identity, "commit", "--quiet", "--no-verify", "-m", message],
+        check=True,
+    )
+    shown = subprocess.run(
+        ["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    )
+    return shown.stdout.strip()
+
+
+def test_review_commits_are_those_claude_did_not_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A commit that adds rows is a review only when neither its author nor a
+    ``Co-Authored-By`` trailer is Claude; a filled *Thoughts* cell by Joon is one."""
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "--quiet"], check=True)
+    one = "| `a.py` — new. | | |"
+    two = "| `b.py` — new. | | |"
+    three = "| `c.py` — new. | | |"
+    base = _commit(_document(), JOON, "Base")
+    _commit(_document(one), CLAUDE, "Rows by Claude as author")
+    _commit(_document(one, two), JOON, f"Rows by Claude under a trailer\n\n{TRAILER}")
+    rows_by_joon = _commit(_document(one, two, three), JOON, "Rows by Joon")
+    reviewed = "| `a.py` — new. | Fine. | |"
+    review = _commit(_document(reviewed, two, three), JOON, "Review")
+    _commit(_document(reviewed, two, three) + "\nA note.\n", JOON, "Text elsewhere")
+
+    assert check_changes.review_commits(base, DOCUMENT) == [rows_by_joon, review]

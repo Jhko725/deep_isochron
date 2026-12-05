@@ -73,10 +73,12 @@ STATUSES: dict[str, tuple[str, ...]] = {
     "verification": ("current",),
     "reference": ("current",),
     "index": ("current",),
+    "paper": ("current",),
     "design": ("draft for review", "tentative", "agreed"),
     "decision": ("accepted", "amended", "superseded"),
     "change": ("planned", "in-progress", "landed", "merged"),
     "guide": ("tentative", "current"),
+    "experiment": ("planned", "running", "concluded"),
     "plan": ("planned", "executed"),
 }
 """The closed vocabularies: each ``type`` with the statuses it allows."""
@@ -106,6 +108,21 @@ REQUIRED_HEADINGS: dict[str, tuple[str, ...]] = {
         "## 5. Oracles",
         "## 6. Limits",
     ),
+    "paper": (
+        "## 1. Identity",
+        "## 2. Figures",
+        "## 3. Equations",
+        "## 4. Parameters",
+        "## 5. Numerical claims",
+        "## 6. Open differences",
+    ),
+    "experiment": (
+        "## 1. Question",
+        "## 2. Setup",
+        "## 3. Results",
+        "## 4. Reading",
+        "## 5. Consequence",
+    ),
     "plan": (
         "## 1. Header",
         "## 2. Out of scope and assumptions",
@@ -122,6 +139,8 @@ REQUIRED_HEADINGS: dict[str, tuple[str, ...]] = {
 """The required headings of each form, in order: a ``type``, or ``design/<kind>`` for
 a design document. The fenced templates of ``docs/document-conventions.md`` quote the
 same headings, and rule 8 asserts that the two agree."""
+PLANNED_EXPERIMENT_SECTIONS = 2
+"""A ``planned`` experiment report has written its first two sections only."""
 SETTLED = ("agreed", "accepted", "amended", "merged")
 UNCONFIRMED = "[unconfirmed]"
 # Inline code, in which the marker is mentioned and not used.
@@ -231,6 +250,8 @@ def heading_problems(docs: list[Document]) -> Iterator[str]:
         required = REQUIRED_HEADINGS.get(form(doc))
         if required is None:
             continue
+        if doc.type == "experiment" and doc.status == "planned":
+            required = required[:PLANNED_EXPERIMENT_SECTIONS]
         present = doc.headings()
         position = 0
         for heading in required:

@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-11-25
+updated: 2026-12-05
 ---
 
 # Document conventions
@@ -22,6 +22,8 @@ the conventions for code, tests and docstrings are in
 | `guides/` | how to do something: install AUTO, compute isochrons, run an experiment from a notebook | doing that thing |
 | `changes/` | one document per branch, the reviewer's map of the change | reviewing or continuing a branch |
 | `plans/` | the handoff of each implementation round, frozen when committed | reading why a branch was built the way it was |
+| `papers/` | one record per paper: what produces each figure, which code carries each equation and parameter | editing a paper or the code it reports |
+| `experiments/` | one report per question: the runs that answer it and what they show | planning or citing a result |
 | [`glossary.md`](glossary.md) | every quantity once: its name, its symbol, its code name, its unit or range | naming anything |
 | [`findings.md`](findings.md) | the append-only ledger of anything that bears on a reported result | before trusting a result |
 | [`verification.md`](verification.md) | one row per numerical claim: its test, its oracle, its tolerance | making or checking a claim |
@@ -45,14 +47,15 @@ Every document opens with a frontmatter block: `type`, `status`, `updated` (the 
 
 | Type | Allowed status | Meaning |
 |---|---|---|
-| architecture, roadmap, glossary, findings, verification, reference, index | `current` | kept true at all times |
+| architecture, roadmap, glossary, findings, verification, reference, index, paper | `current` | kept true at all times |
 | design | `draft for review`, `tentative`, `agreed` | written and awaiting Joon; written by Claude and unchecked; settled with Joon |
 | decision | `accepted`, `amended`, `superseded` | in force; in force and changed in place; replaced by a later ADR, which it names |
 | change | `planned`, `in-progress`, `landed`, `merged` | written before the work; work under way; work complete on the branch; branch merged |
 | guide | `tentative`, `current` | unchecked; checked against the tool |
 | plan | `planned`, `executed` | committed at the start of its round; the round's documents are written |
+| experiment | `planned`, `running`, `concluded` | question and setup written; runs under way; results and reading written |
 
-A `merged` change document is history. Its text is not rewritten, and a correction is appended as a dated line.
+A `merged` change document and a `concluded` experiment are history. Their text is not rewritten, and a correction is appended as a dated line.
 
 The block is valid YAML, since GitHub renders it as a table only then, and `sources` is a block list with every item quoted:
 
@@ -85,7 +88,7 @@ Every branch has a companion document `changes/<YYYY-MM-DD>-<branch>.md`, commit
 - The change document has no *Files* section. *Review notes* is the only list of changes. It is a log of review rounds, appended at the end: each round has a subheading ``### Round <n>: from `<commit>` `` and a table with the columns `Change | Thoughts | Modifications`.
 - A round lists the files changed since the commit it starts from. Round 1 starts from the merge base of `HEAD` with `origin/master`, or with the branch that the frontmatter names (see the next bullet). Each later round starts from a review commit that comes after the start of the round before it, and the open round starts from the latest review commit. A file other than the change document that a review commit changes is listed in the round that the commit closes or in the round that it opens.
 - A change document's frontmatter may carry `base: <branch>`. Round 1 of that document starts from the merge base of `origin/<branch>` and `HEAD`. Without the field the base is `master`. A branch cut from an unmerged branch names that branch, so that its first round lists only its own files.
-- A review commit is a commit to the change document that Claude did not author and that changes a *Thoughts* or *Modifications* cell.
+- A review commit is a commit to the change document that Claude did not write and that changes a *Thoughts* or *Modifications* cell. Claude wrote a commit when it is the author or when a `Co-Authored-By` trailer names `noreply@anthropic.com`, since a session in Joon's local clone commits under his identity.
 - A round is reviewed, and so closed, once one of its *Thoughts* cells is filled. A filled *Modifications* cell does not close a round, because Claude fills that column when asked. The open round is the last subsection of *Review notes*, and every round before it is reviewed.
 - Joon reviews the open round only. The check takes his latest review commit as the start of the next round, so an edit of his to a *Thoughts* cell of an older round, made while a later round is open, would move that start; the check does not support it.
 - The rows of a closed round are never edited, so a verdict always sits beside the change it was about. A later change to the same file gets a row in the open round, and a change after the last round is reviewed opens a new round.
@@ -122,6 +125,7 @@ Every branch has a companion document `changes/<YYYY-MM-DD>-<branch>.md`, commit
 ```
 
 - The frontmatter block stands above the verbatim body, and its `sources` names the handoff's Project path.
+- A handoff writes out the roadmap text of its round in a section after section 10: the rows and paragraphs of `roadmap.md` as they should read once the round is done. The implementing session applies that text, which Joon has read, and does not compose its own.
 - `check_md_math.py` checks the frontmatter of a plan and skips its body, and `check_references.py` skips `plans/` as it skips `changes/`: a plan is a record of what was said, and its line numbers refer to the commit it names. The spelling checks read a plan like any other document.
 
 ## Decision records
@@ -193,6 +197,38 @@ labels stay when the text is edited, and a `[code]` claim is re-read rather than
 recalled: ADR-0004's *Consequences* once described a `# ty: ignore` three branches
 after it was removed. The italic forms `*cited*`, `*deduced*` and `*secondary*` were
 the older spelling; `scripts/checks/check_references.py` refuses them under `design/`.
+
+## Paper records
+
+`papers/<paper>.md` is the one place that ties a paper to the code. It exists so that a difference between the draft and the code is found by reading one table, not by an audit. The draft itself is the submodule `paper/`.
+
+```markdown
+## 1. Identity          title, where the draft lives, the tag and lock file frozen at submission
+## 2. Figures           a table: Figure | Panel | Command | Runs and datasets | Output file | State
+## 3. Equations         a table: Equation | What it states | Code symbol | Test
+## 4. Parameters        a table: Quantity | Value in the draft | Configuration key or constant | Agrees
+## 5. Numerical claims  every number in the running text: Claim | Value | Source
+## 6. Open differences  each place where the draft and the code disagree, with who decides and by when
+```
+
+- A row of *Figures* is complete when its command regenerates the output file from the named runs. *State* is `planned`, `regenerates` or `frozen`.
+- Every *Source* in section 5 carries a `[measured]` or `[cited]` label.
+- A difference in section 6 is closed by a commit or a draft revision, named in the row, and the row then moves to the table it belongs in.
+- A paper record is `current`: an edit to the draft or to the reported code updates it in the same commit.
+
+## Experiment reports
+
+`experiments/<YYYY-MM-DD>-<slug>.md` answers one question with runs. It is written in two steps: sections 1 and 2 before the runs (`planned`), sections 3 to 5 after (`concluded`).
+
+```markdown
+## 1. Question       one sentence, and what answer would change what
+## 2. Setup          commit, configurations, datasets, seeds, and the run identifiers
+## 3. Results        tables and figures; every number carries `[measured: <run id>]`
+## 4. Reading        what the results show, and what they cannot show
+## 5. Consequence    what changes: a paper-record row, a roadmap item, a finding, or nothing
+```
+
+One report covers one question. A comparison of two bijection families is one report, and adding a third family later is a new report that cites the first. A number in a paper record or an experiment report carries **[measured: \<run id\>]** when the named run produced it and **[data: \<path\>]** when it was read in the named file, beside the labels of § Design documents.
 
 ## Glossary and notation
 

@@ -8,7 +8,7 @@ updated: 2026-12-05
 
 ## Summary
 
-The branch is the first one after the integration of 2026-12-05. It rewrites the body of the roadmap so that the plan comes first, fixes the basin of `BautinNormalForm`, and adds a recipe that updates the manuscript submodule. The conventions of the `sandbox` repository are its fourth part. That part is not started, and it waits for Joon's answers on which of `sandbox`'s rules apply here.
+The branch is the first one after the integration of 2026-12-05. It rewrites the body of the roadmap so that the plan comes first, fixes the basin of `BautinNormalForm`, and adds a recipe that updates the manuscript submodule. Its fourth part ports four conventions of the `sandbox` repository, which Joon chose on 2026-12-05: how a commit by Claude is recognized, the paper records and experiment reports, two lines of the session start, and the roadmap text in a handoff.
 
 ## Design
 
@@ -19,6 +19,10 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 3. **The open review rows are grouped into six themes.** Each theme links the change documents that hold its rows and names the branch that takes it. A row-by-row list was rejected, since the rows stay where Joon wrote them.
 4. **`BautinNormalForm.basin_radii` returns the outer repelling cycle.** For $-1 < b < 0$ the outer radius is $1/\sqrt{-b}$, and for $b \ge 0$ it is infinite. `in_basin`, `to_phase_amplitude` and `isochron` read the radii, so a point beyond the outer cycle is now outside the basin and its chart value is `nan`. Joon asked for the fix in the review of `ksiam-animations`. A latent point beyond the outer cycle during training now gives `nan` where the closed form gave a value without meaning, which is the constraint $b > -1/\max r_0^2$ made visible. **[unconfirmed]**
 5. **`just paper` moves the submodule to its remote's newest commit.** It runs `git submodule update --init --remote paper` and prints the submodule's status. The new commit pointer is left unstaged for Joon to commit. A README paragraph with the same command was the alternative that Joon named, and a recipe is the one place for a command in this repository.
+6. **A commit is Claude's by its author or by its trailer.** `check_changes.py` read the author email only, so a session in Joon's local clone, which commits under his identity, would have counted as a review. It now also reads the `Co-Authored-By` trailer, as `sandbox` does. `CLAUDE.md`, the implementer agent and the document conventions state the rule. Undone by reverting `review_commits`.
+7. **Paper records and experiment reports become document types.** `docs/papers/<paper>.md` ties each figure, equation, parameter and number of a draft to the code, and `docs/experiments/<date>-<slug>.md` answers one question with runs. The forms are `sandbox`'s, and `check_docs.py` holds their statuses and headings. No record is written here: the first paper record comes with the first manuscript number, in S1. `sandbox`'s dataset records are not adopted, since Joon chose the two types above.
+8. **A handoff carries the roadmap text of its round.** The rule is one bullet of § Plans. The required headings of a plan are unchanged, so the committed plan of `conventions-sync` still passes.
+9. **`sandbox`'s jit rule is not adopted.** Joon dropped it on 2026-12-05. A function stays undecorated here and the caller jits, as `.claude/rules/python.md` says.
 
 ## Bugs fixed
 
@@ -28,12 +32,14 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 
 - `tests/test_normal_forms.py::test_bautin_basin_ends_at_the_outer_cycle` pins the outer radius, `in_basin` and the chart on both sides of the outer cycle, and the infinite radius at $b = 0$.
 - `just test dev tests/test_normal_forms.py tests/test_symbolic.py tests/test_data.py tests/test_phase_portrait.py`: 101 passed in 151 s on two workers, run on the tip's code.
+- `tests/test_check_changes.py`, copied from `sandbox`, pins which commits count as reviews: neither a commit that Claude authored nor one under a `Co-Authored-By` trailer of Claude is a review.
+- `just test dev tests/test_check_changes.py tests/test_checks.py`: 9 passed, run on the tip's code.
 - `just check`: clean at the tip.
 
 ## Open issues
 
-- **The `sandbox` conventions are not ported yet.** The differences that are conventions, and not facts of that repository, are listed in the session's message of 2026-12-05 for Joon to decide.
-- **Three questions of theme T5 are not answered yet.** They are the configurable minus sign of `kick.py`, the equinox problem noted in `coupling_warp.py`, and the reason `check_references.py` skips `plans/`.
+- **The check scripts of the two repositories still differ in other places.** Only the lines behind the four chosen conventions were ported. A full comparison of the scripts was not made.
+- **Two questions of theme T5 are not answered yet.** They are the configurable minus sign of `kick.py` and the equinox problem noted in `coupling_warp.py`. The third has its answer in `docs/document-conventions.md` § Plans: a plan is frozen when committed, and its citations and line numbers refer to the commit it names, so `check_references.py` cannot hold them to the current tree.
 - **CI on `master` after the integration had not finished when this branch was cut.** A failure there is fixed on this branch.
 
 ## Review notes
@@ -47,5 +53,11 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 | `tests/test_normal_forms.py` — `test_bautin_basin_ends_at_the_outer_cycle` | | |
 | `justfile` — the recipe `paper` | | |
 | `docs/index.md` — the row of this document | | |
+| `scripts/checks/check_changes.py` — `review_commits` reads the `Co-Authored-By` trailer beside the author email | | |
+| `tests/test_check_changes.py` — new, from `sandbox`: which commits count as reviews | | |
+| `scripts/checks/check_docs.py` — the types `paper` and `experiment` with their statuses and headings, and a `planned` experiment needs its first two sections only | | |
+| `docs/document-conventions.md` — the sections *Paper records* and *Experiment reports*, their rows in the two tables, the trailer in the definition of a review commit, and the roadmap text of a handoff | | |
+| `CLAUDE.md` — `just setup` first in a fresh clone, `docs/findings.md` in the reading list, the roadmap's current branch, and how a commit by Claude is authored | | |
+| `.claude/agents/implementer.md` — a commit is authored as Claude with `--author` | | |
 | `docs/changes/2026-12-05-integration.md` — status `merged`, so that the rounds check skips it | | |
 | `docs/changes/2026-12-05-sandbox-sync.md` — this document | | |

@@ -256,3 +256,4 @@ the rows, and the branch that takes it.
 | 2026-12-05 | `sandbox-sync` | The roadmap body rewritten with the plan first: the branches in order, the manuscript plan, the open analysis items and the open review themes T1 to T6. |
 | 2026-12-05 | `sandbox-sync` | `BautinNormalForm.basin_radii` ends the basin at the outer repelling cycle for $-1 < b < 0$. |
 | 2026-12-05 | `sandbox-sync` | `just paper` moves the manuscript submodule to the newest commit of its remote. |
+| 2026-12-05 | `sandbox-sync` | Four conventions of `sandbox`: a commit is Claude's by author or trailer, paper records and experiment reports as document types, `just setup` and `findings.md` at the session start, and the roadmap text in a handoff. |

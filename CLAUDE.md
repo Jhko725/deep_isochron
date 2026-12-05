@@ -12,17 +12,21 @@ the checks that stand in for prose.
 
 ## Start of a session
 
+In a fresh clone, run `uv run just setup` first: it syncs the environment, builds
+AUTO-07p and installs the git hooks, without which a commit runs no check.
+
 This reading list is for a session that plans, reviews or orchestrates. A subagent that
 implements one commit from a brief reads what its brief names, and nothing else here.
 
-1. Read `docs/index.md`, then `docs/architecture.md`, then the current phase of
+1. Read `docs/index.md`, then `docs/architecture.md`, then the current branch of
    `docs/roadmap.md`.
 2. Find the branch's change document `docs/changes/<YYYY-MM-DD>-<branch>.md`. Its
    *Review notes* is the current state of the review: rows with *Thoughts* or
    *Modifications* filled in are instructions for this session, and those two columns
    are never edited except when asked.
-3. Read the ADRs in `docs/decisions/` that cover the area being touched, and the
-   glossary before naming a quantity.
+3. Read the ADRs in `docs/decisions/` that cover the area being touched,
+   `docs/findings.md` for anything that constrains the task, and the glossary before
+   naming a quantity.
 
 ## During and at the end of a session
 
@@ -72,6 +76,11 @@ implements one commit from a brief reads what its brief names, and nothing else 
   merged it. A hook in `.claude/settings.json`,
   `.claude/hooks/block_history_rewrite.py`, blocks every `git rebase` and force-push,
   and a `git commit --amend` unless it can tell that no remote branch holds `HEAD`.
+- A commit by Claude is authored as `Claude <noreply@anthropic.com>` and ends with a
+  `Co-Authored-By` trailer of the model that wrote it. In a local clone the git
+  identity is Joon's, so the commit passes `--author`, and `just check` runs with
+  `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL` set the same way. `check-changes` tells a
+  review commit of Joon's from a commit of Claude's by the author and the trailer.
 - The notebooks are Joon's own records: `.claude/rules/notebooks.md` says what Claude
   may change in them.
 - MP4 export of the deformation flipbook needs `ffmpeg`: a system binary on `PATH`, or

@@ -55,7 +55,9 @@ the brief does not give is a gap in the brief, not a decision for you to make.
 - Every commit passes `uv run just check`, run after `git add` of every new file: the
   check skips untracked files, so an unstaged new module is unchecked.
 - Commit on the branch the brief names, with the brief's message and the attribution
-  lines the harness supplies to your session. Do not push.
+  lines the harness supplies to your session. Author the commit as
+  `Claude <noreply@anthropic.com>` with `--author`, since the git identity of a local
+  clone is Joon's. Do not push.
 
 ## Report
 
