@@ -57,6 +57,10 @@ TINY_DATA = ["data.n_trajectories=12", "data.time.n=61", "data.time.t1=12.0"]
 TINY_RUN = [
     "windows.length=10",
     "windows.batch=16",
+    # Stated here because `configs/train.yaml` holds the settings of Joon's current
+    # runs, and the tests below read `uniform` as the sampler that nobody asked for.
+    "windows.sampling.kind=uniform",
+    "windows.sampling.split_idx=null",
     "validation.fraction=0.25",
     "validation.batch=8",
     "num_steps=3",

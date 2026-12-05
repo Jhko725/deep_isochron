@@ -32,6 +32,7 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 
 ## Bugs fixed
 
+- CI failed on `master` after the integration, in two tests of `tests/test_experiment.py` that expected no validation split and got `10.0`. Joon's commit on `conjugacy-schematic` had set `windows.sampling` in `configs/train.yaml` to `mixed` with `split_idx: 50` for his runs, and the tests read the file's default as `uniform`. The tests now state `uniform` in their own overrides, so they no longer depend on the settings of the current runs. The cheap gate of the integration did not include this test file.
 - `BautinNormalForm.in_basin` accepted points beyond the outer repelling cycle for $-1 < b < 0$, because the class did not override `basin_radii`. The symptom was found while testing the basin error of the kick animation.
 
 ## Tests
@@ -41,13 +42,14 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 - `tests/test_check_changes.py`, copied from `sandbox`, pins which commits count as reviews: neither a commit that Claude authored nor one under a `Co-Authored-By` trailer of Claude is a review.
 - `just test dev tests/test_check_changes.py tests/test_checks.py`: 9 passed, run on the tip's code.
 - `just test dev tests/test_phase_portrait.py` after the minus sign and the helper: 21 passed, run on the tip's code.
+- `just test ci tests/test_experiment.py` after the sampler is stated: 23 passed, at the profile of the failing CI job.
 - `just check`: clean at the tip.
 
 ## Open issues
 
 - **The check scripts of the two repositories still differ in other places.** Only the lines behind the four chosen conventions were ported. A full comparison of the scripts was not made.
 - **The equinox problem of finding 2 is not reported upstream.** Whether to report it is Joon's decision.
-- **CI on `master` after the integration had not finished when this branch was cut.** A failure there is fixed on this branch.
+- **`master` stays red in CI until this branch merges.** The run of 2026-12-05 passed the checks, the slow tier and the AUTO tier, and failed the two tests named under *Bugs fixed*.
 
 ## Review notes
 
@@ -70,5 +72,6 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 | `src/deep_isochron/plotting/phase_portrait/kick.py` — the minus sign written in `_shift_label` | | |
 | `tests/test_phase_portrait.py` — `test_kick_phase_shift_matches_relaxed_angles` calls `phase_difference` | | |
 | `docs/findings.md` — finding 2, the cause of the equinox `__name__` problem | | |
+| `tests/test_experiment.py` — `TINY_RUN` states the `uniform` sampler, which two tests had read from the default of `configs/train.yaml` | | |
 | `docs/changes/2026-12-05-integration.md` — status `merged`, so that the rounds check skips it | | |
 | `docs/changes/2026-12-05-sandbox-sync.md` — this document | | |
