@@ -236,11 +236,7 @@ One report covers one question. A comparison of two bijection families is one re
 
 `reviews/<YYYY-MM-DD>-<branch>.md`, with a suffix such as `-second` for a further run on the same branch, records one run of the agent `test-reviewer` (`coding-standards.md` § Tests): the verdict on each test that the agent read, Joon's reply where he reviewed the row, and what was done where that differs. It is a separate document because a table with a row per test is too long for the change document, which every session on the branch reads first. The change document links it.
 
-```markdown
-## Scope      which test files the agent read, at which commit, and how the table was made
-## Counts     the number of each verdict
-## Verdicts   one row per test: Test | Verdict | Condition | Evidence | Joon | Applied
-```
+The form of a review is not fixed yet: `check_docs.py` knows the type and its status, and requires no headings. Joon decided on 2026-12-05 to let the form settle as more reviews are written. The two reviews of `test-scope` have the sections *Scope*, *Counts* and *Verdicts*, with one row per test: Test, Verdict, Condition, Evidence, Joon, Applied.
 
 A run over the whole suite lists every test. A later run on tests that an earlier review already covered may list only the rows whose verdict is not `keep`, with the number of `keep` rows in *Counts*. The reviewer's cells and Joon's cells are kept as written. A line number in an *Evidence* cell refers to the commit that *Scope* names. A review is history from the day it is committed: it is not updated when the tests change, and the next run of the agent is a new document.
 

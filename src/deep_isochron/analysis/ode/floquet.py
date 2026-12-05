@@ -71,11 +71,6 @@ class PeriodicSchur(eqx.Module):
         return jnp.sum(jnp.log(jnp.diagonal(self.R, axis1=-2, axis2=-1)), axis=0)
 
     @property
-    def multipliers(self) -> Float[Array, " dim"]:
-        """The multipliers, ``signs · exp(log_multipliers)``."""
-        return self.signs * jnp.exp(self.log_multipliers)
-
-    @property
     def closure(self) -> Float[Array, ""]:
         """The closure defect ``‖Q[m] − Q[0] D‖``: zero if the seed frame was a Schur
         basis of the product, so the chain's trivial-multiplier diagnostic."""

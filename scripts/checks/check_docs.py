@@ -124,11 +124,6 @@ REQUIRED_HEADINGS: dict[str, tuple[str, ...]] = {
         "## 4. Reading",
         "## 5. Consequence",
     ),
-    "review": (
-        "## Scope",
-        "## Counts",
-        "## Verdicts",
-    ),
     "plan": (
         "## 1. Header",
         "## 2. Out of scope and assumptions",
