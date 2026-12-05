@@ -351,6 +351,23 @@ def test_bautin_negative_b_has_unstable_outer_cycle(b, a):
     assert_close(jnp.log(nearer / near), -b * jnp.log(1e9), rtol=0.05)
 
 
+@given(b=st.floats(-0.9, -0.1), a=st.floats(0.2, 3.0))
+def test_bautin_basin_ends_at_the_outer_cycle(b, a):
+    """For -1 < b < 0 the basin is the disc inside the outer cycle at r² = -1/b:
+    `in_basin` and the phase-amplitude chart reject a point beyond it. For b >= 0 the
+    outer radius is infinite."""
+    nf = BautinNormalForm(a, b, 1.0)
+    r_outer = jnp.sqrt(-1.0 / b)
+    assert_close(nf.basin_radii()[1], r_outer, rtol=TOL["identity"])
+    inside = jnp.array([0.9 * r_outer, 0.0])
+    beyond = jnp.array([1.1 * r_outer, 0.0])
+    assert nf.in_basin(inside)
+    assert not nf.in_basin(beyond)
+    assert jnp.all(jnp.isfinite(nf.to_phase_amplitude(inside)))
+    assert jnp.all(jnp.isnan(nf.to_phase_amplitude(beyond)))
+    assert BautinNormalForm(a, 0.0, 1.0).basin_radii()[1] == jnp.inf
+
+
 def test_bautin_rejects_unstable_cycle():
     """Constructing Bautin with ``b = -1`` or Hopf with ``a = 0`` raises
     `ValueError`."""

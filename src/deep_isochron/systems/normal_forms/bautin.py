@@ -87,6 +87,14 @@ class BautinNormalForm(AbstractEvenNormalForm):
         """The constrained quintic coefficient, ``B_CONSTRAINT(raw_b)``."""
         return B_CONSTRAINT(self.raw_b)
 
+    def basin_radii(self) -> tuple[float, Float[Array, ""]]:
+        r"""$(0, 1/\sqrt{-b})$ for $-1 < b < 0$, the radius of the outer repelling
+        cycle, and $(0, \infty)$ for $b \ge 0$; the outer radius is an array, since
+        $b$ is one."""
+        negative = self.b < 0.0
+        b_safe = jnp.where(negative, self.b, -1.0)  # keep the root off b >= 0
+        return (0.0, jnp.where(negative, jnp.sqrt(-1.0 / b_safe), jnp.inf))
+
     @classmethod
     def _symbolic_template_polar(cls) -> SymbolicODE:
         r"""$\dot r = a r (1 - r^2)(1 + b r^2)$,

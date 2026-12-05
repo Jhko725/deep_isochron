@@ -26,6 +26,11 @@ setup:
     {{just_executable()}} install-auto
     uv run prek install
 
+# Fetch the manuscript submodule paper/ and move it to the newest commit of its remote
+paper:
+    git submodule update --init --remote paper
+    git status --short paper
+
 # Build AUTO-07p's Fortran tree at the commit pinned in uv.lock (docs/guides/auto07p.md)
 install-auto:
     scripts/install_auto.sh
