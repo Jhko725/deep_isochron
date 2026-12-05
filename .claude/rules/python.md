@@ -40,3 +40,22 @@ that enforce them here are in `docs/coding-standards.md`.
 - Docstrings follow the equinox/diffrax convention (`**Arguments:**`, `**Returns:**`);
   a constant or claim from a paper cites author, year and section.
 - American English throughout, identifiers included.
+
+## Tests
+
+- A test stays when three things hold. It pins something that this repository's code
+  could get wrong. It asserts at a contract, against an expected value from an
+  independent source. No other test pins the same thing.
+- A test does not check a third party: matplotlib's artists, `copy.replace`, equinox,
+  grain or the standard library.
+- A raise has a test only when the raise protects a result. That test carries
+  `@pytest.mark.protects("<what goes wrong without the raise>")`. A raise that only
+  gives a caller a clearer message for a bad argument has no test.
+- A figure function has one smoke test, which calls it and inspects nothing. A number
+  that plotting code computes is tested like any other number.
+- A test under `jit` or `vmap` exists only where the code has something of its own to
+  get wrong: a custom JVP, a static argument, a compile-count guard.
+- No test only checks a shape or that a call returns. One end-to-end smoke test per
+  pipeline covers those.
+- A test imports no private name of the package. An exception is an entry of
+  `PRIVATE_IMPORTS` in `tests/helpers.py`, with its reason.

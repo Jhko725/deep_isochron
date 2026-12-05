@@ -50,3 +50,5 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 | `docs/changes/2026-12-05-test-scope.md` — this document | | |
 | `docs/index.md` — the rows of this document and of the plan | | |
 | `docs/roadmap.md` — in the table of branches, `sandbox-sync` is merged and `test-scope` is current and links its plan | | |
+| `.claude/rules/python.md` — the section *Tests*: the rule in its imperative form, from the plan's section 5.1 | | |
+| `docs/coding-standards.md` — the section *Tests* after *Tiers and commands*: the three conditions and what they mean here, from the plan's section 5.2 | | |

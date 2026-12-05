@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-11-29
+updated: 2026-12-05
 ---
 
 # Coding standards
@@ -31,6 +31,47 @@ derandomized).
 Read the baseline before editing rather than running the full suite to discover what is
 already red: the branch change document's *Tests* and *Open issues*, the pinned
 `xfail`s, and the `UNTESTED` entries in `tests/registry.py`.
+
+## Tests
+
+A test stays in the suite when three things hold:
+
+1. It pins something that this repository's code could get wrong.
+2. It asserts at a contract, against an expected value from an independent source.
+3. No other test pins the same thing.
+
+Joon set the rule on 2026-12-05, after a survey found 65 plotting tests that took a
+fifth of the run time and 40 tests that asserted only a raise. The reasoning is in the
+`code-conventions` skill, section 6. What the three conditions mean here:
+
+- **A third party is not ours to test.** A test does not assert on matplotlib's
+  artists, on `copy.replace`, on equinox, on grain or on the standard library. The
+  figures are judged by eye, so an assertion on a line style protects nothing.
+- **A raise is tested when it protects a result.** The guard against a collapsed
+  period, the `nan` validation metric that stops a run, and the refusal to pick a GPU
+  each keep a wrong result or a damaged run from going unnoticed. A raise that only
+  gives a caller a clearer message for a bad argument has no test. Every test that
+  uses `pytest.raises` carries `@pytest.mark.protects("<reason>")`, and the reason
+  says what goes wrong without the raise.
+- **Plotting.** A number that plotting code computes, such as a cell's area factor or
+  a tick rule, is tested like any other number. A public figure function has one smoke
+  test, which calls it and inspects nothing. An animation's smoke test saves it at the
+  smallest frame count that the function accepts.
+- **Transforms.** A test under `jit` or `vmap` exists where the code has something of
+  its own to get wrong: a custom JVP, a static argument, a compile-count guard.
+- **Shapes and smoke.** No test only checks a shape or that a call returns. One
+  end-to-end smoke test per pipeline covers those.
+- **Private names.** A test imports no private name of the package. An exception is an
+  entry of `PRIVATE_IMPORTS` in `tests/helpers.py` with its reason, and it is removed
+  when the reason ends.
+
+Two parts of the rule are checked by `scripts/checks/check_tests.py`: the marker on a
+test that uses `pytest.raises`, and the private imports. The rest needs judgment. The
+agent `.claude/agents/test-reviewer.md` reads test files against the rule and returns
+one verdict per test. It changes nothing. The orchestrator runs it at the end of each
+implementation round, on the tests that the round added or changed, and
+`uv run just test-index` prints the list of every test that the agent reads beside
+them. How long a test may take is a matter for review.
 
 ## Named values
 
