@@ -1,6 +1,6 @@
 ---
 type: change
-status: in-progress
+status: merged
 updated: 2026-12-05
 ---
 
@@ -17,7 +17,7 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 1. **The roadmap body is ordered as a reader needs it.** It opens with the branches in the order they are taken, then the manuscript plan, the analysis items that are still open, and the open review themes. Joon asked for this order in the reviews of four branches. The tables of the finished phases A to D and P are removed from the body, because each of their items is a row of the *Done* ledger. The rejected alternative keeps them under a heading at the end, which leaves two lists of finished work. Undone by `git revert`, since the ledger is unchanged.
 2. **The manuscript plan, the open analysis rows and *Parked* are moved, not reworded.** The rows O3 to O7, M, D2, D3, E8 and D5 are copied as they stood. The rows E1, O1 and O2 were done, and E7 had become the manuscript plan.
 3. **The open review rows are grouped into six themes.** Each theme links the change documents that hold its rows and names the branch that takes it. A row-by-row list was rejected, since the rows stay where Joon wrote them.
-4. **`BautinNormalForm.basin_radii` returns the outer repelling cycle.** For $-1 < b < 0$ the outer radius is $1/\sqrt{-b}$, and for $b \ge 0$ it is infinite. `in_basin`, `to_phase_amplitude` and `isochron` read the radii, so a point beyond the outer cycle is now outside the basin and its chart value is `nan`. Joon asked for the fix in the review of `ksiam-animations`. A latent point beyond the outer cycle during training now gives `nan` where the closed form gave a value without meaning, which is the constraint $b > -1/\max r_0^2$ made visible. **[unconfirmed]**
+4. **`BautinNormalForm.basin_radii` returns the outer repelling cycle.** For $-1 < b < 0$ the outer radius is $1/\sqrt{-b}$, and for $b \ge 0$ it is infinite. `in_basin`, `to_phase_amplitude` and `isochron` read the radii, so a point beyond the outer cycle is now outside the basin and its chart value is `nan`. Joon asked for the fix in the review of `ksiam-animations`. A latent point beyond the outer cycle during training now gives `nan` where the closed form gave a value without meaning, which is the constraint $b > -1/\max r_0^2$ made visible.
 5. **`just paper` moves the submodule to its remote's newest commit.** It runs `git submodule update --init --remote paper` and prints the submodule's status. The new commit pointer is left unstaged for Joon to commit. A README paragraph with the same command was the alternative that Joon named, and a recipe is the one place for a command in this repository.
 6. **A commit is Claude's by its author or by its trailer.** `check_changes.py` read the author email only, so a session in Joon's local clone, which commits under his identity, would have counted as a review. It now also reads the `Co-Authored-By` trailer, as `sandbox` does. `CLAUDE.md`, the implementer agent and the document conventions state the rule. Undone by reverting `review_commits`.
 7. **Paper records and experiment reports become document types.** `docs/papers/<paper>.md` ties each figure, equation, parameter and number of a draft to the code, and `docs/experiments/<date>-<slug>.md` answers one question with runs. The forms are `sandbox`'s, and `check_docs.py` holds their statuses and headings. No record is written here: the first paper record comes with the first manuscript number, in S1. `sandbox`'s dataset records are not adopted, since Joon chose the two types above.
@@ -75,3 +75,5 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 | `tests/test_experiment.py` — `TINY_RUN` states the `uniform` sampler, which two tests had read from the default of `configs/train.yaml` | Confirmed | None |
 | `docs/changes/2026-12-05-integration.md` — status `merged`, so that the rounds check skips it | Confirmed | None |
 | `docs/changes/2026-12-05-sandbox-sync.md` — this document | Confirmed | None |
+
+2026-12-05: Joon confirmed decision 4 of *Design* in his review commit `3fc18c0`, and the marker on it was removed when the branch merged.

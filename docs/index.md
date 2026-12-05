@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-11-25
+updated: 2026-12-05
 ---
 
 # `deep_isochron` documentation — index
@@ -115,9 +115,11 @@ No ADR is superseded.
 | `manuscript-plan` | [`2026-12-03-manuscript-plan.md`](changes/2026-12-03-manuscript-plan.md) |
 | `integration` | [`2026-12-05-integration.md`](changes/2026-12-05-integration.md) |
 | `sandbox-sync` | [`2026-12-05-sandbox-sync.md`](changes/2026-12-05-sandbox-sync.md) |
+| `test-scope` | [`2026-12-05-test-scope.md`](changes/2026-12-05-test-scope.md) |
 
 ## Plans (`plans/`) — the handoff of each implementation round, frozen when committed
 
 | Branch | Document |
 |---|---|
 | `conventions-sync` | [`2026-11-25-conventions-sync.md`](plans/2026-11-25-conventions-sync.md) |
+| `test-scope` | [`2026-12-05-test-scope.md`](plans/2026-12-05-test-scope.md) |

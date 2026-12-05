@@ -28,8 +28,8 @@ Joon set this order on 2026-12-05.
 
 | # | Branch | What it does | State |
 |---|---|---|---|
-| 1 | `sandbox-sync` | The conventions of the `sandbox` repository, this rewrite of the roadmap, the basin of `BautinNormalForm` for $-1 < b < 0$, and the `just paper` recipe | current |
-| 2 | `test-scope` | A rule for what a test is for, settled in a grilling round, and the whole suite slimmed against it. The plotting rows of theme T1 below are resolved here | next |
+| 1 | `sandbox-sync` | The conventions of the `sandbox` repository, this rewrite of the roadmap, the basin of `BautinNormalForm` for $-1 < b < 0$, and the `just paper` recipe | merged on 2026-12-05 |
+| 2 | `test-scope` | A rule for what a test is for, settled on 2026-12-05 and planned in [`plans/2026-12-05-test-scope.md`](plans/2026-12-05-test-scope.md), and the whole suite slimmed against it. The plotting rows of theme T1 below are resolved here | current |
 | 3 | `plotting-shared` | The plotting functions that the manuscript figures will use, one function for each job (theme T2) | after `test-scope` |
 | 4 | The manuscript plan | S1 to S7 below. S1 can start once `test-scope` has merged, alongside `plotting-shared` | after `test-scope` |
 

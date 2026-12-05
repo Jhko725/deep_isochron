@@ -1,0 +1,52 @@
+---
+type: change
+status: in-progress
+updated: 2026-12-05
+sources:
+  - "[The handoff of the round](../plans/2026-12-05-test-scope.md)"
+---
+
+# `test-scope`
+
+## Summary
+
+The branch writes down what a test in `deep_isochron` is for, and slims the suite against that rule. Joon set the rule on 2026-12-05, after a survey of the suite at `3fc18c0` found 368 test functions in 28 files and 9,706 lines. Of those, 65 plotting tests took a fifth of the run time, and 40 tests asserted only that an exception is raised.
+
+The work follows the committed [plan](../plans/2026-12-05-test-scope.md). The counts after the slimming are written here when the last unit has run.
+
+## Design
+
+No decision here meets the test for an ADR: each is a rule that a later round changes by editing one section. The plan's section 10 lists the fifteen decisions with their reasons, and this section is completed from it in the documents unit.
+
+The plan carries six assumptions that Joon has not decided. Each is acted on as written and is marked here until he confirms it.
+
+1. The exceptions for private imports are entries of a dictionary `PRIVATE_IMPORTS` in `tests/helpers.py`, name to reason. **[unconfirmed]**
+2. The numerical files that Joon reviews before any deletion are the fifteen files of the plan's unit 6. The other thirteen files are slimmed without waiting for him. **[unconfirmed]**
+3. A test that only checks a shape or that a call returns is deleted in the thirteen other files like the tests of raises, of figures and of third parties. **[unconfirmed]**
+4. The verdict table is the Project document `claude/test-scope-verdicts-2026-12-05.md`, with a column for Joon's reply, and it is not committed. **[unconfirmed]**
+5. The smoke test of an animation saves a GIF at the smallest frame count that the function accepts and asserts nothing about the file. **[unconfirmed]**
+6. Coverage is measured with `pytest-cov` through `uv run --with pytest-cov`, so no dependency is declared and `uv.lock` does not change. **[unconfirmed]**
+
+## Bugs fixed
+
+None so far.
+
+## Tests
+
+The baseline is the plan's section 7, measured by the planning session at `3fc18c0` in a cloud session with a cold compilation cache: `uv run pytest tests -n auto -m "not slow" --hypothesis-profile=dev` gave 748 passed, 12 skipped and 1 xfailed in 627 s. The implementing session's own counts are added as each unit runs.
+
+## Open issues
+
+- **The suite is not slimmed yet.** The rule text, the reviewer and the verdicts come first, and Joon reviews the verdicts of the fifteen numerical files before any of those files changes.
+
+## Review notes
+
+### Round 1: from `3fc18c0`
+
+| Change | Thoughts | Modifications |
+|---|---|---|
+| `docs/plans/2026-12-05-test-scope.md` — new: the handoff of the round, verbatim under a frontmatter block | | |
+| `docs/changes/2026-12-05-sandbox-sync.md` — status `merged`, the marker on decision 4 removed, and one dated line saying that Joon confirmed it in `3fc18c0` | | |
+| `docs/changes/2026-12-05-test-scope.md` — this document | | |
+| `docs/index.md` — the rows of this document and of the plan | | |
+| `docs/roadmap.md` — in the table of branches, `sandbox-sync` is merged and `test-scope` is current and links its plan | | |
