@@ -61,6 +61,10 @@ test-slow profile="dev":
 test-auto scope="quick":
     uv run pytest -q -n auto -m "{{ if scope == "full" { "auto" } else { "auto and not slow" } }}"
 
+# The test index that the test-reviewer agent reads: one line per test of the suite
+test-index:
+    uv run python scripts/checks/list_tests.py
+
 # End to end: generate a tiny Bautin dataset, train 20 steps, reopen the run
 smoke:
     uv run python scripts/generate_data.py --config-name bautin \

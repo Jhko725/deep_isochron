@@ -42,6 +42,11 @@ flags anything.
 
 `markdown.py` is the Markdown reader that the document checks share.
 
+`list_tests.py` is not a check: it flags nothing and always exits 0. It prints the test
+index, one line per test function of `tests/test_*.py` with its kinds, its length and
+the first sentence of its docstring, for the `test-reviewer` agent; `just test-index`
+runs it.
+
 ## `docs/` — generated documents
 
 `generate_references.py` writes `docs/references.md` from `docs/references.bib`; `just

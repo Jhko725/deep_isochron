@@ -1,10 +1,11 @@
 # Adapted from Jhko725/UniversalForceReconstruction tests/test_checks.py at b9e4cc3.
-"""Directed tests of the pure functions of ``scripts/checks/check_handoff.py`` and
-``scripts/docs/generate_references.py``.
+"""Directed tests of the pure functions of ``scripts/checks/check_handoff.py``,
+``scripts/checks/list_tests.py`` and ``scripts/docs/generate_references.py``.
 
 The handoff script reads a handoff document and checks it against git, ``just`` and
 pytest; these tests cover only the parts that read text, so they need no repository
-state. The generator's tests render BibTeX strings written in the test.
+state. The index's test reads a test file written in the test. The generator's tests
+render BibTeX strings written in the test.
 """
 
 import importlib.util
@@ -13,6 +14,7 @@ from pathlib import Path
 from types import ModuleType
 
 import check_handoff
+import list_tests
 import markdown
 import pytest
 
@@ -79,6 +81,29 @@ def test_path_findings_flag_a_missing_file_and_a_line_past_the_end() -> None:
     ]
     assert len(check_handoff.path_findings(ref, 5)) == 1
     assert check_handoff.path_findings(ref, 9) == []
+
+
+def test_index_lists_a_test_with_its_kinds_and_first_sentence(tmp_path: Path) -> None:
+    """A `@given` test whose body uses `pytest.raises` is listed with both kinds and the
+    first sentence of its docstring."""
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_x.py").write_text(
+        """from hypothesis import given, strategies as st
+import pytest
+
+
+@given(st.integers())
+def test_y(n):
+    \"\"\"The first sentence. The second sentence.\"\"\"
+    with pytest.raises(ValueError):
+        int("x")
+""",
+        encoding="utf-8",
+    )
+    assert [list_tests.format_entry(e) for e in list_tests.index(tmp_path)] == [
+        "tests/test_x.py::test_y\tgiven,raises\t5\tThe first sentence."
+    ]
 
 
 @pytest.fixture(scope="module")

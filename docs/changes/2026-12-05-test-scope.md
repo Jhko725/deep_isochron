@@ -52,3 +52,9 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 | `docs/roadmap.md` — in the table of branches, `sandbox-sync` is merged and `test-scope` is current and links its plan | | |
 | `.claude/rules/python.md` — the section *Tests*: the rule in its imperative form, from the plan's section 5.1 | | |
 | `docs/coding-standards.md` — the section *Tests* after *Tiers and commands*: the three conditions and what they mean here, from the plan's section 5.2 | | |
+| `scripts/checks/list_tests.py` — new: prints the test index, one line per test function with its kinds, its length and the first sentence of its docstring | | |
+| `justfile` — the recipe `test-index`, which runs `list_tests.py` | | |
+| `.claude/agents/test-reviewer.md` — new: the reviewer agent, verbatim from the plan's section 5.3 | | |
+| `tests/test_checks.py` — one test of the index on a test file written in `tmp_path` | | |
+| `scripts/README.md` — a paragraph after the `checks/` table on `list_tests.py`, which is not a check | | |
+| `docs/architecture.md` — `list_tests.py` in the `scripts/checks/` tree | | |
