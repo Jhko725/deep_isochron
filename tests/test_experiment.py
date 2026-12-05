@@ -172,7 +172,9 @@ def test_train_writes_a_run_and_load_model_reads_it_back(data_dir, tmp_path):
 
 def test_validation_split_follows_the_mixed_sampler(data_dir, tmp_path):
     """``validation.t_split`` null: no split for uniform sampling, the sampler's own
-    boundary for ``mixed``; an explicit value wins; the run logs the split metrics."""
+    boundary for ``mixed``; an explicit value wins. A run with the mixed sampler and no
+    explicit split logs the split metrics: it is the quick tier's one run of the mixed
+    sampler, which `configs/train.yaml` ships as its default."""
     from deep_isochron.experiment import validation_t_split
 
     source = build_source(tiny(data_dir).data)
@@ -185,7 +187,8 @@ def test_validation_split_follows_the_mixed_sampler(data_dir, tmp_path):
     assert validation_t_split(explicit, source) == 2.5
     log_run = tiny(
         data_dir,
-        "validation.t_split=2.0",
+        "windows.sampling.kind=mixed",
+        "windows.sampling.split_idx=30",
         "checkpoint.metric=val/mse_early",
         "num_steps=2",
         "eval_every=2",
