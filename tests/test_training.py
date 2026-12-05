@@ -33,11 +33,7 @@ from deep_isochron.data import (
     validation_windows,
     windows,
 )
-from deep_isochron.model import (
-    ConjugateLatentDynamics,
-    PhaseAmplitudeAutoencoder,
-    PhaseAmplitudeLatentDynamics,
-)
+from deep_isochron.model import ConjugateLatentDynamics
 from deep_isochron.model.invertible import BiLipschitzLinear
 from deep_isochron.systems import BautinNormalForm
 from deep_isochron.training import (
@@ -75,7 +71,7 @@ from deep_isochron.training.losses import (
 from deep_isochron.training.trainer import check_batch_dtype
 from deep_isochron.utils.numerics import wrap_phase
 
-from tests.helpers import assert_close, TOL
+from tests.helpers import assert_close, exact_autoencoder, TOL
 
 
 # ----------------------------------------------------------------------- fixtures --
@@ -122,28 +118,6 @@ def linear_model(key=jax.random.key(0)):
     return LinearModel(
         0.1 * jax.random.normal(kw, (2, 2)), 0.1 * jax.random.normal(kb, (2,))
     )
-
-
-def _exact_autoencoder(nf):
-    """A `PhaseAmplitudeAutoencoder` whose encoder and decoder are `nf`'s exact
-    phase–amplitude chart ``(cos 2πΘ, sin 2πΘ, Ψ)``, with the phase ``Θ`` in turns,
-    and whose latent dynamics carry `nf`'s Floquet exponent and the rate of the encoded
-    angle ``2πΘ``, which is ``2π/T = |ω₁|`` whichever way the form turns."""
-
-    def encode(u):
-        phase, psi = nf.to_phase_amplitude(u)
-        angle = 2 * jnp.pi * phase
-        return jnp.stack((jnp.cos(angle), jnp.sin(angle), psi))
-
-    def decode(y):
-        phase = jnp.arctan2(y[1], y[0]) / (2 * jnp.pi)
-        return nf.from_phase_amplitude(jnp.stack((phase, y[2])))
-
-    dyn = PhaseAmplitudeLatentDynamics(
-        float(jnp.abs(nf.omega())), float(nf.floquet_exponent())
-    )
-    model = PhaseAmplitudeAutoencoder(2, dyn, mlp_width=2, key=jax.random.key(0))
-    return eqx.tree_at(lambda m: (m.encoder, m.decoder), model, (encode, decode))
 
 
 NF = BautinNormalForm(1.0, 0.5, 2.0, 0.7)
@@ -393,7 +367,7 @@ def test_evaluation_on_exact_models_is_exact():
     assert out["jac/sv_min"] == pytest.approx(1.0) == out["jac/sv_max"]
     assert out["phase/circ_std"] < 1e-6 and out["amplitude/corr"] > 1 - 1e-9
 
-    out = evaluator(_exact_autoencoder(NF))
+    out = evaluator(exact_autoencoder(NF))
     assert out["val/mse"] < TOL["vector_roundtrip"]
     assert out["period"] == pytest.approx(float(NF.period()))
     assert out["phase/circ_std"] < 1e-6 and out["amplitude/corr"] > 1 - 1e-9
@@ -477,7 +451,7 @@ def test_latent_extent_reports_where_the_data_are_sent():
     assert shrink < 0.6
     assert out2["latent/r_min"] == pytest.approx(radii.min() * shrink, rel=1e-6)
     assert out2["latent/amp_min"] < out["latent/amp_min"]
-    ae = Evaluator(batches)(_exact_autoencoder(NF))
+    ae = Evaluator(batches)(exact_autoencoder(NF))
     assert "latent/r_min" not in ae and ae["latent/nonfinite"] == 0.0
 
     # the intended source: a finite, deterministic dataset, re-iterated each call

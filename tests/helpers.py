@@ -1,7 +1,7 @@
 """Shared test helpers: the named tolerances ``TOL``, solver configurations
 ``SOLVERS`` and isochron settings ``ISOCHRON_SETTINGS``, the coworker's stored
 FitzHugh–Nagumo isochrons, a foliation of Hopf's cycle built by hand, jitted checkers
-for the bijection laws, and an optimizer step along a random direction."""
+for the bijection laws, and the exact phase autoencoder of a normal form."""
 
 import logging
 import re
@@ -12,7 +12,6 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-import optax
 from deep_isochron.analysis.ode import (
     find_limit_cycle,
     Isochron,
@@ -22,14 +21,16 @@ from deep_isochron.analysis.ode import (
     LimitCycle,
     reanchor,
 )
+from deep_isochron.model import PhaseAmplitudeAutoencoder, PhaseAmplitudeLatentDynamics
 from deep_isochron.systems import FitzhughNagumo, SolverConfig
 from deep_isochron.systems.normal_forms import (
+    AbstractNormalForm,
     BautinNormalForm,
     HopfNormalForm,
     WinfreeNormalForm,
 )
 from deep_isochron.utils.numerics import wrap_phase
-from jaxtyping import Float
+from jaxtyping import Array, Float
 
 
 # Tolerances (float64 throughout). Every tolerance in the suite is an entry here, used
@@ -305,36 +306,38 @@ def assert_close(actual, desired, *, rtol=None, atol=None, msg=""):
     )
 
 
-def adam_step[M: eqx.Module](module: M, key: jax.Array, lr: float = 1.0) -> M:
-    """One Adam step on `module` along a random direction for every trainable leaf.
-
-    A random direction is the stronger test for parameter validity: the constrained
-    set must be preserved for any update an optimizer might take, not only for the
-    gradient of one loss. ``test_true_gradient_step_decreases_loss`` covers the
-    plumbing, that gradients flow through ``constrain``.
+def exact_autoencoder(normal_form: AbstractNormalForm) -> PhaseAmplitudeAutoencoder:
+    """A `PhaseAmplitudeAutoencoder` that is exact for `normal_form`: its encoder is the
+    phase–amplitude chart ``u ↦ (cos 2πΘ, sin 2πΘ, Ψ)``, with the phase ``Θ`` in turns,
+    its decoder is the chart's inverse, and its latent dynamics rotate the encoded
+    angle ``2πΘ`` at ``2π/T = |ω₁|`` and decay at the Floquet exponent ``κ``. The angle
+    advances at ``|ω₁|`` whichever way the form turns, since ``Θ`` increases with time.
+    The two MLPs are replaced by the chart through ``eqx.tree_at``.
 
     **Arguments:**
 
-    - `module`: The module to step.
-    - `key`: The PRNG key for the direction.
-    - `lr`: The Adam learning rate.
+    - `normal_form`: The normal form whose chart the model carries.
 
     **Returns:**
 
-    The stepped module.
+    The exact autoencoder.
     """
-    params, static = eqx.partition(module, eqx.is_inexact_array)
-    leaves, treedef = jax.tree.flatten(params)
-    grads = jax.tree.unflatten(
-        treedef,
-        [
-            jax.random.normal(k, l.shape, l.dtype)
-            for k, l in zip(jax.random.split(key, len(leaves)), leaves)
-        ],
+
+    def encode(u: Float[Array, " 2"]) -> Float[Array, " 3"]:
+        phase, psi = normal_form.to_phase_amplitude(u)
+        angle = 2 * jnp.pi * phase
+        return jnp.stack((jnp.cos(angle), jnp.sin(angle), psi))
+
+    def decode(y: Float[Array, " 3"]) -> Float[Array, " 2"]:
+        phase = jnp.arctan2(y[1], y[0]) / (2 * jnp.pi)
+        return normal_form.from_phase_amplitude(jnp.stack((phase, y[2])))
+
+    dynamics = PhaseAmplitudeLatentDynamics(
+        omega=float(jnp.abs(normal_form.omega())),
+        kappa=float(normal_form.floquet_exponent()),
     )
-    opt = optax.adam(lr)
-    updates, _ = opt.update(grads, opt.init(params), params)
-    return eqx.combine(eqx.apply_updates(params, updates), static)
+    model = PhaseAmplitudeAutoencoder(2, dynamics, mlp_width=2, key=jax.random.key(0))
+    return eqx.tree_at(lambda m: (m.encoder, m.decoder), model, (encode, decode))
 
 
 HAND_FOLIATION_FORM = HopfNormalForm(1.3, 1.5, 1.5)

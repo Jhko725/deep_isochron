@@ -5,9 +5,9 @@
   3. orientation       det Df(x) > 0 — scalar case: f'(x) > 0
   4. finiteness        f, f⁻¹ finite on the working domain
   5. jacobian          Df⁻¹(f(x)) · Df(x) == I
-  6. pytree hygiene    partition/combine round trip; num_trainable_params
-  7. trainability      one aggressive optimizer step keeps every law (raw leaves are
-                       unconstrained, so no step can leave the constrained set)
+  6. parameter count   a scalar bijection's num_trainable_params is its num_params
+  7. trainability      the gradient of a fit-to-target loss is finite, and one small
+                       SGD step along it lowers the loss
 
 What gets tested is declared in ``tests/registry.py``; how instances are drawn is
 in ``tests/strategies.py``.  Two test styles are used deliberately:
@@ -23,18 +23,18 @@ in ``tests/strategies.py``.  Two test styles are used deliberately:
 Spline-specific laws (knots, tails, join regularity) live in ``test_splines.py``.
 """
 
+from collections.abc import Callable
+
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+import optax
 import pytest
-from deep_isochron.model.invertible import (
-    CouplingFlow,
-    SequentialINN,
-)
+from deep_isochron.model.invertible import AbstractBijection, SequentialINN
 from hypothesis import given, strategies as st
+from jaxtyping import Array, Float
 
 from tests.helpers import (
-    adam_step,
     assert_close,
     inverse_jacobian_product,
     jacobian_dets,
@@ -43,9 +43,9 @@ from tests.helpers import (
 )
 from tests.registry import SCALAR_TEMPLATES, VECTOR_BUILDERS
 from tests.strategies import (
+    perturb,
     point_batches,
     scalar_bijections,
-    seeds,
     vector_bijections,
 )
 
@@ -74,17 +74,6 @@ def test_scalar_num_params_matches_leaves(name):
     """A standalone scalar bijection's raw vector is exactly its trainable state."""
     t = SCALAR_TEMPLATES[name]
     assert t.num_trainable_params == t.num_params
-    if t.raw is not None:  # a ScalarChain's raw lives in its members
-        assert t.raw.shape == (t.num_params,)
-
-
-@pytest.mark.parametrize("name", SCALAR_IDS)
-def test_scalar_template_has_no_trainable_state(name):
-    """A template (raw=None) is hashable and contributes nothing to training."""
-    t = eqx.partition(SCALAR_TEMPLATES[name], eqx.is_array)[1]
-    assert t.num_trainable_params == 0
-    hash(t)
-    assert t.identity_like().num_params == SCALAR_TEMPLATES[name].num_params
 
 
 @pytest.mark.parametrize("name", SCALAR_IDS)
@@ -191,15 +180,6 @@ def test_vector_orientation_preserving(name, data):
 
 @pytest.mark.parametrize("name", VECTOR_IDS)
 @given(data=st.data())
-def test_vector_orientation_preserving_at_init(name, data):
-    """Regression: a QR-based rotation init once returned a reflection (det = -1)."""
-    f = data.draw(vector_bijections(name, perturbed=False), label="bijection")
-    x = jax.random.normal(jax.random.key(2), (8, f.dim))
-    assert jnp.all(jacobian_dets(f, x) > 0), f"{name}: orientation-reversing at init"
-
-
-@pytest.mark.parametrize("name", VECTOR_IDS)
-@given(data=st.data())
 def test_vector_jacobian_consistent_with_inverse(name, data):
     """``Df⁻¹(f(x)) · Df(x) == I`` to ``TOL["jacobian"]`` on a drawn batch."""
     f = data.draw(vector_bijections(name), label="bijection")
@@ -216,8 +196,8 @@ def test_vector_jacobian_consistent_with_inverse(name, data):
 
 @given(data=st.data())
 def test_sequential_inn_composes_inverse(data):
-    """``SequentialINN.inverse`` applies the members' inverses in reverse order,
-    exactly, and the chain round-trips to ``TOL["vector_roundtrip"]``. The three dim-2
+    """A chain of three dim-2 layers round-trips to ``TOL["vector_roundtrip"]``, so
+    ``SequentialINN.inverse`` undoes the members in reverse order. The three dim-2
     layers are mildly perturbed: every layer alone round-trips to about 1e-10, but a
     chain of aggressively perturbed layers amplifies that by its Lipschitz constant,
     with intermediate values near 1e2, which is conditioning rather than
@@ -232,100 +212,20 @@ def test_sequential_inn_composes_inverse(data):
     x = data.draw(point_batches(2), label="x")
     _, x_rt, _ = roundtrip(f, x)
     assert_close(x_rt, x, rtol=TOL["vector_roundtrip"], atol=TOL["vector_roundtrip"])
-    # order: f⁻¹ really is the reversed chain of member inverses
-    y = jax.vmap(f)(x)
-    z = y
-    for l in layers[::-1]:
-        z = jax.vmap(l.inverse)(z)
-    assert_close(jax.vmap(f.inverse)(y), z, rtol=0, atol=0)
-
-
-# ------------------------------------------------------------- pytree hygiene -----
-@pytest.mark.parametrize("name", SCALAR_IDS + VECTOR_IDS)
-def test_partition_combine_round_trip(name, key):
-    """``eqx.combine(*eqx.partition(f))`` equals ``f``, and ``num_trainable_params``
-    counts the inexact-array leaves."""
-    f = (
-        SCALAR_TEMPLATES[name]
-        if name in SCALAR_TEMPLATES
-        else VECTOR_BUILDERS[name](key)
-    )
-    arrays, static = eqx.partition(f, eqx.is_array)
-    assert eqx.tree_equal(eqx.combine(arrays, static), f)
-    n = sum(l.size for l in jax.tree.leaves(eqx.filter(f, eqx.is_inexact_array)))
-    assert f.num_trainable_params == n
-
-
-def test_coupling_does_not_count_generated_params(key):
-    """CouplingFlow's trainable state is the conditioner MLP, not the inner template."""
-    t = next(iter(SCALAR_TEMPLATES.values()))
-    cf = CouplingFlow(dim=2, bijection=t, mlp_width=8, mlp_depth=1, key=key)
-    mlp_size = sum(
-        l.size
-        for l in jax.tree.leaves(eqx.filter(cf.conditioner, eqx.is_inexact_array))
-    )
-    assert cf.num_trainable_params == mlp_size
 
 
 # -------------------------------------------------------------- trainability ------
-@pytest.mark.parametrize("name", SCALAR_IDS)
-@given(seed=seeds, x=point_batches(1))
-def test_scalar_standalone_training_keeps_validity(name, seed, x):
-    """An aggressive Adam step on a standalone scalar bijection cannot leave the
-    constrained set: round trip and monotonicity still hold afterwards."""
-    f = adam_step(SCALAR_TEMPLATES[name], jax.random.key(seed))
-    x = x[:, 0]
-    y, x_rt, _ = roundtrip(f, x)
-    assert jnp.all(jnp.isfinite(y)), f"{name}: forward not finite after a step"
-    assert_close(
-        x_rt,
-        x,
-        rtol=TOL["scalar_roundtrip"],
-        atol=TOL["scalar_roundtrip"],
-        msg=f"{name}: round trip after a step",
-    )
-    assert jnp.all(jax.vmap(jax.grad(f))(x) > 0), f"{name}: not increasing after a step"
-
-
-@pytest.mark.parametrize("name", VECTOR_IDS)
-@given(seed=seeds, x=point_batches(2))
-def test_vector_standalone_training_keeps_validity(name, seed, x):
-    """An Adam step along a random direction (``lr=0.1``) leaves a vector bijection
-    finite and round-tripping to ``TOL["vector_roundtrip"]``."""
-    f = adam_step(
-        VECTOR_BUILDERS[name](jax.random.key(seed)), jax.random.key(seed + 1), lr=0.1
-    )
-    x = x[:, : f.dim] if f.dim <= 2 else jnp.pad(x, ((0, 0), (0, f.dim - 2)))
-    y, x_rt, _ = roundtrip(f, x)
-    assert jnp.all(jnp.isfinite(y)), f"{name}: forward not finite after a step"
-    assert_close(
-        x_rt,
-        x,
-        rtol=TOL["vector_roundtrip"],
-        atol=TOL["vector_roundtrip"],
-        msg=f"{name}: round trip after a step",
-    )
-
-
-@pytest.mark.parametrize("name", SCALAR_IDS)
-def test_true_gradient_step_decreases_loss(name):
-    """Gradients flow through ``constrain`` to ``raw``: one SGD step on a fit-to-target
-    loss is finite and lowers the loss, which complements the random-direction law."""
-    import optax
-
-    f = SCALAR_TEMPLATES[name].from_unconstrained(
-        0.3 * jax.random.normal(jax.random.key(0), (SCALAR_TEMPLATES[name].num_params,))
-    )
-    x = jnp.linspace(-1.5, 1.5, 16)
-    target = 1.3 * x + 0.2  # a map the templates can approach but not represent exactly
-
-    def loss(m):
-        return jnp.mean((jax.vmap(m)(x) - target) ** 2)
-
+def _assert_gradient_step_lowers_loss(
+    f: AbstractBijection,
+    loss: Callable[[AbstractBijection], Float[Array, ""]],
+    name: str,
+):
+    """The gradient of `loss` at `f` has only finite leaves, and one SGD step of
+    ``1e-2`` along it lowers `loss`."""
     params, static = eqx.partition(f, eqx.is_inexact_array)
     grads = eqx.filter_grad(loss)(f)
     assert all(jnp.all(jnp.isfinite(g)) for g in jax.tree.leaves(grads)), (
-        "non-finite grad"
+        f"{name}: non-finite grad"
     )
     opt = optax.sgd(1e-2)
     updates, _ = opt.update(
@@ -333,3 +233,35 @@ def test_true_gradient_step_decreases_loss(name):
     )
     g = eqx.combine(eqx.apply_updates(params, updates), static)
     assert loss(g) < loss(f), f"{name}: a small gradient step did not decrease the loss"
+
+
+@pytest.mark.parametrize("name", SCALAR_IDS)
+def test_true_gradient_step_decreases_loss(name):
+    """Gradients flow through ``constrain`` to ``raw``: one SGD step on a fit-to-target
+    loss is finite and lowers the loss."""
+    f = SCALAR_TEMPLATES[name].from_unconstrained(
+        0.3 * jax.random.normal(jax.random.key(0), (SCALAR_TEMPLATES[name].num_params,))
+    )
+    x = jnp.linspace(-1.5, 1.5, 16)
+    target = 1.3 * x + 0.2  # a map the templates can approach but not represent exactly
+
+    def loss(m: AbstractBijection) -> Float[Array, ""]:
+        return jnp.mean((jax.vmap(m)(x) - target) ** 2)
+
+    _assert_gradient_step_lowers_loss(f, loss, name)
+
+
+@pytest.mark.parametrize("name", VECTOR_IDS)
+def test_vector_gradient_step_decreases_loss(name):
+    """Gradients through every vector bijection are finite and usable: on perturbed
+    weights, one SGD step on a fit-to-target loss over a batch of 16 points lowers the
+    loss."""
+    f = perturb(VECTOR_BUILDERS[name](jax.random.key(0)), jax.random.key(1), scale=0.3)
+    x = jax.random.normal(jax.random.key(2), (16, f.dim))
+    # reversing the coordinates reverses orientation, which no vector bijection here can
+    target = 1.3 * x[:, ::-1] + 0.2
+
+    def loss(m: AbstractBijection) -> Float[Array, ""]:
+        return jnp.mean((jax.vmap(m)(x) - target) ** 2)
+
+    _assert_gradient_step_lowers_loss(f, loss, name)

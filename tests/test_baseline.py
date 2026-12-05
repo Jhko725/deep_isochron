@@ -37,43 +37,7 @@ from deep_isochron.training.losses import (
 )
 from hypothesis import given, settings, strategies as st
 
-from tests.helpers import assert_close, TOL
-
-
-def _chart(nf):
-    """The exact encoder ``u ↦ (cos 2πΘ, sin 2πΘ, Ψ)`` of a normal form, with the phase
-    ``Θ`` in turns."""
-
-    def encode(u):
-        phase, psi = nf.to_phase_amplitude(u)
-        angle = 2 * jnp.pi * phase
-        return jnp.stack((jnp.cos(angle), jnp.sin(angle), psi))
-
-    return encode
-
-
-def _exact_dynamics(nf):
-    """The latent flow that `_chart` conjugates `nf` to: the encoded angle ``2πΘ``
-    advances at ``2π/T = |ω₁|`` whichever way the form turns, since ``Θ`` increases
-    with time, and ``Ψ`` decays at ``κ``."""
-    return PhaseAmplitudeLatentDynamics(
-        omega=float(jnp.abs(nf.omega())), kappa=float(nf.floquet_exponent())
-    )
-
-
-def _exact_autoencoder(nf, dynamics=None):
-    """A ``PhaseAmplitudeAutoencoder`` whose encoder/decoder are the exact chart of
-    ``nf``
-    and its inverse (``eqx.tree_at`` on the MLP fields)."""
-
-    def decode(y):
-        phase = jnp.arctan2(y[1], y[0]) / (2 * jnp.pi)
-        return nf.from_phase_amplitude(jnp.stack((phase, y[2])))
-
-    model = PhaseAmplitudeAutoencoder(
-        2, dynamics or _exact_dynamics(nf), mlp_width=2, key=jax.random.key(0)
-    )
-    return eqx.tree_at(lambda m: (m.encoder, m.decoder), model, (_chart(nf), decode))
+from tests.helpers import assert_close, exact_autoencoder, TOL
 
 
 normal_forms = st.one_of(
@@ -135,10 +99,11 @@ def test_exact_chart_conjugates_the_normal_form_to_the_latent_flow(nf, r, theta)
     u0 = jnp.array([r * jnp.cos(theta), r * jnp.sin(theta)])
     ts = jnp.linspace(0.0, 1.5, 7)
     ys = nf.flow(ts, u0, integration="closed_form").ys
-    chart = _chart(nf)
+    model = exact_autoencoder(nf)
+    chart = model.encoder
     assert_close(
         jax.vmap(chart)(ys),
-        _exact_dynamics(nf)(ts, chart(u0)),
+        model.latent_dynamics(ts, chart(u0)),
         rtol=TOL["scalar_roundtrip"],
         atol=TOL["scalar_roundtrip"],
     )
@@ -172,7 +137,7 @@ def test_loss_vanishes_on_the_exact_chart():
     losses are zero; only the center-of-mass term is left, and it is reported in
     ``[0, 1]``."""
     nf = HopfNormalForm(1.0, 2.0, 0.5)
-    model = _exact_autoencoder(nf)
+    model = exact_autoencoder(nf)
     batch = _window_batch(nf)
     total, aux = PhaseAutoencoderLoss()(model, batch)
     for name in ("recon", "pha", "amp"):
@@ -185,8 +150,9 @@ def test_loss_detects_a_wrong_latent_frequency_in_pha_only():
     """A wrong ω shows up in ``pha`` only, since the decay is still right."""
     nf = HopfNormalForm(1.0, 2.0, 0.5)
     batch = _window_batch(nf)
-    wrong = _exact_autoencoder(
-        nf,
+    wrong = eqx.tree_at(
+        lambda m: m.latent_dynamics,
+        exact_autoencoder(nf),
         PhaseAmplitudeLatentDynamics(
             float(nf.omega()) + 0.5, float(nf.floquet_exponent())
         ),

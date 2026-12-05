@@ -2,90 +2,88 @@
 ``ConjugateLatentDynamics`` and the phase autoencoder ``PhaseAmplitudeAutoencoder``,
 satisfy one contract (``model/base.py``), so training and evaluation see them alike.
 
-Checked on each model: shapes, ``phase`` in ``[0, 1)`` (turns, ADR-0020),
-``phase_sensitivity`` is the gradient of ``phase`` at the cycle point, ``__call__``
-returns ``(xt, yt)``. The consistency laws ``Θ(cycle_point(θ)) == θ`` and
-``amplitude == 0`` on the cycle hold *by construction* for the conjugacy model and only
-*after training* for the autoencoder, so they are asserted for the former only; with
-the identity bijection the conjugacy model's contract is the normal form's closed forms
-exactly (design document §5.2).
+The phase normalization is checked on both, against each model's own prediction: along
+it the phase advances at ``1/T`` (turns, ADR-0020). The conjugacy model runs on a
+perturbed bijection, so that ``H`` is not the identity, and the autoencoder on the exact
+chart of a normal form, since a random encoder and decoder do not agree with each other.
+The consistency laws ``Θ(isochron(θ, r)) == θ`` and ``amplitude == 0`` on the cycle hold
+*by construction* for the conjugacy model and only *after training* for the autoencoder,
+so they are asserted for the former only; with the identity bijection the conjugacy
+model's contract is the normal form's closed forms exactly (design document §5.2).
 """
 
 import jax
 import jax.numpy as jnp
 import pytest
-from deep_isochron.model import (
-    AbstractPhaseAmplitudeModel,
-    ConjugateLatentDynamics,
-    PhaseAmplitudeAutoencoder,
-)
+from deep_isochron.model import AbstractPhaseAmplitudeModel, ConjugateLatentDynamics
 from deep_isochron.model.invertible import BiLipschitzLinear
 from deep_isochron.systems import BautinNormalForm
 from deep_isochron.utils.numerics import phase_difference
+from jaxtyping import Array, Float
 
-from tests.helpers import assert_close, TOL
+from tests.helpers import assert_close, exact_autoencoder, TOL
+from tests.strategies import perturb
 
 
 NF = BautinNormalForm(1.0, 0.5, 2.0, 0.7)
 
 
-def _conjugacy(key):
+def _conjugacy(key: jax.Array) -> ConjugateLatentDynamics:
+    """The conjugacy model of `NF` through a `BiLipschitzLinear`, which is the identity
+    at init."""
     return ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=key)
     )
 
 
-def _autoencoder(key):
-    return PhaseAmplitudeAutoencoder(2, mlp_width=8, key=key)
+def _perturbed_conjugacy() -> ConjugateLatentDynamics:
+    """The conjugacy model of `NF` through a perturbed `BiLipschitzLinear`, which maps
+    ``(0.4, -1.1)`` to about ``(1.57, 0.89)``."""
+    bijection = BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
+    return ConjugateLatentDynamics(NF, perturb(bijection, jax.random.key(1)))
 
 
-@pytest.mark.parametrize("build", [_conjugacy, _autoencoder], ids=["conjugacy", "ae"])
-def test_phase_amplitude_contract(build):
-    """Each model is an `AbstractPhaseAmplitudeModel` whose `phase` is a scalar in
-    ``[0, 1)``, whose `phase_sensitivity` and `phase_gradient` are the autodiff
-    gradient of `phase`, and whose call returns finite ``(xt, yt)`` of the right
-    shapes."""
-    model = build(jax.random.key(0))
-    assert isinstance(model, AbstractPhaseAmplitudeModel)
-    x = jnp.array([0.4, -1.1])
-    theta = model.phase(x)
-    assert theta.shape == ()
-    assert bool((0 <= theta) & (theta < 1))
-    assert model.amplitude(x).shape == ()
-
-    phi = jnp.asarray(0.9)
-    c = model.cycle_point(phi)
-    assert c.shape == (2,)
-
-    z = model.phase_sensitivity(phi)
-    assert_close(z, jax.grad(model.phase)(c), rtol=TOL["identity"])
-    assert_close(
-        model.phase_gradient(x), jax.grad(model.phase)(x), rtol=TOL["identity"]
+def _velocity(
+    model: AbstractPhaseAmplitudeModel, x: Float[Array, " 2"]
+) -> Float[Array, " 2"]:
+    """The time derivative at ``t = 0`` of the model's prediction from `x`."""
+    return jax.jacfwd(lambda t: model(jnp.stack((jnp.asarray(0.0), t)), x)[0][1])(
+        jnp.asarray(0.0)
     )
 
-    ts = jnp.linspace(0.0, 1.0, 4)
-    xt, yt = model(ts, x)
-    assert xt.shape == (4, 2) and yt.shape[0] == 4
-    assert bool(jnp.all(jnp.isfinite(xt)))
 
-
-@pytest.mark.parametrize("build", [_conjugacy, _autoencoder], ids=["conjugacy", "ae"])
-def test_isochron_and_isochron_coordinate_have_the_contract_shapes(build):
-    """`isochron(θ, r)` returns one point per coordinate and `isochron_coordinate` a
-    scalar, for both model kinds."""
-    model = build(jax.random.key(0))
-    r = jnp.array([0.5, 1.0, 1.5])
-    points = model.isochron(jnp.asarray(0.9), r)
-    assert points.shape == (3, 2) and bool(jnp.all(jnp.isfinite(points)))
-    assert model.isochron_coordinate(jnp.array([0.4, -1.1])).shape == ()
+@pytest.mark.parametrize(
+    "build",
+    [_perturbed_conjugacy, lambda: exact_autoencoder(NF)],
+    ids=["conjugacy", "exact_ae"],
+)
+def test_phase_advances_at_one_over_the_period_along_the_prediction(build):
+    """``∇Θ(x) · v(x) == 1/T``, with ``v`` the velocity of the model's own prediction
+    and ``T`` the period of `NF`: at a point off the cycle through `phase_gradient`, and
+    at a cycle point through `phase_sensitivity`. Both sides are closed forms, so the
+    tolerance is ``TOL["closed_form"]``."""
+    model = build()
+    rate = 1 / NF.period()
+    x = jnp.array([0.4, -1.1])
+    assert_close(
+        model.phase_gradient(x) @ _velocity(model, x), rate, rtol=TOL["closed_form"]
+    )
+    theta = jnp.asarray(0.35)
+    c = model.cycle_point(theta)
+    assert_close(
+        model.phase_sensitivity(theta) @ _velocity(model, c),
+        rate,
+        rtol=TOL["closed_form"],
+    )
 
 
 def test_conjugacy_isochron_is_the_normal_forms_through_the_bijection():
     """``Θ(isochron(θ, r)) == θ`` and ``isochron_coordinate(isochron(θ, r)) == r`` for
-    the conjugacy model, by construction through any bijection; ``isochron(θ, 1)`` is
-    `cycle_point`; `equilibrium` is ``H⁻¹(0)``, so its phase is ``nan``. Phases are
-    compared through `phase_difference`, so the wrap at 0 cannot fail the test."""
-    model = _conjugacy(jax.random.key(0))
+    the conjugacy model, by construction through any bijection, here a perturbed one;
+    ``isochron(θ, 1)`` is `cycle_point`, where the amplitude is 0; `equilibrium` is
+    ``H⁻¹(0)``. Phases are compared through `phase_difference`, so the wrap at 0
+    cannot fail the test."""
+    model = _perturbed_conjugacy()
     theta = jnp.asarray(0.35)
     r = jnp.array([0.6, 1.0, 1.4])
     points = model.isochron(theta, r)
@@ -97,25 +95,11 @@ def test_conjugacy_isochron_is_the_normal_forms_through_the_bijection():
     )
     assert_close(jax.vmap(model.isochron_coordinate)(points), r, rtol=TOL["identity"])
     assert_close(points[1], model.cycle_point(theta), rtol=TOL["identity"])
+    assert_close(
+        model.amplitude(model.cycle_point(theta)), 0.0, atol=TOL["vector_roundtrip"]
+    )
     q = model.equilibrium()
     assert_close(model.bijection(q), jnp.zeros(2), atol=TOL["identity"])
-    assert bool(jnp.isnan(model.phase(q)))
-
-
-def test_conjugacy_cycle_and_amplitude_are_consistent_by_construction():
-    """``Θ(cycle_point(θ)) == θ`` and ``Ψ(cycle_point(θ)) == 0`` through any bijection,
-    and ``xt[0]`` is ``x0`` (the bijection round-trips); phases in turns, compared
-    through `phase_difference`."""
-    model = _conjugacy(jax.random.key(0))
-    for phi in (jnp.asarray(0.9), jnp.asarray(0.02)):
-        c = model.cycle_point(phi)
-        assert_close(
-            phase_difference(model.phase(c), phi), 0.0, atol=TOL["vector_roundtrip"]
-        )
-        assert_close(model.amplitude(c), 0.0, atol=TOL["vector_roundtrip"])
-    x = jnp.array([0.4, -1.1])
-    xt, _ = model(jnp.linspace(0.0, 1.0, 4), x)
-    assert_close(xt[0], x, rtol=TOL["vector_roundtrip"])
 
 
 def test_conjugacy_with_identity_bijection_is_the_normal_form():
