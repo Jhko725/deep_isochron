@@ -129,3 +129,4 @@ No ADR is superseded.
 | Branch | Document |
 |---|---|
 | `test-scope` | [`2026-12-05-test-scope.md`](reviews/2026-12-05-test-scope.md) |
+| `test-scope`, second review | [`2026-12-05-test-scope-second.md`](reviews/2026-12-05-test-scope-second.md) |

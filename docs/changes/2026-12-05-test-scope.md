@@ -4,38 +4,107 @@ status: in-progress
 updated: 2026-12-05
 sources:
   - "[The handoff of the round](../plans/2026-12-05-test-scope.md)"
+  - "[The first test review](../reviews/2026-12-05-test-scope.md)"
+  - "[The second test review](../reviews/2026-12-05-test-scope-second.md)"
 ---
 
 # `test-scope`
 
 ## Summary
 
-The branch writes down what a test in `deep_isochron` is for, and slims the suite against that rule. Joon set the rule on 2026-12-05, after a survey of the suite at `3fc18c0` found 368 test functions in 28 files and 9,706 lines. Of those, 65 plotting tests took a fifth of the run time, and 40 tests asserted only that an exception is raised.
+The branch writes down what a test in `deep_isochron` is for, and slims the suite against that rule. Joon set the rule on 2026-12-05, after a survey of the suite at `3fc18c0` found 65 plotting tests that took a fifth of the run time and 40 tests that asserted only that an exception is raised.
 
-The work follows the committed [plan](../plans/2026-12-05-test-scope.md). The counts after the slimming are written here when the last unit has run.
+The suite went from 368 test functions to 312, and the Python files under `tests/` from 9,706 lines to 8,485. On one machine with a warm compilation cache, the quick tier at the `dev` profile takes 295 s, where the suite of `3fc18c0` takes 433 s. The two plotting files went from 65 tests to 39, and from 168 s to 23 s, measured when they held 40.
+
+The branch has four parts:
+
+1. **The rule.** `docs/coding-standards.md` § Tests states it, and `.claude/rules/python.md` has its imperative form for a session that writes a test.
+2. **The reviewer.** The agent `.claude/agents/test-reviewer.md` reads test files against the rule and returns one verdict per test, and `just test-index` prints the list of tests that it reads beside them. Its two runs are logged under `docs/reviews/`.
+3. **The slimming.** The verdicts were applied file by file. Joon reviewed every row of the fifteen numerical files before any of them changed.
+4. **The check.** `scripts/checks/check_tests.py` fails on a test that uses `pytest.raises` without `@pytest.mark.protects("<reason>")`, and on an import of a private name or from a private module of the package that `PRIVATE_IMPORTS` in `tests/helpers.py` does not list.
+
+The work follows the committed [plan](../plans/2026-12-05-test-scope.md). Nothing that the library computes changed. One file under `src/` changed: the `auto` package exports four names of its private module.
 
 ## Design
 
-No decision here meets the test for an ADR: each is a rule that a later round changes by editing one section. The plan's section 10 lists the fifteen decisions with their reasons, and this section is completed from it in the documents unit.
+No decision here meets the test for an ADR: each is a rule that a later round changes by editing one section, and each is undone by reverting its commit.
 
-The plan carries six assumptions that Joon has not decided. Each is acted on as written and is marked here until he confirms it.
-
-1. The exceptions for private imports are entries of a dictionary `PRIVATE_IMPORTS` in `tests/helpers.py`, name to reason. **[unconfirmed]**
-2. The numerical files that Joon reviews before any deletion are the fifteen files of the plan's unit 6. The other thirteen files are slimmed without waiting for him. **[unconfirmed]**
-3. A test that only checks a shape or that a call returns is deleted in the thirteen other files like the tests of raises, of figures and of third parties. **[unconfirmed]**
-4. The verdict table is the Project document `claude/test-scope-verdicts-2026-12-05.md`, with a column for Joon's reply, and it is not committed. **[unconfirmed]**
-5. The smoke test of an animation saves a GIF at the smallest frame count that the function accepts and asserts nothing about the file. **[unconfirmed]**
-6. Coverage is measured with `pytest-cov` through `uv run --with pytest-cov`, so no dependency is declared and `uv.lock` does not change. **[unconfirmed]**
+1. **A test stays when three things hold.** It pins something that this repository's code could get wrong, it asserts at a contract against an expected value from an independent source, and no other test pins the same thing. The rejected alternative keeps a list of forbidden patterns, which would have missed the tests that recompute their expected value the way the code does.
+2. **A raise is tested only when it protects a result.** A check of raise-only tests was rejected, because most new raise tests are added inside a test that also asserts other things. Every test that uses `pytest.raises` carries a marker with its reason, and the check enforces the marker.
+3. **Plotting keeps the tests of numbers and one smoke test per public figure function.** Joon judges the figures by eye, so an assertion on an artist protects nothing. An animation's smoke test saves a GIF at the smallest frame count. **[unconfirmed]**
+4. **The numerical laws stay.** Slimming there removed repeats and assertions that restate the code, and no Hypothesis law was deleted for its cost. Two laws that took a random direction were deleted with Joon's agreement, because they never computed a gradient, and a gradient law for the vector bijections took their place.
+5. **The reviewer judges and changes nothing.** An agent that judges and deletes would grade its own work. It reads an index of the suite, so that "no other test pins the same thing" can be decided within one call. The index is a script and a recipe, since a committed list goes stale.
+6. **The reason sits beside the test.** A separate list of tests of raises was rejected, since it would have to follow every rename. The second review read each reason against the source and found seven untrue, which shows that a reason is a claim and needs the same review as an assertion.
+7. **A private import is a listed exception.** `PRIVATE_IMPORTS` in `tests/helpers.py` maps each name to its reason, and the check also fails on a key that no test imports. **[unconfirmed]** Joon decided on 2026-12-05 that the check covers private modules too, and that the `auto` package exports what the tests took from `_env`.
+8. **A review is its own document.** `docs/reviews/` holds one document per run of the reviewer, with Joon's replies and what was applied. The table was first planned as a Project document, then as a section of this document. It is separate because this document is read at the start of every session on the branch. Joon agreed to the split. The document type `review` and its form are the orchestrator's. **[unconfirmed]**
+9. **The thirteen files that are not numerical were slimmed without waiting for Joon, and the fifteen numerical files after his review.** The same split was used for the second review. **[unconfirmed]**
+10. **Coverage is compared before and after.** Each line that lost coverage is accepted with a reason or named as open, in *Tests* below. It is measured with `pytest-cov` through `uv run --with pytest-cov`, so no dependency is declared. **[unconfirmed]**
+11. **A time budget per test is a matter for review.** A check on the duration was rejected, since Joon keeps limits of this kind flexible.
 
 ## Bugs fixed
 
-None so far.
+None in the library. The second review found seven `protects` reasons that were not true of the code, each written by this branch one unit earlier. Two were reworded, and in five tests the raise only reported a bad argument and left the test.
 
 ## Tests
 
 The baseline is the plan's section 7, measured by the planning session at `3fc18c0` in a cloud session with a cold compilation cache: `uv run pytest tests -n auto -m "not slow" --hypothesis-profile=dev` gave 748 passed, 12 skipped and 1 xfailed in 627 s.
 
-What this session ran, each on the commit named:
+**The full tier at `2230ffe`,** each run by the orchestrator on two cores with a warm cache:
+
+- `uv run just test default`: 591 passed, 12 skipped and 1 xfailed in 468 s.
+- `uv run just test ci`: 591 passed, 12 skipped and 1 xfailed in 784 s.
+- `uv run just test dev`: 591 passed, 12 skipped and 1 xfailed in 295 s. The same command on the suite of `3fc18c0`, on the same machine and cache, gave 748 passed, 12 skipped and 1 xfailed in 433 s.
+- `uv run python scripts/checks/check_tests.py`: `0 problem(s)`. `just check`: clean.
+- The 12 skips are the tests marked `auto` and the gfortran tests, which this machine cannot run. Two edits sit inside a test marked `auto` (`tests/test_isochron.py`) and were checked by reading only. CI runs them.
+- The slow tier was run only for the files of the first numerical unit, at `fc35aa3`: 7 passed and 1 skipped.
+
+**Coverage.** The plan's command gave 5,847 of 6,181 statements executed (94.6%) at `4be6f1d`, before any deletion, and 5,761 of 6,182 (93.2%) at `2230ffe`. 100 lines in 41 files were executed before and are not now. 71 of them are argument checks, which the rule leaves untested.
+
+| File under `src/deep_isochron/` | Lines | Why the loss is accepted |
+|---|---|---|
+| `analysis/cycle.py` | 73, 75 | argument check |
+| `analysis/ode/auto/__init__.py` | 25, 38, 45 | not a loss: the file gained four export lines in `2518a8f`, so its line numbers moved |
+| `analysis/ode/auto/codegen.py` | 71, 320 | argument check |
+| `analysis/ode/auto/foliation.py` | 57 | argument check |
+| `analysis/ode/auto/results.py` | 76, 78 | argument check |
+| `analysis/ode/floquet.py` | 76 | `PeriodicSchur.multipliers`, which no code in the package calls (`floquet` computes the multipliers at floquet.py:306-307) and no test reads since the `vmap` lines left the Schur test |
+| `analysis/ode/limit_cycle.py` | 363, 503 | argument check |
+| `analysis/ode/poincare.py` | 221 | argument check |
+| `analysis/ode/sections.py` | 55, 82 | argument check |
+| `analysis/ode/shooting.py` | 146 | argument check |
+| `data/dataset.py` | 275, 293 | argument check |
+| `data/device.py` | 89 | the explicit-index branch of `resolve_device`, which is `jax.devices()[index]` |
+| `data/generate.py` | 229 | argument check |
+| `data/initial_conditions.py` | 116 | argument check |
+| `data/windows/batched.py` | 34, 104, 240 | argument check |
+| `data/windows/common.py` | 62 | argument check |
+| `data/windows/elementwise.py` | 126, 144 | argument check |
+| `experiment/data.py` | 101, 226-227, 235-236, 238 | line 101 is an argument check; lines 226-238 are the weighted and mixed branches of the batched window source, reached before only by shape checks; open, see *Open issues* |
+| `experiment/isochrons.py` | 135, 240-243 | one argument check, and the first lines of `load_isochrons`, which the `auto` test of the pipeline runs in CI and this machine skips |
+| `experiment/model.py` | 57 | argument check |
+| `experiment/run.py` | 174 | argument check |
+| `model/autoencoder.py` | 128, 135-136, 140 | `isochron_coordinate` and `isochron` of the autoencoder, reached before only by the test of shapes; open, see *Open issues* |
+| `model/invertible/linear.py` | 117 | argument check |
+| `model/latent_dynamics.py` | 89 | `params()`, which returns the constructor values |
+| `plotting/coupling_warp.py` | 123, 136, 138, 140 | argument check |
+| `plotting/deformation/figures.py` | 104, 232, 263 | one argument check, and two drawing branches that the smoke tests do not reach |
+| `plotting/deformation/sheet.py` | 67, 71, 75, 79, 83, 176, 181 | argument check |
+| `plotting/inn_stack.py` | 81, 170, 197, 199, 201 | argument check |
+| `plotting/phase_portrait/field.py` | 117, 119, 193 | argument check |
+| `plotting/phase_portrait/kick.py` | 99, 101, 104 | argument check |
+| `plotting/phase_portrait/sync.py` | 110, 112, 191 | argument check |
+| `plotting/scales.py` | 53 | argument check |
+| `plotting/schematic.py` | 149 | argument check |
+| `plotting/schematic_layers.py` | 109, 160, 168, 170, 174, 179, 184 | argument check |
+| `plotting/style.py` | 97, 116, 183 | two argument checks and the colorbar label, which is drawing code |
+| `systems/normal_forms/base.py` | 116, 122 | argument check |
+| `systems/normal_forms/integration.py` | 113, 204-205 | argument check |
+| `systems/symbolic.py` | 76, 81, 89 | argument check |
+| `training/evaluation.py` | 428 | argument check |
+| `training/schedules.py` | 71, 75 | the constructor and `weights` of `StepSchedule`, which return their input as an array |
+| `training/trainer.py` | 132, 284 | argument check |
+
+**The steps of the round,** each on the commit named:
 
 - **Coverage before any deletion, at `4be6f1d`.** The plan's command for unit 3 gave 748 passed, 12 skipped and 1 xfailed in 933 s, and 5,847 of 6,181 statements under `src/deep_isochron/` were executed (94.6%). The time is not comparable with the baseline, because coverage was on and a second process shared the two cores. The report is `/tmp/coverage-before.json` of the session and is not committed.
 - **The test index, at `c24a391`.** `uv run python scripts/checks/list_tests.py | wc -l` prints 369: the 368 tests of `3fc18c0` and the test of the index itself. `uv run just test dev tests/test_checks.py` gave 9 passed.
@@ -49,21 +118,21 @@ What this session ran, each on the commit named:
 - **The bijection and model tests after the second part of unit 6, at `1e97d02`.** `uv run just test dev tests/test_bijections.py tests/test_models.py tests/test_baseline.py tests/test_training.py` gave 218 passed in 64 s. The implementer watched the two new tests fail first: the phase normalization with twice the period, and the vector gradient law with the step negated.
 - **The check of unit 7, at `952e389`.** `uv run python scripts/checks/check_tests.py` prints `0 problem(s)`, and `uv run just test dev tests/test_checks.py` gave 15 passed. The implementer planted one violation of each of the four rules in the real tree, and the check printed one problem for each. 53 test functions carry the `protects` marker, the same 53 that the index lists with the kind `raises`. `just check` is clean and runs the hook `check-tests`.
 - **The suite at `952e389`.** The index has 311 lines, from 369.
-
-The reviewer's verdicts on the 369 tests are in the Project document `claude/test-scope-verdicts-2026-12-05.md`. Of the 199 tests in the fifteen numerical files, 142 are `keep`, 31 `trim`, 2 `merge` and 24 `delete`. Of the 170 tests in the thirteen other files, 92 are `keep`, 35 `trim`, 6 `merge`, 10 `replace` and 27 `delete`.
+- **The follow-up of unit 7, at `2518a8f`.** `uv run just test dev tests/test_checks.py tests/test_auto_env.py tests/test_imports.py tests/test_data.py` gave 32 passed and 1 skipped. A planted import from a private module was reported as one problem.
+- **The second review, applied at `2230ffe`.** `uv run just test dev` on the eight files it touched gave 138 passed and 1 skipped in 74 s, against 146 passed in 106 s before, as the implementer reported. `uv run just test ci tests/test_experiment.py` gave 15 passed.
 
 ## Open issues
 
-- **The round is paused at the gate after unit 7.** Units 0 to 7 have landed, the last as `fc35aa3` and `1e97d02` (the numerical files) and `952e389` (the check). The documents unit is next: the second coverage measurement, the second review, the full tier, and the rest of this document.
-- **The rows of `tests/test_bijections.py` and `tests/test_models.py` were settled in the session, not in the verdict document.** Joon asked about six rows, the orchestrator answered from the code, and he agreed to the proposals on 2026-12-05. The verdict table with his replies and the outcomes is added to this document in the documents unit, as he asked.
-- **`model.phase(model.equilibrium())` is `nan` only for a bijection that maps the equilibrium back to exactly 0.** With a perturbed `BiLipschitzLinear` the round trip leaves about `1e-16` and the phase is a number. The assertion was removed from the test on the perturbed bijection, and Joon has been told.
-- **Three questions on the private imports are open.** Whether `analysis/ode/auto/__init__.py` exports what the tests take from `_env`, whether the reason given for `_stage_sequence` is the right one, and whether the check should also flag an import from a private module. Each is Joon's decision, and the first changes `src/`.
-- **One verdict of unit 5 was not applied.** The reviewer gave `tests/test_registry.py::test_abstractvars_are_not_init_args` the verdict `delete`, on the ground that its constructor call raises for missing required arguments whatever the class declares. The registry holds classes whose constructors have no required argument, and for those the `TypeError` comes from the unexpected keyword alone (the orchestrator ran the test's loop on 2026-12-05 and read the messages). The test can therefore fail, so its verdict is `keep`, by the plan's rule for a `delete` whose evidence does not hold. The verdict document still shows `delete`, because Joon is filling its column and the orchestrator did not overwrite it.
-- **Two trimmed plotting tests assert little.** `test_isochron_hairpins_matches_the_identity_model` keeps `match.index == 1`, and `test_isochron_match_gaps_of_the_identity_model` keeps a call without a model that nothing checks. Both follow their rows as written. The second review of unit 8 reads them again.
-- **The agent types `implementer` and `test-reviewer` were not registered in the session that ran units 2 and 3.** That session attached the repository after it had started, so each subagent was a general-purpose agent on `opus`: the implementer read `.claude/agents/implementer.md` first, and each reviewer call opened with the body of `.claude/agents/test-reviewer.md`. No hook blocked a push for the implementer, and it did not push.
-- **Two verdicts were changed by the orchestrator.** Two reviewer calls each pointed at a test that the other call removed: the autoencoder run of `tests/test_experiment.py`, and the check `total == 2·aux` of `tests/test_baseline.py`. Both are kept, and the verdict document names them.
-- **`uv run just test-index | head -1` prints its line and then a `BrokenPipeError` traceback.** The index is larger than a pipe buffer, and `list_tests.py` does not catch the error. The reviewer reads the whole output, so nothing is wrong in use. Whether to catch the error is Joon's decision.
-- **The coverage report lives outside the repository.** A later session cannot compare against it unless this one stays alive, so unit 8 may have to measure the coverage of `4be6f1d` again in a separate worktree.
+- **Eighteen rows of the second review wait for Joon.** They are in the numerical files: 10 `trim`, 4 `merge` and 4 `delete`. [The second review](../reviews/2026-12-05-test-scope-second.md) has them with an empty *Joon* column. The roadmap rows of the plan's part B, the plan's status `executed` and this document's status `landed` wait for his reply, so that the counts in them are final.
+- **Two rows of the second review reverse the first.** `tests/test_phase_portrait.py::test_sync_labels_clear_the_foreground` and `tests/test_windows.py::test_window_batches_feed_to_device` were kept by the first review and are `delete` in the second. Both are judgments, so both wait for Joon.
+- **Two groups of source lines lost their only test and may deserve one.** The weighted and mixed branches of the batched window source built from a config (`experiment/data.py:226-238`) were reached only by shape checks. `isochron` and `isochron_coordinate` of the autoencoder (`model/autoencoder.py:128-140`) were reached only by the test of shapes. A test that meets the rule exists for each: the start distribution of a loader built from a weighted or mixed config, and the exact autoencoder added to the isochron law of `tests/test_models.py`. Neither is written, since each is a new test in a file that Joon reviews.
+- **`PeriodicSchur.multipliers` has no caller and no test.** `floquet` computes the multipliers inline (`analysis/ode/floquet.py:306-307`). Whether the property goes is Joon's decision, and it changes `src/`.
+- **`model.phase(model.equilibrium())` is `nan` only for a bijection that maps the equilibrium back to exactly 0.** With a perturbed `BiLipschitzLinear` the round trip leaves about `1e-16` and the phase is a number. The assertion was removed from the test on the perturbed bijection.
+- **The reviewer's remarks on rows it kept are not acted on.** The second review lists them: the registry test of constructor arguments holds only for classes without a required argument, two tests reach private names through attribute access that the check does not see, the reason on the Orbax checkpointer test is unverified, and the isochron gap is computed twice in `plotting/isochrons.py`.
+- **A `monkeypatch.setattr` on a private module by its dotted path is outside the check.** `tests/test_auto_env.py` sets `_env.DEFAULT_DIR` that way, because the test's case has no public route.
+- **For the roadmap at closing.** Joon's idea of 2026-12-05: the polar template checks its factor `r` at class construction by evaluating $\rho$ at 0, so that the convention no longer rests on a test of a raise.
+- **`uv run just test-index | head -1` prints its line and then a `BrokenPipeError` traceback.** The index is larger than a pipe buffer, and `list_tests.py` does not catch the error. The reviewer reads the whole output.
+- **The agent type `implementer` was not registered in the session.** Each implementer was a general-purpose agent on `opus` that read `.claude/agents/implementer.md` first, so no hook blocked a push for it, and none pushed. The first review ran the same way. The second review ran as the registered agent `test-reviewer`.
 
 ## Review notes
 
@@ -118,3 +187,4 @@ The reviewer's verdicts on the 369 tests are in the Project document `claude/tes
 | `docs/reviews/2026-12-05-test-scope.md` — new: the reviewer's verdict on each of the 369 tests, Joon's replies of 2026-12-05 and what was done where that differs |  |  |
 | `scripts/checks/check_docs.py` — the document type `review` with its status `concluded` and its three headings |  |  |
 | `docs/document-conventions.md` — the section *Test reviews*, and the rows of `reviews/` in the two tables |  |  |
+| `docs/reviews/2026-12-05-test-scope-second.md` — new: the second review, on the slimmed suite, with the rows whose verdict is not `keep`, what was applied, and the rows that wait for Joon |  |  |
