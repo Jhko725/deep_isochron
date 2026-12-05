@@ -2,14 +2,15 @@
 ``ConjugateLatentDynamics`` and the phase autoencoder ``PhaseAmplitudeAutoencoder``,
 satisfy one contract (``model/base.py``), so training and evaluation see them alike.
 
-The phase normalization is checked on both, against each model's own prediction: along
-it the phase advances at ``1/T`` (turns, ADR-0020). The conjugacy model runs on a
-perturbed bijection, so that ``H`` is not the identity, and the autoencoder on the exact
-chart of a normal form, since a random encoder and decoder do not agree with each other.
-The consistency laws ``Θ(isochron(θ, r)) == θ`` and ``amplitude == 0`` on the cycle hold
-*by construction* for the conjugacy model and only *after training* for the autoencoder,
-so they are asserted for the former only; with the identity bijection the conjugacy
-model's contract is the normal form's closed forms exactly (design document §5.2).
+The phase normalization and the isochron law are checked on both. Along the model's own
+prediction the phase advances at ``1/T`` (turns, ADR-0020); the isochron of a phase
+keeps that phase and the isochron coordinate it was sampled at, and meets the cycle at
+the coordinate's cycle value. The conjugacy model runs on a perturbed bijection, so
+that ``H`` is not the identity, and the autoencoder on the exact chart of a normal form,
+since a random encoder and decoder do not agree with each other and the isochron law
+holds for an autoencoder only once its decoder inverts its encoder. With the identity
+bijection the conjugacy model's contract is the normal form's closed forms exactly
+(design document §5.2).
 """
 
 import jax
@@ -77,29 +78,60 @@ def test_phase_advances_at_one_over_the_period_along_the_prediction(build):
     )
 
 
-def test_conjugacy_isochron_is_the_normal_forms_through_the_bijection():
-    """``Θ(isochron(θ, r)) == θ`` and ``isochron_coordinate(isochron(θ, r)) == r`` for
-    the conjugacy model, by construction through any bijection, here a perturbed one;
-    ``isochron(θ, 1)`` is `cycle_point`, where the amplitude is 0; `equilibrium` is
-    ``H⁻¹(0)``. Phases are compared through `phase_difference`, so the wrap at 0
-    cannot fail the test."""
-    model = _perturbed_conjugacy()
+@pytest.mark.parametrize(
+    ("build", "r", "r_cycle"),
+    [
+        (_perturbed_conjugacy, (0.6, 1.0, 1.4), 1.0),
+        (lambda: exact_autoencoder(NF), (-0.2, 0.0, 0.15), 0.0),
+    ],
+    ids=["conjugacy", "exact_ae"],
+)
+def test_isochron_holds_its_phase_and_coordinate(build, r, r_cycle):
+    """The isochron law of the contract (``model/base.py``) on both model kinds:
+    ``Θ(isochron(θ, r)) == θ``, ``isochron_coordinate(isochron(θ, r)) == r``, and
+    ``isochron(θ, r₀)`` is `cycle_point`, where the amplitude is 0. The coordinate ``r``
+    is each model's own: the normal form's radius for the conjugacy model, through a
+    perturbed bijection, with ``r₀ = 1``; the deviation variable ``Y3`` for the exact
+    autoencoder, with ``r₀ = 0`` and values inside the range of `NF`'s isostable,
+    which is bounded above by about 0.289. Phases are compared through
+    `phase_difference`, so the wrap at 0 cannot fail the test.
+
+    The phase and the coordinate use ``TOL["scalar_roundtrip"]``, since on the
+    autoencoder they pass through the normal form's Newton inverse of its isostable;
+    the cycle point is the same latent decoded twice, so ``TOL["identity"]``."""
+    model = build()
     theta = jnp.asarray(0.35)
-    r = jnp.array([0.6, 1.0, 1.4])
+    r = jnp.asarray(r)
     points = model.isochron(theta, r)
     phases = jax.vmap(model.phase)(points)
     assert_close(
         phase_difference(phases, jnp.full(3, theta)),
         jnp.zeros(3),
-        atol=TOL["identity"],
+        atol=TOL["scalar_roundtrip"],
     )
-    assert_close(jax.vmap(model.isochron_coordinate)(points), r, rtol=TOL["identity"])
-    assert_close(points[1], model.cycle_point(theta), rtol=TOL["identity"])
     assert_close(
-        model.amplitude(model.cycle_point(theta)), 0.0, atol=TOL["vector_roundtrip"]
+        jax.vmap(model.isochron_coordinate)(points),
+        r,
+        rtol=TOL["scalar_roundtrip"],
+        atol=TOL["scalar_roundtrip"],
     )
-    q = model.equilibrium()
-    assert_close(model.bijection(q), jnp.zeros(2), atol=TOL["identity"])
+    cycle_point = model.cycle_point(theta)
+    assert_close(
+        model.isochron(theta, jnp.array([r_cycle]))[0],
+        cycle_point,
+        rtol=TOL["identity"],
+    )
+    assert_close(model.amplitude(cycle_point), 0.0, atol=TOL["vector_roundtrip"])
+
+
+def test_conjugacy_equilibrium_is_the_preimage_of_the_origin():
+    """`equilibrium` of the conjugacy model is ``H⁻¹(0)``, here through a perturbed
+    bijection. The autoencoder has no equilibrium, so this law is the conjugacy
+    model's alone."""
+    model = _perturbed_conjugacy()
+    assert_close(
+        model.bijection(model.equilibrium()), jnp.zeros(2), atol=TOL["identity"]
+    )
 
 
 def test_conjugacy_with_identity_bijection_is_the_normal_form():
