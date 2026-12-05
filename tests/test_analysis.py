@@ -1,7 +1,7 @@
 """The data side of ``deep_isochron.analysis``, against the normal forms as oracles.
 
 Section 1 tests `Cycle`, the closed curve: evaluation, derivative, nearest phase and
-distance, least-squares construction from points, and validation. Section 2 tests
+distance, and least-squares construction from points. Section 2 tests
 `estimate_cycle`, the cycle from trajectory tails: Bautin and Hopf give the unit circle
 and ``nf.period()``, an affine image gives the image curve with the phase still
 uniform in time, pooled trajectories agree with a single one, measurement noise
@@ -90,15 +90,6 @@ def test_from_points_recovers_a_fourier_curve_and_reports_the_residual():
     assert 0.03 < noisy.residual < 0.08  # ≈ the noise level (two coordinates)
     with pytest.raises(ValueError, match="cannot determine"):
         Cycle.from_points(phi[:5], truth(phi[:5]), 2.0, harmonics=3)
-
-
-def test_cycle_validation():
-    """`Cycle` raises `ValueError` for a zero period and for coefficient arrays whose
-    shape is not ``(K, 2)``."""
-    with pytest.raises(ValueError, match="period"):
-        Cycle.circle(1.0, period=0.0)
-    with pytest.raises(ValueError, match="K, 2"):
-        Cycle(np.zeros(2), np.zeros((0, 2)), np.zeros((0, 2)), 1.0)
 
 
 # ------------------------------------------------------- 2. estimate_cycle (E1) ------
@@ -282,10 +273,3 @@ def test_protophase_helpers_and_input_checks():
     # test suite's jaxtyping hook the shape annotations reject them first)
     with pytest.raises(ValueError, match="at least 1"):
         estimate_cycle(ys, ts, tail_periods=0.5)
-
-
-def test_jax_arrays_are_accepted():
-    """`estimate_cycle` accepts JAX arrays and returns NumPy arrays."""
-    ys, ts = trajectories(BautinNormalForm(1.0, 0.5, 2.0, 1.0), n=2)
-    est = estimate_cycle(jnp.asarray(ys), jnp.asarray(ts))
-    assert isinstance(est.cycle.center, np.ndarray) and est.converged

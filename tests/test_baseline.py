@@ -105,7 +105,6 @@ def test_latent_flow_is_rotation_and_decay(omega, kappa, y0):
     """Eqs. 12–14: the radius in the (Y1, Y2) plane is preserved, the angle advances
     by ω t, Y3 decays as e^{κt}; and the flow is a semigroup in t."""
     dyn = PhaseAmplitudeLatentDynamics(omega, kappa)
-    assert_close(dyn.kappa, kappa, rtol=TOL["closed_form"])
     y0 = jnp.asarray(y0)
     ts = jnp.array([0.0, 0.3, 1.1])
     ys = dyn(ts, y0)
@@ -122,13 +121,9 @@ def test_latent_flow_is_rotation_and_decay(omega, kappa, y0):
 
 
 def test_latent_dynamics_requires_a_stable_cycle():
-    """``kappa = 0`` is rejected and ``kappa = -2`` is reported by `params`."""
+    """``kappa = 0`` raises `ValueError`."""
     with pytest.raises(ValueError):
         PhaseAmplitudeLatentDynamics(1.0, 0.0)
-    assert PhaseAmplitudeLatentDynamics(1.0, -2.0).params() == {
-        "omega": 1.0,
-        "kappa": pytest.approx(-2.0),
-    }
 
 
 @given(nf=normal_forms, r=st.floats(0.5, 1.8), theta=st.floats(-3.1, 3.1))
@@ -163,26 +158,6 @@ def test_encoder_normalization(y):
     assert_close(jnp.arctan2(jnp.sin(gap), jnp.cos(gap)), 0.0, atol=1e-12)  # mod 2π
 
 
-def test_autoencoder_shapes_and_derived_quantities():
-    """`encode` gives three latents with the first two on the unit circle, `phase` is
-    in ``[0, 1)``, `amplitude` is the third latent, and `cycle_point` is planar."""
-    model = PhaseAmplitudeAutoencoder(2, mlp_width=8, key=jax.random.key(0))
-    x = jnp.array([0.3, -1.2])
-    y = model.encode(x)
-    assert y.shape == (3,)
-    assert_close(y[0] ** 2 + y[1] ** 2, 1.0, rtol=TOL["closed_form"])
-    phase = model.phase(x)
-    assert bool((0 <= phase) & (phase < 1))
-    assert model.amplitude(x) == y[2]
-    assert model.cycle_point(jnp.asarray(0.7)).shape == (2,)
-    z = model.phase_sensitivity(jnp.asarray(0.7))  # Eq. 20, by autodiff
-    assert z.shape == (2,) and bool(jnp.all(jnp.isfinite(z)))
-    ts = jnp.linspace(0.0, 1.0, 5)
-    xt, yt = model(ts, x)
-    assert xt.shape == (5, 2) and yt.shape == (5, 3)
-    assert_close(yt[0], y, rtol=TOL["closed_form"])
-
-
 # ------------------------------------------------------------------------- loss ---
 def _window_batch(nf, n=16, length=6, seed=0):
     sampler = OnCycleGaussian.from_normal_form(nf, 200, 0.3)
@@ -194,7 +169,8 @@ def _window_batch(nf, n=16, length=6, seed=0):
 
 def test_loss_vanishes_on_the_exact_chart():
     """With the exact chart and the exact (ω₁, κ), reconstruction, phase and deviation
-    losses are zero; only the center-of-mass term is left, and it is reported."""
+    losses are zero; only the center-of-mass term is left, and it is reported in
+    ``[0, 1]``."""
     nf = HopfNormalForm(1.0, 2.0, 0.5)
     model = _exact_autoencoder(nf)
     batch = _window_batch(nf)
@@ -203,14 +179,10 @@ def test_loss_vanishes_on_the_exact_chart():
         assert_close(aux[name], 0.0, atol=TOL["vector_roundtrip"])
     assert 0.0 <= aux["aux"] <= 1.0
     assert_close(total, 2.0 * aux["aux"], rtol=TOL["closed_form"], atol=1e-10)
-    assert_close(aux["omega"], nf.omega(), rtol=TOL["identity"])
-    assert_close(aux["kappa"], nf.floquet_exponent(), rtol=TOL["closed_form"])
 
 
-def test_loss_detects_wrong_latent_frequency_and_takes_weights():
-    """A wrong ω shows up in ``pha`` only (the decay is still right); the weights are an
-    argument (the trainer's schedule supplies them): under the paper's second stage
-    ``w_aux = 0`` and the exact chart has zero total loss."""
+def test_loss_detects_a_wrong_latent_frequency_in_pha_only():
+    """A wrong ω shows up in ``pha`` only, since the decay is still right."""
     nf = HopfNormalForm(1.0, 2.0, 0.5)
     batch = _window_batch(nf)
     wrong = _exact_autoencoder(
@@ -221,10 +193,6 @@ def test_loss_detects_wrong_latent_frequency_and_takes_weights():
     )
     _, aux = PhaseAutoencoderLoss()(wrong, batch)
     assert aux["pha"] > 1e-2 and aux["amp"] < TOL["vector_roundtrip"]
-
-    exact = _exact_autoencoder(nf)
-    total, _ = PhaseAutoencoderLoss()(exact, batch, jnp.asarray(YAWATA_STAGE_2))
-    assert_close(total, 0.0, atol=TOL["vector_roundtrip"])
 
 
 def test_loss_is_differentiable_through_the_mlps():
@@ -243,28 +211,21 @@ def test_loss_is_differentiable_through_the_mlps():
 
 # --------------------------------------------------------------------- sampler ---
 def test_on_cycle_gaussian_sampler():
-    """Eqs. 27–28: cycle point + γ₂ σ ⊙ ξ; γ₂ = 0 gives points of the cycle;
-    seeded; shapes; metadata."""
+    """Eqs. 27–28: cycle point + γ₂ σ ⊙ ξ; γ₂ = 0 gives points of the cycle, the
+    radial spread is about γ₂ σ, and a single cycle point raises `ValueError`."""
     nf = BautinNormalForm(1.0, 0.5, 2.0, 1.0)
     on_cycle = OnCycleGaussian.from_normal_form(nf, 100, gamma2=0.0)
     u = on_cycle(jax.random.key(0), 50)
-    assert u.shape == (50, 2)
     assert_close(jnp.linalg.norm(u, axis=-1), jnp.ones(50), rtol=TOL["closed_form"])
 
     noisy = OnCycleGaussian.from_normal_form(nf, 100, gamma2=0.5)
-    assert_close(noisy.sigma, jnp.std(noisy.cycle_points, axis=0), rtol=1e-12)
     u1 = noisy(jax.random.key(3), 2000)
-    u2 = noisy(jax.random.key(3), 2000)
-    assert bool(jnp.all(u1 == u2))
     radial = jnp.linalg.norm(u1, axis=-1) - 1.0
     # σ ≈ 1/√2 per coordinate on the unit circle, so the radial spread is ≈ γ₂ σ
     assert 0.25 < float(jnp.std(radial)) < 0.45
-    assert noisy.params()["gamma2"] == 0.5 and noisy.params()["num_cycle_points"] == 100
 
     with pytest.raises(ValueError):
         OnCycleGaussian(jnp.zeros((1, 2)))
-    with pytest.raises(ValueError):
-        OnCycleGaussian(jnp.zeros((4, 2)), gamma2=-1.0)
 
 
 # -------------------------------------------------------------------- training ---

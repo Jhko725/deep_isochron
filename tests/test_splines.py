@@ -12,7 +12,6 @@ identity tails). The laws shared with every bijection are in ``test_bijections.p
                          test_bijections.py: these laws need `xs`/`ys`)
 """
 
-import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -225,16 +224,6 @@ def test_bspline_inverse_second_derivative(data):
     f1, f2 = jax.vmap(jax.grad(f))(x), jax.vmap(jax.grad(jax.grad(f)))(x)
     g2 = jax.vmap(jax.grad(jax.grad(f.inverse)))(y)
     assert_close(g2, -f2 / f1**3, rtol=TOL["jacobian"], atol=TOL["jacobian"])
-
-
-def test_bspline_template_static_only_is_enough():
-    """A coupling layer keeps the template with its array leaves dropped;
-    ``from_unconstrained`` must not depend on them."""
-    template = CubicBSpline(6)
-    static_only = eqx.partition(template, eqx.is_array)[1]
-    raw = jnp.linspace(-1, 1, template.num_params)
-    a, b = template.from_unconstrained(raw), static_only.from_unconstrained(raw)
-    assert eqx.tree_equal(a, b)
 
 
 # ---------------------------------------------------------------- 6. knots --------

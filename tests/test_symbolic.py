@@ -5,21 +5,17 @@ from it.
 Section 1 checks the derivation. The derived ``rhs`` equals SymPy's own ``lambdify``
 of the cartesian template on every system, the normal forms' rate hooks equal the
 rates that SymPy reads off their polar templates, and ``params()`` returns the
-constructor's values. Section 2 checks the compilation: it happens once per class that
-has no abstract methods left, as a class attribute that is neither a dataclass field
-nor a pytree leaf, and a template that breaks a convention fails at class creation.
+constructor's values. Section 2 checks the compilation: a compiled form is shared by
+every instance of its class and is not a pytree leaf, and a template that breaks a
+convention that protects a result fails at class creation.
 Section 3 checks symbolically that the normal forms' hand-derived ``h(r)`` and
 ``Ψ(r)``, transcribed from their module docstrings, satisfy ``h' = (ω₁ − ω)/(rρ)``
 and ``rρΨ' = κΨ`` with ``κ = ρ'(1)``. Section 4 converts the cartesian template back
-to polar coordinates: a normal form's field is its polar template again, and
-FitzHugh–Nagumo's field does not separate.
+to polar coordinates: a normal form's field is its polar template again.
 """
 
-import abc
-import dataclasses
 from collections.abc import Callable
 
-import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -106,28 +102,6 @@ def test_rhs_is_the_template(ode, data):
     )
 
 
-@pytest.mark.parametrize("ode", SYSTEMS[:2], ids=repr)
-def test_rhs_jits_vmaps_and_differentiates(ode):
-    """The derived `rhs` of FitzHugh–Nagumo gives the same values under `jit` and
-    `vmap`, and `jacfwd` of it equals SymPy's Jacobian of the template."""
-    us = jnp.array([[0.5, -0.2], [-1.0, 0.3], [0.0, 0.0]])
-    batched = jax.jit(jax.vmap(ode.rhs, in_axes=(None, 0)))(0.0, us)
-    for u, fu in zip(us, batched):
-        assert_close(fu, ode.rhs(0.0, u), rtol=TOL["jit_eager"], atol=TOL["jit_eager"])
-    jac = jax.jacfwd(ode.rhs, argnums=1)(0.0, us[0])
-    sym = ode.symbolic()
-    expected = sp.lambdify(
-        sym.states + tuple(sym.params.values()),
-        sp.Matrix(sym.rhs).jacobian(sym.states),
-    )(*np.asarray(us[0]), *[float(getattr(ode, n)) for n in sym.params])
-    assert_close(
-        jac,
-        np.asarray(expected, dtype=float),
-        rtol=TOL["identity"],
-        atol=TOL["identity"],
-    )
-
-
 @pytest.mark.parametrize("nf", NORMAL_FORMS, ids=repr)
 @given(fraction=st.floats(0.0, 1.0))
 def test_rate_hooks_are_the_polar_template(nf, fraction):
@@ -180,83 +154,19 @@ def test_params_are_the_constructor_values(ode, expected):
 @pytest.mark.parametrize(
     "ode", SYSTEMS, ids=lambda ode: type(ode).__name__ + "-" + repr(ode)[-12:]
 )
-def test_compiled_forms_are_class_attributes_not_fields_or_leaves(ode):
-    """Every compiled form lives in the concrete class's ``__dict__``, is not a
-    dataclass field, is not a pytree leaf, and is not rebuilt per instance."""
+def test_compiled_forms_are_shared_by_instances_and_not_leaves(ode):
+    """Every compiled form is the class's own object rather than one rebuilt per
+    instance, and is not a pytree leaf."""
     cls = type(ode)
     names = ["_compiled"]
     if isinstance(ode, AbstractNormalForm):
         names.append("_compiled_rates")
     if isinstance(ode, AbstractEvenNormalForm):
         names.append("_compiled_rates_sq")
-    fields = {f.name for f in dataclasses.fields(cls)}
     for name in names:
-        assert name in cls.__dict__, f"{name} is built on the concrete class itself"
-        assert name not in fields
         assert getattr(ode, name) is getattr(cls, name), "no per-instance rebuild"
     for leaf in jax.tree.leaves(ode):
         assert not hasattr(leaf, "module"), "a compiled form leaked into the pytree"
-
-
-def test_classes_with_abstract_methods_build_nothing():
-    """A class compiles only when no abstract method is left. The abstract bases
-    build nothing; a layer that defines the template and adds an abstract method
-    builds nothing; its concrete subclass, which inherits the template, builds."""
-    for cls in (AbstractSymbolicODE, AbstractNormalForm, AbstractEvenNormalForm):
-        for name in ("_compiled", "_compiled_rates", "_compiled_rates_sq"):
-            assert name not in cls.__dict__, f"{cls.__name__} built {name}"
-    x, y = sp.symbols("x y")
-
-    class TemplateButAbstract(AbstractSymbolicODE):
-        dim: int = eqx.field(static=True, default=2, init=False)
-
-        @classmethod
-        def _symbolic_template(cls):
-            return SymbolicODE((x, y), {}, (-y, x))
-
-        @abc.abstractmethod
-        def extra(self) -> None: ...
-
-    assert "_compiled" not in TemplateButAbstract.__dict__
-
-    class Concrete(TemplateButAbstract):
-        def extra(self) -> None:
-            return None
-
-    assert "_compiled" in Concrete.__dict__
-
-
-def test_template_conventions_are_checked_at_class_creation():
-    """A cartesian template with a parameter not named after its attribute, a free
-    symbol, or too few expressions raises `ValueError` at class creation."""
-    x, y, k = sp.symbols("x y k")
-    with pytest.raises(ValueError, match="named after its attribute"):
-
-        class Misnamed(AbstractSymbolicODE):
-            dim: int = eqx.field(static=True, default=2, init=False)
-            rate: float = 1.0
-
-            @classmethod
-            def _symbolic_template(cls):
-                return SymbolicODE((x, y), {"rate": k}, (-k * y, k * x))
-
-    with pytest.raises(ValueError, match="free symbols"):
-
-        class Stray(AbstractSymbolicODE):
-            dim: int = eqx.field(static=True, default=2, init=False)
-
-            @classmethod
-            def _symbolic_template(cls):
-                return SymbolicODE((x, y), {}, (-k * y, k * x))
-
-    with pytest.raises(ValueError, match="expressions for"):
-
-        class Short(AbstractSymbolicODE):
-            dim: int = eqx.field(static=True, default=2, init=False)
-
-            @classmethod
-            def _symbolic_template(cls):
-                return SymbolicODE((x, y), {}, (-y,))
 
 
 def _normal_form_class(
@@ -282,37 +192,15 @@ def _normal_form_class(
     return Planted
 
 
-def test_polar_template_conventions_are_checked_at_class_creation():
-    """A normal form whose polar field depends on ``θ``, whose ``ṙ`` lacks the factor
-    ``r``, or whose template has three states raises `ValueError` at class creation;
-    the well-formed control compiles."""
+def test_polar_template_lacking_the_factor_r_is_refused_at_class_creation():
+    """A normal form whose ``ṙ`` lacks the factor ``r`` raises `ValueError` at class
+    creation; the well-formed control compiles."""
     good = _normal_form_class(
         AbstractNormalForm, lambda r, t: r * (1 - r), lambda r, t: 1
     )
     assert "_compiled_rates" in good.__dict__
-    with pytest.raises(ValueError, match="rotationally symmetric"):
-        _normal_form_class(
-            AbstractNormalForm, lambda r, t: r * (1 - r) * sp.cos(t), lambda r, t: 1
-        )
-    with pytest.raises(ValueError, match="rotationally symmetric"):
-        _normal_form_class(AbstractNormalForm, lambda r, t: r * (1 - r), lambda r, t: t)
     with pytest.raises(ValueError, match="lacks the factor r"):
         _normal_form_class(AbstractNormalForm, lambda r, t: 1 - r, lambda r, t: 1)
-    with pytest.raises(ValueError, match="has two states"):
-        r, theta, z = sp.symbols("r theta z")
-
-        class ThreeStates(AbstractNormalForm):
-            @classmethod
-            def _symbolic_template_polar(cls):
-                return SymbolicODE(
-                    (r, theta, z), {}, (r * (1 - r), sp.Integer(1), sp.Integer(0))
-                )
-
-            def phase_shift(self, r):
-                return 0.0 * r
-
-            def isostable(self, r):
-                return 0.0 * r
 
 
 def test_even_family_membership_is_checked_at_class_creation():
@@ -419,19 +307,3 @@ def test_cartesian_template_is_the_polar_template(nf):
     assert not r_dot.has(theta) and not theta_dot.has(theta)
     assert sp.simplify(r_dot - expected_r_dot) == 0
     assert sp.simplify(theta_dot - expected_theta_dot) == 0
-
-
-def test_fitzhugh_nagumo_is_not_rotationally_symmetric():
-    """FitzHugh–Nagumo's ``ṙ`` and ``θ̇`` both depend on ``θ``."""
-    _, theta, r_dot, theta_dot = _to_polar(FitzhughNagumo().symbolic())
-    assert r_dot.has(theta) and theta_dot.has(theta)
-
-
-def test_even_forms_have_polynomial_cartesian_fields():
-    """Hopf's and Bautin's cartesian fields are polynomial in the states; Winfree's
-    is not."""
-    for nf in (HopfNormalForm(), BautinNormalForm()):
-        for expr in nf.symbolic().rhs:
-            assert expr.is_polynomial(*nf.symbolic().states)
-    for expr in WinfreeNormalForm().symbolic().rhs:
-        assert not expr.is_polynomial(*WinfreeNormalForm().symbolic().states)

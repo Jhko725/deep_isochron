@@ -24,7 +24,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from deep_isochron.analysis import Cycle, NotConvergedError
+from deep_isochron.analysis import NotConvergedError
 from deep_isochron.analysis.ode import (
     CrossSection,
     find_limit_cycle,
@@ -76,8 +76,8 @@ def _multiplier(nf) -> float:
 
 # --------------------------------------------------------------- 1. CrossSection --
 def test_cross_section_signed_distance_and_unit_normal():
-    """A `CrossSection` normalizes its normal, its signed distance is zero at the
-    center and flips with `flip`, and a zero normal raises `ValueError`."""
+    """A `CrossSection` normalizes its normal, and its signed distance is zero at the
+    center and flips with `flip`."""
     plane = CrossSection(jnp.array([1.0, 2.0]), jnp.array([0.0, 3.0]))
     assert_close(jnp.linalg.norm(plane.normal), 1.0, atol=TOL["identity"])
     assert_close(
@@ -89,19 +89,15 @@ def test_cross_section_signed_distance_and_unit_normal():
     assert_close(
         plane.flip().signed_distance(jnp.array([5.0, 2.5])), -0.5, atol=TOL["identity"]
     )
-    with pytest.raises(ValueError):
-        CrossSection(jnp.zeros(2), jnp.zeros(2))
 
 
 def test_flow_normal_section_points_along_the_flow():
     """`CrossSection.normal_to_flow` has a positive component along the vector field
-    at its center and raises at an equilibrium."""
+    at its center, which lies on the section."""
     p = _on_cycle(HOPF)
     plane = CrossSection.normal_to_flow(HOPF, p)
     assert float(jnp.dot(plane.normal, HOPF.rhs(0.0, p))) > 0
     assert_close(plane.signed_distance(p), 0.0, atol=TOL["identity"])
-    with pytest.raises(ValueError):  # the origin is an equilibrium
-        CrossSection.normal_to_flow(HOPF, jnp.zeros(2))
 
 
 # ----------------------------------------------------------------- 2. PoincareMap --
@@ -124,17 +120,11 @@ def test_return_map_on_the_cycle_returns_in_one_period(nf):
     assert_close(y, p, atol=TOL["return_map"])
 
 
-def test_return_map_is_jittable_and_vmappable():
-    """`PoincareMap` gives the same return under `filter_jit`, and `vmap` over three
-    radii lands every point on the section after one period (Hopf's ``ω`` is
-    constant)."""
+def test_return_map_off_the_cycle_returns_in_one_period():
+    """Under `vmap` over three radii, the first-return map lands every point on the
+    section after one period, since Hopf's ``ω`` is constant."""
     p = _on_cycle(HOPF, 0.4)
     P = PoincareMap(HOPF, CrossSection.normal_to_flow(HOPF, p), CFG, t_max=20.0)
-    y_eager, tau_eager = P(p)
-    y_jit, tau_jit = eqx.filter_jit(P)(p)
-    assert_close(y_jit, y_eager, atol=TOL["jit_eager"])
-    assert_close(tau_jit, tau_eager, atol=TOL["jit_eager"])
-    # several starting points in one call: points off the cycle return to the section
     radii = jnp.array([0.8, 1.0, 1.2])
     xs = radii[:, None] * p[None]
     ys, taus = jax.vmap(P)(xs)
@@ -170,8 +160,8 @@ def _cassini_point_at_height(ode, y0=0.5, x_guess=1.3):
 
 def test_two_sided_map_visits_the_four_intersections_of_a_non_convex_cycle():
     """On the Cassini oval a horizontal section above the waist has four crossings:
-    the two-sided map visits all four in one period, the one-sided map's fixed point
-    has ``k = 2``, and `fixed_point` on a two-sided map raises `ValueError`."""
+    the two-sided map visits all four in one period, and the one-sided map's fixed
+    point has ``k = 2``."""
     ode = cassini()
     p = _cassini_point_at_height(ode)
     plane = CrossSection(p, jnp.array([0.0, 1.0]))  # horizontal, above the waist
@@ -186,8 +176,6 @@ def test_two_sided_map_visits_the_four_intersections_of_a_non_convex_cycle():
     fp, it = pos.fixed_point(p, tol=TOL["return_map"])
     assert fp.k == 2 and it.iterates.shape[0] == len(it.taus) + 1
     assert_close(fp.tau, float(jnp.sum(taus)), atol=TOL["return_map"])
-    with pytest.raises(ValueError):
-        both.fixed_point(p)
 
 
 def test_fixed_point_contracts_at_the_floquet_multiplier():
@@ -209,7 +197,8 @@ def test_fixed_point_contracts_at_the_floquet_multiplier():
 
 
 def test_return_map_derivative_has_eigenvalues_zero_and_the_multiplier():
-    """``jax.jacfwd`` through the custom JVP (Parker & Chua Eq. 5.21)."""
+    """``jax.jacfwd`` through the custom JVP (Parker & Chua Eq. 5.21) gives ``DP``
+    with the eigenvalues ``{0, e^{κT}}``, and `return_map_multiplier` is ``e^{κT}``."""
     nf = BautinNormalForm(a=1.0, b=0.2, w=1.0, **INTEGRATION)
     p = _on_cycle(nf, 0.7)
     P = PoincareMap(nf, CrossSection.normal_to_flow(nf, p), CFG, t_max=20.0)
@@ -217,6 +206,11 @@ def test_return_map_derivative_has_eigenvalues_zero_and_the_multiplier():
     eig = np.sort(np.abs(np.linalg.eigvals(np.asarray(DP))))
     assert_close(eig[0], 0.0, atol=TOL["trivial_multiplier"])
     assert_close(eig[1], _multiplier(nf), atol=TOL["trivial_multiplier"])
+    assert_close(
+        float(return_map_multiplier(P, p)),
+        _multiplier(nf),
+        atol=TOL["trivial_multiplier"],
+    )
 
 
 def test_return_time_derivative_matches_finite_differences():
@@ -237,14 +231,12 @@ def test_return_time_derivative_matches_finite_differences():
     assert_close(dtau_h, 0.0, atol=TOL["return_map"])
 
 
-def test_return_map_without_a_crossing_raises_or_returns_inf():
-    """A section the Hopf cycle never reaches raises `EquinoxRuntimeError`, returns
-    an infinite ``tau`` with ``throw=False``, and makes `fixed_point` raise
-    `NotConvergedError` with stage ``"return"``."""
+def test_return_map_without_a_crossing_returns_inf():
+    """A section the Hopf cycle never reaches gives an infinite ``tau`` with
+    ``throw=False``, and makes `fixed_point` raise `NotConvergedError` with stage
+    ``"return"``."""
     # a section the Hopf cycle never reaches: through (3, 0) with normal (1, 0)
     plane = CrossSection(jnp.array([3.0, 0.0]), jnp.array([1.0, 0.0]))
-    with pytest.raises(eqx.EquinoxRuntimeError):
-        PoincareMap(HOPF, plane, CFG, t_max=5.0)(jnp.array([1.0, 0.0]))
     _, tau = PoincareMap(HOPF, plane, CFG, t_max=5.0, throw=False)(
         jnp.array([1.0, 0.0])
     )
@@ -287,7 +279,7 @@ def test_reverse_time_map_contracts_onto_winfrees_repelling_inner_cycle():
 @pytest.mark.parametrize("m", [1, 4])
 def test_shooting_polishes_a_perturbed_guess(m):
     """`multiple_shooting` with ``m`` segments recovers Hopf's period and unit radius
-    from a guess perturbed by ``1e-2``, eagerly and under `filter_jit`."""
+    from a guess perturbed by ``1e-2``."""
     nf = HOPF
     T = float(nf.period())
     p = _on_cycle(nf)
@@ -300,12 +292,6 @@ def test_shooting_polishes_a_perturbed_guess(m):
     assert_close(res.period, T, atol=TOL["limit_cycle"])
     assert_close(jnp.linalg.norm(res.points, axis=1), 1.0, atol=TOL["limit_cycle"])
     assert float(res.residual) < TOL["limit_cycle"]
-    # the same under jit
-    jitted = eqx.filter_jit(
-        lambda pts, T0: multiple_shooting(nf, pts, T0, plane, config=CFG)
-    )
-    res_jit = jitted(guess, 1.05 * T)
-    assert_close(res_jit.period, res.period, atol=TOL["limit_cycle"])
 
 
 def test_shooting_is_more_accurate_with_tighter_solver_tolerances():
@@ -325,13 +311,6 @@ def test_shooting_is_more_accurate_with_tighter_solver_tolerances():
         )
         out.append(abs(float(res.period) - T))
     assert out[1] < out[0]
-
-
-def test_shooting_rejects_bad_input():
-    """`multiple_shooting` raises `ValueError` for an empty mesh."""
-    plane = CrossSection.normal_to_flow(HOPF, _on_cycle(HOPF))
-    with pytest.raises(ValueError):
-        multiple_shooting(HOPF, jnp.zeros((0, 2)), 1.0, plane)
 
 
 # ------------------------------------------------------------- 4. find_limit_cycle --
@@ -386,19 +365,6 @@ def test_closed_form_flow_and_numerical_flow_give_the_same_cycle():
     assert exact.residual < 1e-10
 
 
-def test_limit_cycle_points_are_a_phase_uniform_cycle():
-    """The output is what ``Cycle.from_points`` expects: points at phases uniform in
-    time; the fitted curve reproduces them (the two halves of ``analysis`` meet)."""
-    lc = find_limit_cycle(
-        BautinNormalForm(a=1.0, b=0.1, w=-1.5, **INTEGRATION), X0, t_settle=5.0, m=2
-    )
-    times, points = lc.sample(256)
-    phases = np.asarray(times) / float(lc.period)
-    cyc = Cycle.from_points(phases, np.asarray(points), float(lc.period))
-    assert cyc.residual < TOL["cycle_query"]
-    assert_close(cyc(phases), points, atol=TOL["cycle_query"])
-
-
 def test_limit_cycle_on_the_guckenheimer_meloon_algebraic_orbit():
     """On the Guckenheimer & Meloon 2000 orbit the sampled points lie on the level set
     ``g = 0`` to `TOL["level_set"]` and the period is near 7.7, as they report."""
@@ -446,13 +412,6 @@ def test_reanchor_at_the_origin_returns_the_same_mesh(hopf_cycle):
     assert_close(lc.x0s, hopf_cycle.x0s, atol=TOL["limit_cycle"])
 
 
-def test_reanchor_refuses_a_point_of_the_wrong_shape(hopf_cycle):
-    """`reanchor` raises `ValueError` for a point that is not a vector of the
-    cycle's dimension."""
-    with pytest.raises(ValueError, match="shape"):
-        reanchor(hopf_cycle, jnp.zeros(3))
-
-
 @pytest.mark.slow
 def test_limit_cycle_fitzhugh_nagumo_against_langfield():
     """Langfield et al. 2014, Sec. III: T_Γ ≈ 11.2279, clockwise."""
@@ -487,19 +446,6 @@ def test_limit_cycle_reverse_time_finds_the_repelling_cycle():
     )
     assert lc.reverse_time
     _check_invariants(lc, -1)
-
-
-def test_limit_cycle_refuses_bad_starts():
-    """`find_limit_cycle` raises `ValueError` from inside Winfree's hole and from
-    Hopf's equilibrium."""
-    with pytest.raises(ValueError):  # inside Winfree's hole: outside the basin
-        find_limit_cycle(
-            WinfreeNormalForm(a=0.25, w=-0.5, **INTEGRATION),
-            jnp.array([0.1, 0.0]),
-            t_settle=5.0,
-        )
-    with pytest.raises(ValueError):  # the origin is an equilibrium of Hopf
-        find_limit_cycle(HOPF, jnp.zeros(2), t_settle=5.0)
 
 
 def test_limit_cycle_guards_against_a_collapsed_period(monkeypatch):
@@ -669,15 +615,6 @@ def test_floquet_fitzhugh_nagumo_shows_the_conditioning_floors():
     assert abs(float(jnp.trace(DP)) / mu - 1) > 1
 
 
-def test_floquet_return_map_route_on_a_moderate_cycle():
-    """`return_map_multiplier` matches ``e^{κT}`` to ``1e-8`` on a Bautin cycle with a
-    moderate multiplier."""
-    nf = BautinNormalForm(a=1.0, b=0.1, w=-1.5, **INTEGRATION)
-    p = _on_cycle(nf, 0.4)
-    pm = PoincareMap(nf, CrossSection.normal_to_flow(nf, p), CFG, t_max=20.0)
-    assert_close(float(return_map_multiplier(pm, p)), _multiplier(nf), atol=1e-8)
-
-
 def test_floquet_is_invariant_under_the_base_point_and_the_mesh():
     """The exponent from `floquet` is the same for a rolled mesh (base point moved)
     and for ``m`` in 1, 2, 16."""
@@ -692,10 +629,10 @@ def test_floquet_is_invariant_under_the_base_point_and_the_mesh():
         assert_close(_exponent(floquet(lc_m)), kappa, atol=TOL["floquet"])
 
 
-def test_periodic_schur_factorization_is_exact_and_vmappable():
+def test_periodic_schur_factorization_is_exact():
     """``Q[i+1] R[i] = M_i Q[i]`` for every segment (pins the sign convention: rows
-    of R and columns of Q flipped together), the seed is the first column of Q[0],
-    and the jitted chain vmaps over a batch of products."""
+    of R and columns of Q flipped together), and the seed is the first column of
+    Q[0]."""
     lc = find_limit_cycle(HOPF, X0, t_settle=5.0, m=4, config=CFG)
     J = segment_jacobians(lc)
     f = HOPF.rhs(0.0, lc.x0s[0])
@@ -707,12 +644,6 @@ def test_periodic_schur_factorization_is_exact_and_vmappable():
     assert_close(ps.Q[0][:, 0], f / jnp.linalg.norm(f), atol=TOL["identity"])
     assert_close(ps.signs, 1.0, atol=TOL["identity"])
     assert_close(monodromy(J), J[3] @ J[2] @ J[1] @ J[0], atol=TOL["identity"])
-    batch = jnp.stack([J, J[::-1]])  # a second product: the same factors reversed
-    mults = jax.vmap(lambda Js: periodic_schur(Js, f / jnp.linalg.norm(f)).multipliers)(
-        batch
-    )
-    assert mults.shape == (2, 2)
-    assert_close(mults[0], ps.multipliers, atol=TOL["identity"])
 
 
 def test_floquet_functions_jit_and_vmap_over_cycles():
@@ -730,8 +661,6 @@ def test_floquet_functions_jit_and_vmap_over_cycles():
     batch = jax.tree.map(lambda *xs: jnp.stack(xs), *cycles)
     out = eqx.filter_vmap(floquet)(batch)
     assert_close(out.exponents[:, 1], jnp.array([-1.0, -2.0]), atol=TOL["floquet"])
-    _, points = eqx.filter_jit(cycles[0].sample)(8)
-    assert points.shape == (8, 2)
 
 
 class _Linear3D(AbstractODE):

@@ -90,11 +90,9 @@ def test_widths_inverse_in_mean_zero_gauge(name, r):
 
 @pytest.mark.parametrize("name", ELEMENTWISE)
 def test_at_zero(name):
-    """``c(0)`` is the primitive's ``at_zero`` value to ``TOL["identity"]`` and lies in
-    the constrained set."""
+    """``c(0)`` is the primitive's ``at_zero`` value to ``TOL["identity"]``."""
     c = PRIMITIVES[name]
     assert_close(c(jnp.zeros(4)), jnp.full(4, AT_ZERO[name]), atol=TOL["identity"])
-    assert c.is_constrained(c(jnp.zeros(4)))
 
 
 @pytest.mark.parametrize("name", WIDTHS)

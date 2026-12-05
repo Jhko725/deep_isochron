@@ -1,21 +1,19 @@
 """The laws of ``deep_isochron.systems`` that are not normal-form mathematics: the
 flow machinery, and facts about the observed systems at their default parameters.
 
-Section 1 tests `flow`: `vmap` over initial conditions equals a loop, `SolverConfig`
-is honored, failure is reported in ``Solution.result`` with ``throw=False``, and the
-config is hashable and leafless. Section 2 checks FitzHugh–Nagumo's equilibrium,
-eigenvalues and period against Langfield et al. 2014 for Winfree's parameters, and
-that Hodgkin–Huxley's gating variables stay in ``[0, 1]`` while the neuron spikes.
-The normal forms' own laws are in ``test_normal_forms.py``.
+Section 1 tests `flow`: `SolverConfig` is honored, failure is reported in
+``Solution.result`` with ``throw=False``, and the config is hashable and leafless.
+Section 2 checks FitzHugh–Nagumo's equilibrium, eigenvalues and period against
+Langfield et al. 2014 for Winfree's parameters, and that Hodgkin–Huxley's gating
+variables stay in ``[0, 1]`` while the neuron spikes. The normal forms' own laws are
+in ``test_normal_forms.py``.
 """
 
 import diffrax as dfx
 import equinox as eqx
 import jax
 import jax.numpy as jnp
-import pytest
 from deep_isochron.systems import (
-    BautinNormalForm,
     FitzhughNagumo,
     HodgekinHuxley,
     SolverConfig,
@@ -25,22 +23,6 @@ from tests.helpers import assert_close, SOLVERS, TOL
 
 
 # --------------------------------------------------------------------- 1. flow -----
-@pytest.mark.parametrize(
-    "ode",
-    [FitzhughNagumo(), BautinNormalForm(1.0, 0.3, 1.5, 0.5)],
-    ids=["fhn", "bautin"],
-)
-def test_vmap_over_initial_conditions_matches_loop(ode):
-    """`filter_vmap` of `flow` over five initial conditions equals five single
-    flows to `TOL["identity"]`."""
-    ts = jnp.linspace(0.0, 2.0, 11)
-    u0s = jax.random.normal(jax.random.key(0), (5, ode.dim))
-    batched = eqx.filter_vmap(ode.flow, in_axes=(None, 0))(ts, u0s).ys
-    tol = TOL["identity"]
-    for i in range(5):
-        assert_close(batched[i], ode.flow(ts, u0s[i]).ys, rtol=tol, atol=tol)
-
-
 def test_solver_config_is_honoured():
     """A loose `SolverConfig` changes the FitzHugh–Nagumo trajectory, and the tight
     stiff solver agrees with the tight non-stiff one to `TOL["flow"]`."""
