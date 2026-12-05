@@ -47,4 +47,5 @@ No decision here meets the test for an ADR: each is undone by reverting a commit
 | `tests/test_normal_forms.py` — `test_bautin_basin_ends_at_the_outer_cycle` | | |
 | `justfile` — the recipe `paper` | | |
 | `docs/index.md` — the row of this document | | |
+| `docs/changes/2026-12-05-integration.md` — status `merged`, so that the rounds check skips it | | |
 | `docs/changes/2026-12-05-sandbox-sync.md` — this document | | |
