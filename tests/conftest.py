@@ -73,11 +73,11 @@ def _discard_compilations():
 def auto():
     """AUTO-07p's Python layer on the built tree, or a skip when no tree is found; the
     fixture of every test marked ``auto``."""
-    from deep_isochron.analysis.ode.auto import _env
+    from deep_isochron.analysis.ode.auto import AutoNotInstalled, load_auto
 
     try:
-        return _env.load_auto()
-    except _env.AutoNotInstalled as exc:
+        return load_auto()
+    except AutoNotInstalled as exc:
         pytest.skip(str(exc))
 
 

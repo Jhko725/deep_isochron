@@ -195,7 +195,6 @@ PHASE_T_END = {
 # reason ends; `scripts/checks/check_tests.py` parses this literal (it never imports
 # this module) and flags an unlisted private import and an entry that nothing imports.
 PRIVATE_IMPORTS: dict[str, str] = {
-    "_env": "no public route yet",
     "_stage_sequence": (
         "the reversed stage order and its maps are computed only here; the public "
         "figure functions that call it return figures, which tests do not inspect"

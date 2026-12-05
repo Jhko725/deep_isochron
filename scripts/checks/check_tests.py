@@ -4,9 +4,10 @@ imports of the tests.
 
 A raise is tested only when it protects a result, and the test says what it protects
 in a marker, ``@pytest.mark.protects("<what goes wrong without the raise>")``. A test
-imports no private name of the package; an exception is a key of the literal
-dictionary ``PRIVATE_IMPORTS`` in ``tests/helpers.py``, with its reason as the value.
-The check parses the files with ``ast`` and flags four patterns:
+imports no private name of the package and nothing from a private module of it; an
+exception is a key of the literal dictionary ``PRIVATE_IMPORTS`` in
+``tests/helpers.py``, with its reason as the value. The check parses the files with
+``ast`` and flags five patterns:
 
 1. A test function (a module-level ``def test_*`` in ``tests/test_*.py``) whose body
    uses ``pytest.raises`` and that has no ``protects`` marker.
@@ -14,8 +15,16 @@ The check parses the files with ``ast`` and flags four patterns:
 3. A ``protects`` marker on a test whose body does not use ``pytest.raises``.
 4. An import, in any Python file under ``tests/``, from ``deep_isochron`` or one of its
    submodules, of a name that begins with ``_`` and is not a key of
-   ``PRIVATE_IMPORTS``; and a key of ``PRIVATE_IMPORTS`` that no file under ``tests/``
-   imports, since its reason has ended.
+   ``PRIVATE_IMPORTS``.
+5. An import, in any Python file under ``tests/``, whose module path under
+   ``deep_isochron`` has a component that begins with ``_`` and is not a key of
+   ``PRIVATE_IMPORTS``: ``from deep_isochron.x._private import name`` or
+   ``import deep_isochron.x._private``.
+
+A key of ``PRIVATE_IMPORTS`` that no file under ``tests/`` imports, as a name or as a
+module component, is flagged too, since its reason has ended. A string that names a
+private module, such as the target of ``monkeypatch.setattr``, is not an import and is
+not flagged.
 
 The check reads ``PRIVATE_IMPORTS`` by parsing ``tests/helpers.py``, never by importing
 it, and it imports nothing from the package or from ``tests/``.
@@ -98,18 +107,22 @@ class TestFunctionFacts:
 
 @dataclass(frozen=True)
 class PrivateImport:
-    """One private name imported from the package.
+    """One private name imported from the package, or one private component of the
+    module path of an import from it.
 
     **Attributes:**
 
     - `path`: the importing file, relative to the repository root.
     - `line`: the line of the import.
-    - `name`: the imported name, which begins with ``_``.
+    - `name`: the imported name or the module component, which begins with ``_``.
+    - `module`: whether `name` is a component of the module path rather than an
+        imported name.
     """
 
     path: str
     line: int
     name: str
+    module: bool
 
 
 def is_protects_marker(decorator: ast.expr) -> bool:
@@ -155,20 +168,35 @@ def test_function_facts(path: Path, root: Path) -> Iterator[TestFunctionFacts]:
             )
 
 
+def imported_modules(node: ast.AST) -> list[tuple[str, list[str]]]:
+    """The absolute modules that the statement `node` imports from, each with the
+    names it imports from that module: ``import a.b`` gives ``("a.b", [])`` and
+    ``from a.b import c`` gives ``("a.b", ["c"])``. A relative import and any other
+    statement give none."""
+    if isinstance(node, ast.Import):
+        return [(alias.name, []) for alias in node.names]
+    if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+        return [(node.module, [alias.name for alias in node.names])]
+    return []
+
+
 def private_imports(path: Path, root: Path) -> Iterator[PrivateImport]:
-    """Every name beginning with ``_`` that the file `path` imports from the package,
-    at any depth of the file, named relative to `root`."""
+    """Every component beginning with ``_`` of a package module that the file `path`
+    imports from, and every name beginning with ``_`` that it imports from one, at any
+    depth of the file, named relative to `root`."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     file = path.relative_to(root).as_posix()
     for node in ast.walk(tree):
-        if not isinstance(node, ast.ImportFrom) or node.level != 0:
-            continue
-        module = node.module or ""
-        if module != PACKAGE and not module.startswith(f"{PACKAGE}."):
-            continue
-        for alias in node.names:
-            if alias.name.startswith("_"):
-                yield PrivateImport(file, node.lineno, alias.name)
+        for module, names in imported_modules(node):
+            head, *components = module.split(".")
+            if head != PACKAGE:
+                continue
+            for c in components:
+                if c.startswith("_"):
+                    yield PrivateImport(file, node.lineno, c, module=True)
+            for name in names:
+                if name.startswith("_"):
+                    yield PrivateImport(file, node.lineno, name, module=False)
 
 
 def allowed_private_imports(path: Path) -> dict[str, int]:
@@ -225,15 +253,17 @@ def function_problems(facts: TestFunctionFacts) -> Iterator[Problem]:
 def import_problems(
     imports: list[PrivateImport], allowed: dict[str, int], helpers: str
 ) -> Iterator[Problem]:
-    """The problems of the private imports: a name that `allowed` does not list, and a
-    key of `allowed`, on its line of the file `helpers`, that nothing imports."""
+    """The problems of the private imports: a name or module component that `allowed`
+    does not list, and a key of `allowed`, on its line of the file `helpers`, that
+    nothing imports."""
     for i in imports:
         if i.name not in allowed:
+            what = "from the private module" if i.module else "the private name"
             yield Problem(
                 i.path,
                 i.line,
-                f"imports the private name {i.name}; add it to {ALLOWED_NAME} in "
-                f"{helpers} with its reason, or use a public name",
+                f"imports {what} {i.name}; add it to {ALLOWED_NAME} in {helpers} "
+                "with its reason, or use a public name",
             )
     imported = {i.name for i in imports}
     for name, line in allowed.items():

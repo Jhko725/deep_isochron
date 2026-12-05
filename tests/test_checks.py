@@ -113,7 +113,7 @@ def test_y(n):
     ]
 
 
-CLEAN_HELPERS = """PRIVATE_IMPORTS = {"_kept": "a reason"}
+CLEAN_HELPERS = """PRIVATE_IMPORTS = {"_kept": "a reason", "_kept_module": "a reason"}
 """
 
 CLEAN_TEST = """import pytest
@@ -124,6 +124,9 @@ from deep_isochron.analysis import _kept, public
 def test_marked():
     with pytest.raises(ValueError):
         public()
+
+
+from deep_isochron.analysis._kept_module import name
 """
 
 
@@ -140,8 +143,8 @@ def _tree(tmp_path: Path, test: str, helpers: str = CLEAN_HELPERS) -> Path:
 def test_test_check_passes_a_marked_raise_and_a_listed_private_import(
     tmp_path: Path,
 ) -> None:
-    """A raise with its marker and a private import listed in `PRIVATE_IMPORTS` give no
-    problem."""
+    """A raise with its marker, a private name and an import from a private module, both
+    listed in `PRIVATE_IMPORTS`, give no problem."""
     assert check_tests.problems(_tree(tmp_path, CLEAN_TEST)) == []
 
 
@@ -157,6 +160,11 @@ def test_test_check_passes_a_marked_raise_and_a_listed_private_import(
             5,
         ),
         ("_kept, public", "_kept, _other, public", 2),
+        (
+            "_kept_module import name\n",
+            "_kept_module import name\nimport deep_isochron.analysis._hidden\n",
+            12,
+        ),
     ],
     ids=[
         "raise-without-marker",
@@ -164,6 +172,7 @@ def test_test_check_passes_a_marked_raise_and_a_listed_private_import(
         "marker-with-blank-reason",
         "marker-without-raise",
         "unlisted-private-import",
+        "unlisted-private-module",
     ],
 )
 def test_test_check_flags_one_problem_per_violation(
@@ -181,7 +190,11 @@ def test_test_check_flags_a_stale_private_import(tmp_path: Path) -> None:
     """A key of `PRIVATE_IMPORTS` that no file under ``tests/`` imports is one
     problem, on its line of ``tests/helpers.py``."""
     helpers = (
-        'PRIVATE_IMPORTS = {\n    "_kept": "a reason",\n    "_gone": "a reason",\n}\n'
+        "PRIVATE_IMPORTS = {\n"
+        '    "_kept": "a reason",\n'
+        '    "_gone": "a reason",\n'
+        '    "_kept_module": "a reason",\n'
+        "}\n"
     )
     found = check_tests.problems(_tree(tmp_path, CLEAN_TEST, helpers))
     assert [(p.path, p.line) for p in found] == [("tests/helpers.py", 3)]

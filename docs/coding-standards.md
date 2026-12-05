@@ -61,9 +61,9 @@ fifth of the run time and 40 tests that asserted only a raise. The reasoning is 
   its own to get wrong: a custom JVP, a static argument, a compile-count guard.
 - **Shapes and smoke.** No test only checks a shape or that a call returns. One
   end-to-end smoke test per pipeline covers those.
-- **Private names.** A test imports no private name of the package. An exception is an
-  entry of `PRIVATE_IMPORTS` in `tests/helpers.py` with its reason, and it is removed
-  when the reason ends.
+- **Private names.** A test imports no private name of the package and nothing from a
+  private module of it. An exception is an entry of `PRIVATE_IMPORTS` in
+  `tests/helpers.py` with its reason, and it is removed when the reason ends.
 
 Two parts of the rule are checked by `scripts/checks/check_tests.py`: the marker on a
 test that uses `pytest.raises`, and the private imports. The rest needs judgment. The
@@ -155,7 +155,7 @@ This section says what each check is for; the file has the current values.
 | a driver called again with new values compiles nothing: times and parameters reach `filter_jit` as arrays, a vector field is a module-level function or a bound method, loops run under a jit | `tests/helpers.py` `CompileCounter` in `test_find_limit_cycle_compiles_nothing_for_new_values` and `test_integrations_compile_nothing_for_new_parameters` | `prek`, CI (the tests) |
 | a table in a document that restates code (the `PAR` slot layout, what each stage passes to AUTO, the fields of `IsochronSettings`) is derived by a test that renders the code's values in the table's own cells, so the table cannot drift from the code | `tests/test_auto_codegen.py` `test_the_guides_slot_table_is_the_layout`, `tests/test_auto_stages.py` `test_the_guides_stage_table_is_what_the_stages_pass` (`auto`) for [`guides/auto-pipeline.md`](guides/auto-pipeline.md); `tests/test_isochron.py` `test_the_guides_settings_rows_are_the_fields` for [`guides/isochrons.md`](guides/isochrons.md) | CI (the tests) |
 | no `# ty: ignore` under `src/` | `! grep -rn 'ty: ignore' src` (ty itself honors the comments) | CI |
-| a `protects` marker with a reason on every test that uses `pytest.raises`; no private import from the package outside `PRIVATE_IMPORTS` | `scripts/checks/check_tests.py` | `prek`, CI |
+| a `protects` marker with a reason on every test that uses `pytest.raises`; no private name or private module of the package imported outside `PRIVATE_IMPORTS` | `scripts/checks/check_tests.py` | `prek`, CI |
 
 The one deliberate exemption is in `scripts/diagnostics/bench_dataloader.py`, which times
 `jax.scipy.linalg.expm` against the closed-form rotation. That timing is the measurement

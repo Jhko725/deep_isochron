@@ -11,7 +11,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from deep_isochron.analysis.ode.auto import _env, write_problem
+from deep_isochron.analysis.ode.auto import (
+    auto_dir,
+    AutoNotInstalled,
+    pinned_commit,
+    write_problem,
+)
 from deep_isochron.systems import FitzhughNagumo
 
 
@@ -36,19 +41,22 @@ def test_variables_then_default(tmp_path, monkeypatch):
     ours, theirs = (_fake_tree(tmp_path / name) for name in ("ours", "theirs"))
     monkeypatch.setenv("DEEP_ISOCHRON_AUTO_DIR", str(ours))
     monkeypatch.setenv("AUTO_DIR", str(theirs))
-    assert _env.auto_dir() == ours
+    assert auto_dir() == ours
     monkeypatch.delenv("DEEP_ISOCHRON_AUTO_DIR")
-    assert _env.auto_dir() == theirs
+    assert auto_dir() == theirs
     monkeypatch.delenv("AUTO_DIR")
-    monkeypatch.setattr(_env, "DEFAULT_DIR", tmp_path / "nowhere")
-    with pytest.raises(_env.AutoNotInstalled, match="nowhere.*scripts/install_auto.sh"):
-        _env.auto_dir()
+    # `auto_dir` reads `DEFAULT_DIR` from `_env`, so the patch names that module.
+    monkeypatch.setattr(
+        "deep_isochron.analysis.ode.auto._env.DEFAULT_DIR", tmp_path / "nowhere"
+    )
+    with pytest.raises(AutoNotInstalled, match="nowhere.*scripts/install_auto.sh"):
+        auto_dir()
 
 
 def test_the_python_layer_is_pinned_by_commit():
     """The installed ``auto-07p`` comes from git at a 40-character commit, the one that
     ``scripts/install_auto.sh`` builds."""
-    commit = _env.pinned_commit()
+    commit = pinned_commit()
     assert commit is not None and len(commit) == 40
 
 

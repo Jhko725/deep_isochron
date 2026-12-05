@@ -9,6 +9,12 @@ types), ``runner`` (an AUTO session and its runs), ``stages`` (the four numerica
 stages) and ``foliation`` (the driver, ``isochron_foliation``).
 """
 
+from ._env import (
+    auto_dir as auto_dir,
+    AutoNotInstalled as AutoNotInstalled,
+    load_auto as load_auto,
+    pinned_commit as pinned_commit,
+)
 from .codegen import (
     auto_pars as auto_pars,
     AutoProblem as AutoProblem,
