@@ -1,7 +1,7 @@
 ---
 type: roadmap
 status: current
-updated: 2026-12-05
+updated: 2026-12-11
 sources:
   - "joon"
   - "claude"
@@ -24,14 +24,15 @@ finished, and their items are rows of the ledger.
 
 ## The branches, in order
 
-Joon set this order on 2026-12-05.
+Joon set this order on 2026-12-05. On 2026-12-11 he put `metrics-contract` before `plotting-shared`.
 
 | # | Branch | What it does | State |
 |---|---|---|---|
 | 1 | `sandbox-sync` | The conventions of the `sandbox` repository, this rewrite of the roadmap, the basin of `BautinNormalForm` for $-1 < b < 0$, and the `just paper` recipe | merged on 2026-12-05 |
 | 2 | `test-scope` | A rule for what a test is for, settled on 2026-12-05 and planned in [`plans/2026-12-05-test-scope.md`](plans/2026-12-05-test-scope.md), and the whole suite slimmed against it. The plotting rows of theme T1 below are resolved here | landed on 2026-12-11 |
-| 3 | `plotting-shared` | The plotting functions that the manuscript figures will use, one function for each job (theme T2) | next |
-| 4 | The manuscript plan | S1 to S7 below. S1 can start once `test-scope` has merged, alongside `plotting-shared` | after `test-scope` |
+| 3 | `metrics-contract` | The training modules (theme T4) and the code of S1: one contract for the validation metrics, the trainer loop in three roles, the fixed-point metric, and the evaluation of a saved run. Planned in [`plans/2026-12-11-metrics-contract.md`](plans/2026-12-11-metrics-contract.md) | current |
+| 4 | `plotting-shared` | The plotting functions that the manuscript figures will use, one function for each job (theme T2) | reassessed after `metrics-contract`, as Joon decided on 2026-12-11 |
+| 5 | The manuscript plan | S1 to S7 below. S1 can start once `test-scope` has merged, alongside `plotting-shared` | after `test-scope` |
 
 Held, each with its reason:
 
@@ -40,8 +41,6 @@ Held, each with its reason:
 - The second pass over docstrings and documents with the `clear-prose` skill waits
   until `plotting-shared` has merged, since that branch rewrites many of the
   docstrings. It is then limited to what `plotting-shared` did not touch.
-- The cleanup of the training modules (theme T4) waits until Joon's current
-  experiments allow it, since it changes the code that they run.
 
 ## The manuscript plan (agreed 2026-12-03)
 

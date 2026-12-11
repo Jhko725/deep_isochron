@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-12-05
+updated: 2026-12-11
 ---
 
 # `deep_isochron` documentation — index
@@ -116,6 +116,7 @@ No ADR is superseded.
 | `integration` | [`2026-12-05-integration.md`](changes/2026-12-05-integration.md) |
 | `sandbox-sync` | [`2026-12-05-sandbox-sync.md`](changes/2026-12-05-sandbox-sync.md) |
 | `test-scope` | [`2026-12-05-test-scope.md`](changes/2026-12-05-test-scope.md) |
+| `metrics-contract` | [`2026-12-11-metrics-contract.md`](changes/2026-12-11-metrics-contract.md) |
 
 ## Plans (`plans/`) — the handoff of each implementation round, frozen when committed
 
@@ -123,6 +124,7 @@ No ADR is superseded.
 |---|---|
 | `conventions-sync` | [`2026-11-25-conventions-sync.md`](plans/2026-11-25-conventions-sync.md) |
 | `test-scope` | [`2026-12-05-test-scope.md`](plans/2026-12-05-test-scope.md) |
+| `metrics-contract` | [`2026-12-11-metrics-contract.md`](plans/2026-12-11-metrics-contract.md) |
 
 ## Test reviews (`reviews/`) — the verdicts of the `test-reviewer` agent, one document per run
 

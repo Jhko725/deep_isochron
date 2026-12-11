@@ -1,6 +1,6 @@
 ---
 type: change
-status: landed
+status: merged
 updated: 2026-12-11
 sources:
   - "[The handoff of the round](../plans/2026-12-05-test-scope.md)"

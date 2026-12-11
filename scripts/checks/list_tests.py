@@ -24,6 +24,7 @@ Usage: ``uv run python scripts/checks/list_tests.py`` (no arguments), or
 from __future__ import annotations
 
 import ast
+import os
 import re
 import sys
 from collections.abc import Iterator
@@ -129,8 +130,14 @@ def format_entry(entry: IndexEntry) -> str:
 
 def main() -> int:
     """Print the index of the suite under `ROOT`; return the exit code."""
-    for entry in index(ROOT):
-        print(format_entry(entry))
+    try:
+        for entry in index(ROOT):
+            print(format_entry(entry))
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader, such as `head -1`, closed the pipe. Point stdout at the null
+        # device so that the interpreter's flush at exit does not raise again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     return 0
 
 
