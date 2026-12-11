@@ -23,7 +23,7 @@ The rules, each over every Markdown file under ``docs``:
    other than ``superseded``, ``amended`` included) carries no ``superseded_by`` and is
    linked under *In force*.
 7. No ``[unconfirmed]`` marker stands in a document whose status is ``agreed``,
-   ``accepted``, ``amended`` or ``merged``.
+   ``accepted``, ``amended`` or ``merged``, outside the rows of *Review notes*.
 8. Each form of `REQUIRED_HEADINGS` is quoted by exactly one fenced ``markdown``
    template of ``docs/document-conventions.md``, and each template quotes exactly one
    form. A template line is a heading, then optionally two or more spaces and a
@@ -144,6 +144,8 @@ PLANNED_EXPERIMENT_SECTIONS = 2
 """A ``planned`` experiment report has written its first two sections only."""
 SETTLED = ("agreed", "accepted", "amended", "merged")
 UNCONFIRMED = "[unconfirmed]"
+REVIEW_NOTES = "## Review notes"
+"""The heading of a change document's review table, whose rows rule 7 leaves out."""
 # Inline code, in which the marker is mentioned and not used.
 CODE_SPAN = re.compile(r"`[^`\n]*`")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
@@ -534,21 +536,35 @@ def adr_problems(docs: list[Document]) -> Iterator[str]:
         )
 
 
-def unconfirmed_problems(docs: list[Document]) -> Iterator[str]:
-    """Rule 7: an ``[unconfirmed]`` marker inside a settled document.
+def unconfirmed_lines(body: str) -> Iterator[int]:
+    """The 1-based lines of `body` on which an ``[unconfirmed]`` marker counts.
 
     The marker in code font is a mention of it, as in a sentence about removing
-    markers, and does not count.
+    markers, and does not count. A marker in a table row of *Review notes* does not
+    count either: every round of a settled document is closed, ``check_changes.py``
+    refuses an edit to a row of a closed round, and Joon's reply in the row answers
+    the marker.
     """
+    in_review_notes = False
+    for number, line in enumerate(body.splitlines(), start=1):
+        if line.startswith("## "):
+            in_review_notes = line.strip() == REVIEW_NOTES
+        if in_review_notes and line.startswith("|"):
+            continue
+        if UNCONFIRMED in CODE_SPAN.sub("", line):
+            yield number
+
+
+def unconfirmed_problems(docs: list[Document]) -> Iterator[str]:
+    """Rule 7: an ``[unconfirmed]`` marker that counts inside a settled document."""
     for doc in docs:
         if doc.status not in SETTLED:
             continue
-        for number, line in enumerate(doc.body.splitlines(), start=doc.offset + 1):
-            if UNCONFIRMED in CODE_SPAN.sub("", line):
-                yield (
-                    f"docs/{doc.relative}:{number}: `{UNCONFIRMED}` in a document with"
-                    f" status `{doc.status}`"
-                )
+        for number in unconfirmed_lines(doc.body):
+            yield (
+                f"docs/{doc.relative}:{number + doc.offset}: `{UNCONFIRMED}` in a"
+                f" document with status `{doc.status}`"
+            )
 
 
 def templates() -> list[tuple[str, ...]]:

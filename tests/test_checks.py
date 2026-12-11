@@ -1,7 +1,7 @@
 # Adapted from Jhko725/UniversalForceReconstruction tests/test_checks.py at b9e4cc3.
 """Directed tests of the pure functions of ``scripts/checks/check_handoff.py``,
-``scripts/checks/list_tests.py``, ``scripts/checks/check_tests.py`` and
-``scripts/docs/generate_references.py``.
+``scripts/checks/list_tests.py``, ``scripts/checks/check_tests.py``,
+``scripts/checks/check_docs.py`` and ``scripts/docs/generate_references.py``.
 
 The handoff script reads a handoff document and checks it against git, ``just`` and
 pytest; these tests cover only the parts that read text, so they need no repository
@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import check_docs
 import check_handoff
 import check_tests
 import list_tests
@@ -198,6 +199,26 @@ def test_test_check_flags_a_stale_private_import(tmp_path: Path) -> None:
     )
     found = check_tests.problems(_tree(tmp_path, CLEAN_TEST, helpers))
     assert [(p.path, p.line) for p in found] == [("tests/helpers.py", 3)]
+
+
+def test_unconfirmed_marker_counts_outside_review_rows_and_code_font() -> None:
+    """Rule 7 of ``check_docs.py`` counts a marker in prose, also in prose under
+    *Review notes*, and leaves out a mention in code font and a row of the review
+    table, which a closed round does not let anyone edit."""
+    body = "\n".join(
+        [
+            "## Design",
+            "1. A choice. **[unconfirmed]**",
+            "The marker `[unconfirmed]` is a mention.",
+            "| a table outside the review | [unconfirmed] |",
+            "## Review notes",
+            "A sentence under the heading. [unconfirmed]",
+            "| `a.py` — a change [unconfirmed] | Confirmed | None |",
+            "## Later",
+            "| a row after the review [unconfirmed] |",
+        ]
+    )
+    assert list(check_docs.unconfirmed_lines(body)) == [2, 4, 6, 9]
 
 
 @pytest.fixture(scope="module")

@@ -263,7 +263,7 @@ The fourth column is a unit or a range because this repository has no table of n
 
 ## Unconfirmed decisions
 
-A decision that Claude took and Joon has not confirmed is marked **[unconfirmed]** where it is stated. `just pending` lists every marker with its file and line. `check_docs.py` fails on a marker inside a document whose status is `agreed`, `accepted`, `amended` or `merged`, so that nothing unconfirmed is recorded as settled. The marker written in code font is a mention of it and does not count.
+A decision that Claude took and Joon has not confirmed is marked **[unconfirmed]** where it is stated. `just pending` lists every marker with its file and line. `check_docs.py` fails on a marker inside a document whose status is `agreed`, `accepted`, `amended` or `merged`, so that nothing unconfirmed is recorded as settled. The marker written in code font is a mention of it and does not count. A marker in a row of *Review notes* does not count either: the rounds of a settled document are closed, a closed round's row is not edited, and Joon's reply in the row answers the marker. A new marker is written in *Design* or *Open issues*, where it can be removed once it is confirmed, and not in a review row.
 
 ## Paragraphs
 

@@ -32,6 +32,10 @@ repository's files disagree, the repository's files take precedence.
   since opening a round is the orchestrator's. You edit nothing else in it: no
   *Summary*, *Design*, *Tests* counts or *Open issues*, and never the *Thoughts* or
   *Modifications* columns.
+- You write no `[unconfirmed]` marker in a review row: the row is frozen once its round
+  closes, so the marker could never be removed. A choice that the brief did not make
+  goes in your report under deviations, and the orchestrator records it in
+  *Open issues*.
 - You do not edit `docs/coding-standards.md`, any ADR, `docs/roadmap.md`,
   `docs/architecture.md`, the design documents, or `isochron2pbvp/`. You edit no
   notebook: a notebook that must follow an API change is the orchestrator's, under

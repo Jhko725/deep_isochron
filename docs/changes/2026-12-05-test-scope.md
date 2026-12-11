@@ -14,7 +14,7 @@ sources:
 
 The branch writes down what a test in `deep_isochron` is for, and slims the suite against that rule. Joon set the rule on 2026-12-05, after a survey of the suite at `3fc18c0` found 65 plotting tests that took a fifth of the run time and 40 tests that asserted only that an exception is raised.
 
-The suite went from 368 test functions to 305, and the Python files under `tests/` from 9,706 lines to 8,326. Run one after the other on one machine on 2026-12-11, the quick tier at the `dev` profile takes 345 s, where the suite of `3fc18c0` takes 576 s. The two plotting files went from 65 tests to 38, and from 168 s to 23 s, measured when they held 40.
+The suite went from 368 test functions to 307, and the Python files under `tests/` from 9,706 lines to 8,364. Two of the 307 are tests that the second review round added. Run one after the other on one machine on 2026-12-11, the quick tier at the `dev` profile takes 345 s, where the suite of `3fc18c0` takes 576 s. The two plotting files went from 65 tests to 38, and from 168 s to 23 s, measured when they held 40.
 
 The branch has four parts:
 
@@ -126,6 +126,9 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 - **The second review applied to the numerical tests, at `abf009e`.** `uv run just test dev` on the eleven files it touched gave 351 passed, against 358 passed before, as the implementer reported. At `ci`, the four files with changed strategies gave 26, 18, 186 and 38 passed (`test_normal_forms.py`, `test_splines.py`, `test_bijections.py`, `test_analysis_ode.py`).
 - **The suite at `abf009e`.** The index has 305 lines, from 369, and the Python files under `tests/` have 8,326 lines, from 9,706.
 - **Coverage at closing, at `abf009e`.** The plan's command gave 586 passed, 12 skipped and 1 xfailed in 481 s. The report is `/tmp/coverage-close.json` of the session and is not committed.
+- **The second round, after Joon's review of `98dd3f9`.** At `d8546cf`, `uv run just test dev tests/test_normal_forms.py` gave 27 passed, at `ci` too, and the new assertion failed on a planted sign error in the Winfree override of `eigenvalues_origin`. At `72925a3`, the test files of `analysis`, `analysis.ode` and plotting gave 87 passed at `dev`. With rule 7 of `check_docs.py` changed, `tests/test_checks.py` gave 17 passed, and on this document set to `merged` the check reported no problem, then one problem for a marker planted in *Design*.
+- **The quick tier at the end of the second round.** `uv run just test dev` gave 588 passed, 12 skipped and 1 xfailed in 362 s, run by the orchestrator on the working tree of the round's last commit. The `default` and `ci` profiles were not run again in the session.
+- **CI on pull request #2, at `18dd4e7`.** The jobs `auto` and `slow` succeeded, so the AUTO and gfortran tests that the session skips have run, the two edits in `tests/test_isochron.py` among them. The job `checks` was still running when this was written.
 
 ## Open issues
 
@@ -138,6 +141,7 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 - **`model.phase(model.equilibrium())` is `nan` only for a bijection that maps the equilibrium back to exactly 0.** With a perturbed `BiLipschitzLinear` the round trip leaves about `1e-16` and the phase is a number. The assertion was removed from the test on the perturbed bijection.
 - **The reviewer's remarks on rows it kept are not acted on.** The second review lists them: the registry test of constructor arguments holds only for classes without a required argument, two tests reach private names through attribute access that the check does not see, the reason on the Orbax checkpointer test is unverified, and the isochron gap is computed twice in `plotting/isochrons.py`.
 - **A `monkeypatch.setattr` on a private module by its dotted path is outside the check.** `tests/test_auto_env.py` sets `_env.DEFAULT_DIR` that way, because the test's case has no public route.
+- **A marker in a closed review row no longer blocks the status `merged`.** The `tests/test_normal_forms.py` row of Round 1 carries a marker that `check_changes.py` does not let anyone remove. Joon decided on 2026-12-11 that rule 7 of `check_docs.py` leaves out the rows of *Review notes*, and that an implementer writes no marker in a review row.
 - **The polar template's convention rests on a test of a raise.** Joon's idea of 2026-12-05 is that the template checks its factor `r` at class construction by evaluating $\rho$ at 0. It is theme T7 of the roadmap.
 - **`uv run just test-index | head -1` prints its line and then a `BrokenPipeError` traceback.** The index is larger than a pipe buffer, and `list_tests.py` does not catch the error. The reviewer reads the whole output.
 - **The agent type `implementer` was not registered in the session.** Each implementer was a general-purpose agent on `opus` that read `.claude/agents/implementer.md` first, so no hook blocked a push for it, and none pushed. The first review ran the same way. The second review ran as the registered agent `test-reviewer`.
@@ -202,6 +206,10 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/changes/2026-12-05-test-scope.md` — the three markers of *Open issues* removed, since Joon confirmed the three decisions on 2026-12-11. The marker in the `tests/test_normal_forms.py` row of Round 1 stays, because a closed round is not edited; the decision it marks is the first of the three. The trailing spaces of two *Design* items removed by the whitespace hook | | |
+| `docs/changes/2026-12-05-test-scope.md` — the three markers of *Open issues* removed, since Joon confirmed the three decisions on 2026-12-11. The marker in the `tests/test_normal_forms.py` row of Round 1 stays, because a closed round is not edited; the decision it marks is the first of the three. The trailing spaces of two *Design* items removed by the whitespace hook. Then the second round in *Summary*, *Tests* and *Open issues* | | |
 | `tests/test_normal_forms.py` — `test_jacobian_at_the_origin` now compares `eigenvalues_origin` with the eigenvalues of the autodiff Jacobian of `rhs` at the origin, on every normal form and so on the Winfree override too, and checks that the Jacobian has the form $aI + bJ$. It no longer reads the private hooks `_log_growth_rate_sq` and `_angular_rate_sq`. The finite second derivative of the even forms is its own test, `test_even_forms_are_twice_differentiable_at_the_origin`; 27 tests | | |
 | `src/deep_isochron/analysis/cycle.py` — the property `Cycle.omega` removed: it returned $2\pi$ over the period, no code read it, and `Cycle` works in turns | | |
+| `scripts/checks/check_docs.py` — rule 7 leaves out a marker in a table row of *Review notes*: `check_changes.py` refuses an edit to a row of a closed round, so the marker in the `tests/test_normal_forms.py` row of Round 1 would have failed the check once this document is `merged`. The lines that count are found by the new `unconfirmed_lines` | | |
+| `tests/test_checks.py` — one test of `unconfirmed_lines` on a body written in the test: a marker counts in prose and in a table outside the review, and not in code font or in a review row; 17 tests | | |
+| `docs/document-conventions.md` — § Unconfirmed decisions says that a marker in a review row does not count, and that a new marker goes in *Design* or *Open issues* | | |
+| `.claude/agents/implementer.md` — the boundary says that the implementer writes no marker in a review row and reports the choice as a deviation | | |
