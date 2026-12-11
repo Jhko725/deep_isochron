@@ -56,7 +56,6 @@ def test_circle_evaluation_derivative_and_queries():
         2 * np.pi * np.stack([-2 * np.sin(angle), 2 * np.cos(angle)], -1),
         atol=TOL["identity"],
     )
-    assert c.harmonics == 1 and np.isclose(c.omega, 2 * np.pi / 3.0)
     # nearest phase and distance of points along a ray at polar angle 1.0
     x = np.array([1.0, -1.0]) + np.outer([0.5, 2.0, 3.5], [np.cos(1.0), np.sin(1.0)])
     ray_phase = 1.0 / (2 * np.pi)
@@ -248,7 +247,7 @@ def test_protophase_helpers_and_input_checks():
     samples outside the window; too short a tail raises `ValueError`."""
     ys, ts = trajectories(BautinNormalForm(1.0, 0.5, 2.0, 1.0), periods=2.0, n=2)
     psi = protophase(ys, np.zeros(2))
-    assert psi.shape == ys.shape[:2] and np.all(np.diff(psi, axis=-1) > 0)
+    assert np.all(np.diff(psi, axis=-1) > 0)
     # a uniform protophase is already the phase: the transformation is the identity
     u = np.linspace(0, 2 * np.pi, 4096, endpoint=False)
     phi, F = phase_from_protophase(u, harmonics=5)

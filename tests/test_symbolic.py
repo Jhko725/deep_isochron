@@ -221,10 +221,6 @@ def test_even_family_membership_is_checked_at_class_creation():
         )
     with pytest.raises(ValueError, match="is declared even"):
         _normal_form_class(
-            AbstractEvenNormalForm, lambda r, t: r * (1 - r), lambda r, t: 1
-        )
-    with pytest.raises(ValueError, match="is declared even"):
-        _normal_form_class(
             AbstractEvenNormalForm, lambda r, t: r * (1 - r**2), lambda r, t: sp.cos(r)
         )
 

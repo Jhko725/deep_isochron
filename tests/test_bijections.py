@@ -43,6 +43,7 @@ from tests.helpers import (
 )
 from tests.registry import SCALAR_TEMPLATES, VECTOR_BUILDERS
 from tests.strategies import (
+    any_spline_template,
     perturb,
     point_batches,
     scalar_bijections,
@@ -51,6 +52,11 @@ from tests.strategies import (
 
 
 SCALAR_IDS = list(SCALAR_TEMPLATES)
+ROUND_TRIP_TEMPLATES = {name: st.just(t) for name, t in SCALAR_TEMPLATES.items()} | {
+    "any_spline": any_spline_template()
+}
+"""The templates of the round-trip law: each registry template, and a spline of any
+class with a drawn bin count and range."""
 VECTOR_IDS = list(VECTOR_BUILDERS)
 
 
@@ -76,12 +82,14 @@ def test_scalar_num_params_matches_leaves(name):
     assert t.num_trainable_params == t.num_params
 
 
-@pytest.mark.parametrize("name", SCALAR_IDS)
+@pytest.mark.parametrize("name", list(ROUND_TRIP_TEMPLATES))
 @given(data=st.data())
 def test_scalar_round_trip(name, data):
     """``f⁻¹∘f`` and ``f∘f⁻¹`` return a drawn batch to ``TOL["scalar_roundtrip"]``, and
-    the forward values are finite, over drawn raw parameters."""
-    f = data.draw(scalar_bijections(SCALAR_TEMPLATES[name]), label="bijection")
+    the forward values are finite, over drawn raw parameters, for every registry
+    template and for a spline whose class, bin count and range are drawn."""
+    template = data.draw(ROUND_TRIP_TEMPLATES[name], label="template")
+    f = data.draw(scalar_bijections(template), label="bijection")
     x = data.draw(point_batches(1), label="x")[:, 0]
     y, x_rt, y_rt = roundtrip(f, x)
     assert jnp.all(jnp.isfinite(y)), f"{name}: forward not finite"

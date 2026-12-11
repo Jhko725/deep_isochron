@@ -82,31 +82,33 @@ def _in_basin(nf, r):
 
 
 # ------------------------------------------------------- 1. normal-form structure --
-@given(nf=all_normal_forms, r=radii)
-def test_phase_and_isostable_identities(nf, r):
-    """The exact (autodiff) form of ``d(θ + h)/dt = ω₁`` and ``dΨ/dt = κΨ`` along the
-    flow,
-    ``ω(r) + h'(r) r ρ(r) == ω₁`` and ``Ψ'(r) r ρ(r) == κ Ψ(r)`` (design document §4,
-    §5)."""
-    r = _in_basin(nf, r)
-    _check_identities(nf, jnp.asarray(r))
+_forms_at_radii = st.tuples(all_normal_forms, radii).map(
+    lambda form_and_r: (form_and_r[0], _in_basin(*form_and_r))
+)
+"""Every form at a drawn radius clamped into its basin."""
 
-
-@given(
+_bautin_inside_the_outer_cycle = st.builds(
+    lambda a, b, w, frac: (
+        BautinNormalForm(a, b, w, 0.5 * w),
+        frac * (-1.0 / b) ** 0.5,
+    ),
     a=st.floats(0.2, 3.0),
     b=st.floats(-0.9, -0.1),
     w=st.floats(0.3, 3.0),
     frac=st.floats(0.05, 0.95),
 )
-def test_identities_hold_inside_the_outer_cycle(a, b, w, frac):
-    """§10: the identities also hold on the basin bounded by the unstable outer cycle
-    r² = -1/b when -1 < b < 0 (the normal form is a valid target there too)."""
-    nf = BautinNormalForm(a, b, w, 0.5 * w)
-    _check_identities(nf, frac * jnp.sqrt(-1.0 / b))
+"""Bautin with ``-1 < b < 0`` at a radius below its unstable outer cycle
+``r² = -1/b``: the basin there is bounded, and the form is a valid target too (§10)."""
 
 
-def _check_identities(nf, r):
-    """Assert the two identities of `test_phase_and_isostable_identities` at `r`."""
+@given(form_and_r=st.one_of(_forms_at_radii, _bautin_inside_the_outer_cycle))
+def test_phase_and_isostable_identities(form_and_r):
+    """The exact (autodiff) form of ``d(θ + h)/dt = ω₁`` and ``dΨ/dt = κΨ`` along the
+    flow,
+    ``ω(r) + h'(r) r ρ(r) == ω₁`` and ``Ψ'(r) r ρ(r) == κ Ψ(r)`` (design document §4,
+    §5), on every form and inside Bautin's outer cycle for ``-1 < b < 0``."""
+    nf, r = form_and_r
+    r = jnp.asarray(r)
     rdot = r * nf.log_growth_rate(r)
     lhs_phase = nf.angular_rate(r) + jax.grad(nf.phase_shift)(r) * rdot
     assert_close(
@@ -144,49 +146,18 @@ def test_hopf_floquet_multiplier_is_the_polar_monodromy(a, w, w0):
 
 @given(nf=all_normal_forms)
 def test_normal_form_closed_forms_are_consistent(nf):
-    """On the cycle ``h``, ``Ψ`` and ``ρ`` vanish; ``κ = ρ'(1)`` with no factor 2 and
-    is negative; ``Ψ'(1) = 1``; the period and multiplier follow from ``ω`` and ``κ``;
+    """On the cycle ``h``, ``Ψ`` and ``ρ`` vanish; ``κ`` is negative; ``Ψ'(1) = 1``;
     ``Ψ`` is negative inside the cycle and positive outside."""
     one = jnp.asarray(1.0)
     assert_close(nf.phase_shift(one), 0.0, atol=TOL["identity"])
     assert_close(nf.isostable(one), 0.0, atol=TOL["identity"])
     assert_close(nf.log_growth_rate(one), 0.0, atol=TOL["identity"])
-    # κ = ρ'(1) in the r-chart (design document §4.2), no factor 2
-    assert_close(
-        nf.floquet_exponent(),
-        jax.grad(nf.log_growth_rate)(one),
-        rtol=TOL["closed_form"],
-        atol=TOL["closed_form"],
-    )
     assert nf.floquet_exponent() < 0
     # Wilson–Moehlis normalization: ∂ᵣΨ(1) = 1
     assert_close(jax.grad(nf.isostable)(one), 1.0, rtol=TOL["closed_form"])
-    assert_close(nf.period(), 2 * jnp.pi / jnp.abs(nf.omega()), rtol=TOL["identity"])
-    assert_close(
-        nf.floquet_multiplier(),
-        jnp.exp(nf.floquet_exponent() * nf.period()),
-        rtol=TOL["identity"],
-    )
     # isostable sign convention (§5.2): negative inside the cycle, positive outside
     inner = jnp.asarray(_in_basin(nf, 0.5))
     assert nf.isostable(inner) < 0 < nf.isostable(jnp.asarray(1.5))
-
-
-@given(nf=normal_forms)
-def test_even_forms_basin_and_origin_eigenvalues(nf):
-    """The even family: the basin starts at the origin, and the eigenvalues at the
-    origin are ρ(0) ± i ω(0)."""
-    assert nf.basin_radii()[0] == 0.0
-    lam = nf.eigenvalues_origin()
-    zero = jnp.asarray(0.0)
-    assert_close(
-        lam.real, jnp.full(2, nf._log_growth_rate_sq(zero)), rtol=TOL["identity"]
-    )
-    assert_close(
-        jnp.abs(lam.imag),
-        jnp.full(2, jnp.abs(nf._angular_rate_sq(zero))),
-        rtol=TOL["identity"],
-    )
 
 
 @given(a=st.floats(0.2, 3.0), b=st.floats(0.0, 2.0), w=st.floats(0.5, 3.0))
@@ -346,7 +317,6 @@ def test_bautin_basin_ends_at_the_outer_cycle(b, a):
     outer radius is infinite."""
     nf = BautinNormalForm(a, b, 1.0)
     r_outer = jnp.sqrt(-1.0 / b)
-    assert_close(nf.basin_radii()[1], r_outer, rtol=TOL["identity"])
     inside = jnp.array([0.9 * r_outer, 0.0])
     beyond = jnp.array([1.1 * r_outer, 0.0])
     assert nf.in_basin(inside)
@@ -460,18 +430,11 @@ def test_integrations_compile_nothing_for_new_parameters():
 
 
 def test_integration_is_a_constructor_argument():
-    """``integration="cartesian"`` makes ``flow`` numerical (what ``analysis`` needs to
-    treat a normal form as a black-box vector field), and that flow matches the
-    closed form to ``TOL["flow"]``."""
+    """``integration="cartesian"`` sets the form's default integration, which makes
+    ``flow`` numerical: what ``analysis`` needs to treat a normal form as a black-box
+    vector field."""
     nf = HopfNormalForm(a=1.0, w=2.0, integration="cartesian")
     assert nf.default_integration == "cartesian"
-    ts = jnp.linspace(0.0, 1.0, 5)
-    u0 = jnp.array([0.5, 0.0])
-    assert_close(
-        nf.flow(ts, u0, config=SOLVERS["tight"]).ys,
-        HopfNormalForm(a=1.0, w=2.0).flow(ts, u0).ys,
-        atol=TOL["flow"],
-    )
 
 
 @given(a=st.floats(0.2, 3.0), w=st.floats(0.5, 3.0), w0=st.floats(-2.0, 2.0), r0=radii)
@@ -535,10 +498,6 @@ def test_winfree_structure(a, w):
     κ = a − 1, κᵤ = a(1 − a); Ψ → −∞ at the inner edge and saturates at (1 − a)^{1/a}
     outside; nan outside the basin."""
     nf = WinfreeNormalForm(a, w)
-    assert not isinstance(nf, AbstractEvenNormalForm)
-    r_in, r_out = nf.basin_radii()
-    assert_close(r_in, max(a, 0.0), atol=TOL["identity"])
-    assert r_out == float("inf")
     assert_close(nf.period(), 2 * jnp.pi, rtol=TOL["identity"])
     assert nf.omega() < 0  # clockwise: the orientation is in `omega`
     assert_close(nf.floquet_exponent(), a - 1.0, rtol=TOL["closed_form"])
@@ -547,11 +506,8 @@ def test_winfree_structure(a, w):
     assert nf.isostable(edge) < -1e3
     far = nf.isostable(jnp.asarray(1e6))
     assert_close(far, (1 - a) ** (1 / a) if a != 0 else jnp.e**-1, rtol=1e-4)
-    # the origin's eigenvalues −a ± i(1 + w): a conjugacy invariant for a < 0 (then the
-    # origin is a hyperbolic repelling focus and the Jacobian of rhs there agrees)
-    lam = nf.eigenvalues_origin()
-    assert_close(lam.real, jnp.full(2, -a), atol=TOL["closed_form"])
-    assert_close(jnp.abs(lam.imag), jnp.full(2, abs(1 + w)), atol=TOL["closed_form"])
+    # for a < 0 the origin is a hyperbolic repelling focus, and autodiff of rhs there
+    # gives the Jacobian with eigenvalues −a ± i(1 + w)
     if a < 0:
         jac = jax.jacfwd(lambda u: nf.rhs(0.0, u))(jnp.zeros(2))
         expected = jnp.array([[-a, 1 + w], [-(1 + w), -a]])

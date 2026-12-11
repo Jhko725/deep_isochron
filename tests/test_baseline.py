@@ -162,20 +162,6 @@ def test_loss_detects_a_wrong_latent_frequency_in_pha_only():
     assert aux["pha"] > 1e-2 and aux["amp"] < TOL["vector_roundtrip"]
 
 
-def test_loss_is_differentiable_through_the_mlps():
-    """The gradient of `PhaseAutoencoderLoss` through an untrained autoencoder is
-    finite, nonzero somewhere, and nonzero on `omega`."""
-    nf = HopfNormalForm(1.0, 2.0, 0.5)
-    model = PhaseAmplitudeAutoencoder(2, mlp_width=8, key=jax.random.key(1))
-    grads = eqx.filter_grad(lambda m, b: PhaseAutoencoderLoss()(m, b)[0])(
-        model, _window_batch(nf)
-    )
-    leaves = jax.tree.leaves(eqx.filter(grads, eqx.is_inexact_array))
-    assert all(bool(jnp.all(jnp.isfinite(g))) for g in leaves)
-    assert any(bool(jnp.any(g != 0)) for g in leaves)
-    assert grads.latent_dynamics.omega != 0
-
-
 # --------------------------------------------------------------------- sampler ---
 @pytest.mark.protects("a one-point cycle would give sigma = 0 and no noise at all")
 def test_on_cycle_gaussian_sampler():

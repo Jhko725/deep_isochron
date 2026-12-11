@@ -29,7 +29,6 @@ from tests.helpers import assert_close, roundtrip, TOL
 from tests.registry import SCALAR_TEMPLATES
 from tests.strategies import (
     any_scalar_bijection,
-    any_spline_template,
     point_batches,
     raw_vectors,
     scalar_bijections,
@@ -264,12 +263,3 @@ def test_knot_derivatives(f):
     assert_close(
         jax.vmap(jax.grad(f))(f.xs), f.knot_derivs, rtol=tol, atol=tol, msg="f'(x_k)"
     )
-
-
-@given(f=any_spline_template().flatmap(scalar_bijections), x=point_batches(1))
-def test_spline_any_bin_count_round_trip(f, x):
-    """Round trip for drawn spline class, bin count and range (not just the
-    registry's configs)."""
-    x = x[:, 0]
-    _, x_rt, _ = roundtrip(f, x)
-    assert_close(x_rt, x, rtol=TOL["scalar_roundtrip"], atol=TOL["scalar_roundtrip"])

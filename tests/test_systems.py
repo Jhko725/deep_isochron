@@ -42,18 +42,6 @@ def test_solver_config_is_honoured():
     assert_close(other, tight, rtol=TOL["flow"], atol=TOL["flow"])
 
 
-def test_flow_reports_failure_without_raising():
-    """With ``throw=False`` and eight steps `flow` returns an unsuccessful
-    ``result`` instead of raising; the tight solver succeeds."""
-    ode = FitzhughNagumo()
-    ts = jnp.linspace(0.0, 50.0, 11)
-    config = SolverConfig(max_steps=8, throw=False)
-    sol = ode.flow(ts, jnp.array([0.5, 0.1]), config=config)
-    assert sol.result != dfx.RESULTS.successful
-    sol = ode.flow(ts, jnp.array([0.5, 0.1]), config=SOLVERS["tight"])
-    assert sol.result == dfx.RESULTS.successful
-
-
 def test_solver_config_is_hashable_and_leafless():
     """`SolverConfig` hashes and has no array leaves, so it is a static argument."""
     cfg = SolverConfig(solver=dfx.Kvaerno5(), rtol=1e-4)

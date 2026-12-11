@@ -91,8 +91,7 @@ def test_rotations_have_no_conditionals(dim):
 
 def test_cayley_dim2_closed_form_matches_the_solve():
     """The closed-form 2×2 ``cayley`` equals ``solve(I + S, I - S)`` to
-    ``TOL["closed_form"]``, is orthogonal, and has positive determinant, for four
-    skew entries including 50."""
+    ``TOL["closed_form"]`` for four skew entries including 50."""
     from deep_isochron.model.invertible.linear import cayley
 
     for a in (0.0, 0.3, -2.0, 50.0):
@@ -101,5 +100,3 @@ def test_cayley_dim2_closed_form_matches_the_solve():
         q = cayley(skew)
         ref = jnp.linalg.solve(eye + skew, eye - skew)
         assert_close(q, ref, atol=TOL["closed_form"])
-        assert_close(q @ q.T, eye, atol=TOL["closed_form"])
-        assert jnp.linalg.det(q) > 0

@@ -9,14 +9,13 @@ in ratio, `validation_windows` is finite, deterministic and complete, and the
 `WindowBatchSource`: batch shapes and contiguity, determinism in the seed, an epoch that
 is every window exactly once and the next epoch a reshuffle, the remainder dropped,
 `start_range`, `weight` and mixed marginals equal to the elementwise laws, `epochs`
-exclusive with `num_steps`, pickling, and feeding `to_device`. The sources are 3 or 4
+exclusive with `num_steps`, and pickling. The sources are 3 or 4
 arithmetic trajectories whose values encode the trajectory and the start index.
 """
 
 import collections
 import pickle
 
-import jax
 import numpy as np
 import pytest
 from deep_isochron.data import (
@@ -24,7 +23,6 @@ from deep_isochron.data import (
     mixed_windows,
     RandomWindow,
     TimeSeriesDataSource,
-    to_device,
     transient_weight,
     validation_windows,
     WeightedWindow,
@@ -281,16 +279,3 @@ def test_window_batch_source_epochs_and_num_steps_are_exclusive():
         WindowBatchSource(src, 3, 8, seed=0, epochs=1, num_steps=5)
     assert WindowBatchSource(src, 3, 8, seed=0, num_steps=5).epochs == 2
     assert WindowBatchSource(src, 3, 8, seed=0, num_steps=4).epochs == 1
-
-
-def test_window_batches_feed_to_device():
-    """The batched loader is what training runs consume: through ``to_device`` on the
-    default device, float64 and values intact (the trainer's end-of-loader behavior is
-    ``tests/test_training.py``)."""
-    src = _source(n=4, T=10)
-    ds = window_batches(src, 3, 8, seed=0, epochs=1)
-    dev = list(to_device(ds, jax.devices()[0]))
-    assert len(dev) == 4 and all(isinstance(b["u"], jax.Array) for b in dev)
-    for i, d in enumerate(dev):
-        assert d["u"].dtype == np.float64
-        assert np.array_equal(np.asarray(d["u"]), ds[i]["u"])

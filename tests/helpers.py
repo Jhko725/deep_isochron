@@ -202,9 +202,6 @@ PRIVATE_IMPORTS: dict[str, str] = {
     "_SAMPLES_PER_FRAME": (
         "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
     ),
-    "_TEXT_BOX_PAD": (
-        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
-    ),
     "_FIELD_RESOLUTION": (
         "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
     ),
@@ -212,12 +209,6 @@ PRIVATE_IMPORTS: dict[str, str] = {
         "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
     ),
     "_kick_scene": (
-        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
-    ),
-    "_MIN_LABEL_CLEARANCE_PX": (
-        "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
-    ),
-    "_INNER_RADIUS": (
         "the held redesign of plotting/phase_portrait/ (roadmap T3) makes it public"
     ),
     "_sync_scene": (
