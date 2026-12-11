@@ -1,7 +1,7 @@
 ---
 type: change
-status: in-progress
-updated: 2026-12-05
+status: landed
+updated: 2026-12-11
 sources:
   - "[The handoff of the round](../plans/2026-12-05-test-scope.md)"
   - "[The first test review](../reviews/2026-12-05-test-scope.md)"
@@ -14,7 +14,7 @@ sources:
 
 The branch writes down what a test in `deep_isochron` is for, and slims the suite against that rule. Joon set the rule on 2026-12-05, after a survey of the suite at `3fc18c0` found 65 plotting tests that took a fifth of the run time and 40 tests that asserted only that an exception is raised.
 
-The suite went from 368 test functions to 312, and the Python files under `tests/` from 9,706 lines to 8,485. On one machine with a warm compilation cache, the quick tier at the `dev` profile takes 295 s, where the suite of `3fc18c0` takes 433 s. The two plotting files went from 65 tests to 39, and from 168 s to 23 s, measured when they held 40.
+The suite went from 368 test functions to 305, and the Python files under `tests/` from 9,706 lines to 8,326. Run one after the other on one machine on 2026-12-11, the quick tier at the `dev` profile takes 345 s, where the suite of `3fc18c0` takes 576 s. The two plotting files went from 65 tests to 38, and from 168 s to 23 s, measured when they held 40.
 
 The branch has four parts:
 
@@ -23,7 +23,7 @@ The branch has four parts:
 3. **The slimming.** The verdicts were applied file by file. Joon reviewed every row of the fifteen numerical files before any of them changed.
 4. **The check.** `scripts/checks/check_tests.py` fails on a test that uses `pytest.raises` without `@pytest.mark.protects("<reason>")`, and on an import of a private name or from a private module of the package that `PRIVATE_IMPORTS` in `tests/helpers.py` does not list.
 
-The work follows the committed [plan](../plans/2026-12-05-test-scope.md). Nothing that the library computes changed. One file under `src/` changed: the `auto` package exports four names of its private module.
+The work follows the committed [plan](../plans/2026-12-05-test-scope.md). Nothing that the library computes changed. Two files under `src/` changed: the `auto` package exports four names of its private module, and `PeriodicSchur` lost the property `multipliers`, which had no caller.
 
 ## Design
 
@@ -49,25 +49,26 @@ None in the library. The second review found seven `protects` reasons that were 
 
 The baseline is the plan's section 7, measured by the planning session at `3fc18c0` in a cloud session with a cold compilation cache: `uv run pytest tests -n auto -m "not slow" --hypothesis-profile=dev` gave 748 passed, 12 skipped and 1 xfailed in 627 s.
 
-**The full tier at `2230ffe`,** each run by the orchestrator on two cores with a warm cache:
+**The full tier at `abf009e`,** each run by the orchestrator on 2026-12-11 on two cores:
 
-- `uv run just test default`: 591 passed, 12 skipped and 1 xfailed in 468 s.
-- `uv run just test ci`: 591 passed, 12 skipped and 1 xfailed in 784 s.
-- `uv run just test dev`: 591 passed, 12 skipped and 1 xfailed in 295 s. The same command on the suite of `3fc18c0`, on the same machine and cache, gave 748 passed, 12 skipped and 1 xfailed in 433 s.
+- `uv run just test default`: 586 passed, 12 skipped and 1 xfailed in 767 s.
+- `uv run just test ci`: 586 passed, 12 skipped and 1 xfailed in 916 s.
+- `uv run just test dev`: 586 passed, 12 skipped and 1 xfailed in 407 s. The three runs followed each other, and the first ones filled the compilation cache for tests that the round changed, so their times are not comparable with each other.
+- The quick tier of both suites, one run after the other with the same cache: the suite of `3fc18c0` gave 748 passed, 12 skipped and 1 xfailed in 576 s, and the suite of `abf009e` gave 586 passed, 12 skipped and 1 xfailed in 345 s. The command is the baseline's.
 - `uv run python scripts/checks/check_tests.py`: `0 problem(s)`. `just check`: clean.
 - The 12 skips are the tests marked `auto` and the gfortran tests, which this machine cannot run. Two edits sit inside a test marked `auto` (`tests/test_isochron.py`) and were checked by reading only. CI runs them.
-- The slow tier was run only for the files of the first numerical unit, at `fc35aa3`: 7 passed and 1 skipped.
+- The slow tier was run for the files of the first numerical unit, at `fc35aa3` (7 passed and 1 skipped), and for the files of the last unit, at `abf009e` (4 passed, as the implementer reported).
+- The full tier was run once before, at `2230ffe`: 591 passed, 12 skipped and 1 xfailed at each of the three profiles.
 
-**Coverage.** The plan's command gave 5,847 of 6,181 statements executed (94.6%) at `4be6f1d`, before any deletion, and 5,761 of 6,182 (93.2%) at `2230ffe`. 100 lines in 41 files were executed before and are not now. 71 of them are argument checks, which the rule leaves untested.
+**Coverage.** The plan's command gave 5,847 of 6,181 statements executed (94.6%) at `4be6f1d`, before any deletion, and 5,760 of 6,179 (93.2%) at `abf009e`. 98 lines in 40 files were executed before and are not now. 71 of them are argument checks, which the rule leaves untested. Seven of them are two public properties that no code calls, see *Open issues*. The comparison leaves out `analysis/ode/floquet.py`, whose line numbers moved when `PeriodicSchur.multipliers` was removed: the file has one line that no test executes, the raise at floquet.py:390, and no test executed it before either.
 
 | File under `src/deep_isochron/` | Lines | Why the loss is accepted |
 |---|---|---|
-| `analysis/cycle.py` | 73, 75 | argument check |
+| `analysis/cycle.py` | 73, 75, 89 | two argument checks, and `Cycle.omega` at line 89, which no code calls, see *Open issues* |
 | `analysis/ode/auto/__init__.py` | 25, 38, 45 | not a loss: the file gained four export lines in `2518a8f`, so its line numbers moved |
 | `analysis/ode/auto/codegen.py` | 71, 320 | argument check |
 | `analysis/ode/auto/foliation.py` | 57 | argument check |
 | `analysis/ode/auto/results.py` | 76, 78 | argument check |
-| `analysis/ode/floquet.py` | 76 | `PeriodicSchur.multipliers`, which no code in the package calls (`floquet` computes the multipliers at floquet.py:306-307) and no test reads since the `vmap` lines left the Schur test. Joon decided on 2026-12-05 to remove the property, and it is gone |
 | `analysis/ode/limit_cycle.py` | 363, 503 | argument check |
 | `analysis/ode/poincare.py` | 221 | argument check |
 | `analysis/ode/sections.py` | 55, 82 | argument check |
@@ -79,11 +80,10 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 | `data/windows/batched.py` | 34, 104, 240 | argument check |
 | `data/windows/common.py` | 62 | argument check |
 | `data/windows/elementwise.py` | 126, 144 | argument check |
-| `experiment/data.py` | 101, 226-227, 235-236, 238 | line 101 is an argument check; lines 226-238 are the weighted and mixed branches of the batched window source, reached before only by shape checks. The mixed branch is run again by `test_validation_split_follows_the_mixed_sampler`, and the weighted branch stays untested, see *Open issues* |
+| `experiment/data.py` | 101, 227 | line 101 is an argument check; line 227 is the weighted branch of the batched window source, which no run uses, see *Open issues* |
 | `experiment/isochrons.py` | 135, 240-243 | one argument check, and the first lines of `load_isochrons`, which the `auto` test of the pipeline runs in CI and this machine skips |
 | `experiment/model.py` | 57 | argument check |
 | `experiment/run.py` | 174 | argument check |
-| `model/autoencoder.py` | 128, 135-136, 140 | `isochron_coordinate` and `isochron` of the autoencoder, reached before only by the test of shapes. They have a test again since `079f335`, the isochron law on the exact autoencoder |
 | `model/invertible/linear.py` | 117 | argument check |
 | `model/latent_dynamics.py` | 89 | `params()`, which returns the constructor values |
 | `plotting/coupling_warp.py` | 123, 136, 138, 140 | argument check |
@@ -97,7 +97,8 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 | `plotting/schematic.py` | 149 | argument check |
 | `plotting/schematic_layers.py` | 109, 160, 168, 170, 174, 179, 184 | argument check |
 | `plotting/style.py` | 97, 116, 183 | two argument checks and the colorbar label, which is drawing code |
-| `systems/normal_forms/base.py` | 116, 122 | argument check |
+| `systems/normal_forms/base.py` | 116, 122, 447-449 | two argument checks, and `eigenvalues_origin` at lines 447-449, which no code calls, see *Open issues* |
+| `systems/normal_forms/winfree.py` | 123-125 | the override of `eigenvalues_origin` |
 | `systems/normal_forms/integration.py` | 113, 204-205 | argument check |
 | `systems/symbolic.py` | 76, 81, 89 | argument check |
 | `training/evaluation.py` | 428 | argument check |
@@ -120,18 +121,24 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 - **The suite at `952e389`.** The index has 311 lines, from 369.
 - **The follow-up of unit 7, at `2518a8f`.** `uv run just test dev tests/test_checks.py tests/test_auto_env.py tests/test_imports.py tests/test_data.py` gave 32 passed and 1 skipped. A planted import from a private module was reported as one problem.
 - **The second review, applied at `2230ffe`.** `uv run just test dev` on the eight files it touched gave 138 passed and 1 skipped in 74 s, against 146 passed in 106 s before, as the implementer reported. `uv run just test ci tests/test_experiment.py` gave 15 passed.
+- **`PeriodicSchur.multipliers` removed, at `4f06a07`.** `uv run just test dev tests/test_analysis_ode.py tests/test_checks.py` gave 55 passed.
+- **The isochron law on both models, at `079f335`, and the mixed sampler, at `c5f3e5a`.** `uv run just test dev tests/test_models.py` gave 6 passed, and `tests/test_experiment.py` gave 15 passed, both at `dev` and at `ci`. With coverage on, the mixed branch of `build_window_source` is executed.
+- **The second review applied to the numerical tests, at `abf009e`.** `uv run just test dev` on the eleven files it touched gave 351 passed, against 358 passed before, as the implementer reported. At `ci`, the four files with changed strategies gave 26, 18, 186 and 38 passed (`test_normal_forms.py`, `test_splines.py`, `test_bijections.py`, `test_analysis_ode.py`).
+- **The suite at `abf009e`.** The index has 305 lines, from 369, and the Python files under `tests/` have 8,326 lines, from 9,706.
+- **Coverage at closing, at `abf009e`.** The plan's command gave 586 passed, 12 skipped and 1 xfailed in 481 s. The report is `/tmp/coverage-close.json` of the session and is not committed.
 
 ## Open issues
 
-- **Eighteen rows of the second review wait for Joon.** They are in the numerical files: 10 `trim`, 4 `merge` and 4 `delete`. [The second review](../reviews/2026-12-05-test-scope-second.md) has them with an empty *Joon* column. The roadmap rows of the plan's part B, the plan's status `executed` and this document's status `landed` wait for his reply, so that the counts in them are final.
-- **Two rows of the second review reverse the first.** `tests/test_phase_portrait.py::test_sync_labels_clear_the_foreground` and `tests/test_windows.py::test_window_batches_feed_to_device` were kept by the first review and are `delete` in the second. Both are judgments, so both wait for Joon.
-- **The weighted sampler has no run in any tier.** Every training test stated `windows.sampling.kind=uniform`, while `configs/train.yaml` ships `mixed`. Joon decided on 2026-12-05 that one existing two-step run uses the mixed sampler, and that no test checks how config keys reach the arguments of the window source, since the properties of the sampling are laws in `tests/test_windows.py`. The weighted branch of `build_window_source` (`experiment/data.py:226-233`) is five lines of argument passing and stays untested. **[unconfirmed]**
-- **The isochron law now holds on the exact autoencoder too,** as Joon decided on 2026-12-05, so `isochron` and `isochron_coordinate` of the autoencoder have a test again. Its phase and coordinate checks use `TOL["scalar_roundtrip"]` (1e-8) on both models, where the conjugacy model alone had `TOL["identity"]` (1e-12). The measured errors are about 2e-15 on both.
+- **Two public properties have no caller and no test.** `Cycle.omega` (`analysis/cycle.py:89`) and `eigenvalues_origin` of the normal forms (`systems/normal_forms/base.py:444-449`, overridden at `winfree.py:118-125`) are read by no code under `src/`, `scripts/` or `notebooks/`. The second review removed the assertions that read them, because each one recomputed the value the way the code does. Whether they stay is Joon's decision, as it was for `PeriodicSchur.multipliers`. `docs/design/normal-forms.md` names `eigenvalues_origin` in its sections on the origin.
+- **Two merges of the second review were not applied.** `test_bspline_identity_join_regularity` cannot become an `@example` of `test_join_regularity`, which draws through `st.data()`. `test_reanchor_at_the_origin_returns_the_same_mesh` cannot become an `@example` of the anchor law, because an anchor on a mesh sample has no literal value. Both tests stay as they were, and [the second review](../reviews/2026-12-05-test-scope-second.md) has the reasons in its *Applied* column.
+- **The identities law of the normal forms draws from two strategies.** Merging the Bautin test into it needed radii inside the outer cycle, so the law draws `st.one_of(_forms_at_radii, _bautin_inside_the_outer_cycle)`. The implementer chose that form. **[unconfirmed]**
+- **The weighted sampler has no run in any tier.** Every training test stated `windows.sampling.kind=uniform`, while `configs/train.yaml` ships `mixed`. Joon decided on 2026-12-05 that one existing two-step run uses the mixed sampler, and that no test checks how config keys reach the arguments of the window source, since the properties of the sampling are laws in `tests/test_windows.py`. The weighted branch of `build_window_source` (`experiment/data.py:227-233`) passes arguments on and stays untested. **[unconfirmed]**
+- **The isochron law uses one tolerance on both models.** Its phase and coordinate checks use `TOL["scalar_roundtrip"]` (1e-8), where the conjugacy model alone had `TOL["identity"]` (1e-12). The measured errors are about 2e-15 on both, so a tolerance per model would be tighter. **[unconfirmed]**
 - **`pytest-cov` aborts on a single test file in this environment** (`absl` reports that `SetTimeZone` was already called). The whole-suite runs of this round worked, so the cause is not known.
 - **`model.phase(model.equilibrium())` is `nan` only for a bijection that maps the equilibrium back to exactly 0.** With a perturbed `BiLipschitzLinear` the round trip leaves about `1e-16` and the phase is a number. The assertion was removed from the test on the perturbed bijection.
 - **The reviewer's remarks on rows it kept are not acted on.** The second review lists them: the registry test of constructor arguments holds only for classes without a required argument, two tests reach private names through attribute access that the check does not see, the reason on the Orbax checkpointer test is unverified, and the isochron gap is computed twice in `plotting/isochrons.py`.
 - **A `monkeypatch.setattr` on a private module by its dotted path is outside the check.** `tests/test_auto_env.py` sets `_env.DEFAULT_DIR` that way, because the test's case has no public route.
-- **For the roadmap at closing.** Joon's idea of 2026-12-05: the polar template checks its factor `r` at class construction by evaluating $\rho$ at 0, so that the convention no longer rests on a test of a raise.
+- **The polar template's convention rests on a test of a raise.** Joon's idea of 2026-12-05 is that the template checks its factor `r` at class construction by evaluating $\rho$ at 0. It is theme T7 of the roadmap.
 - **`uv run just test-index | head -1` prints its line and then a `BrokenPipeError` traceback.** The index is larger than a pipe buffer, and `list_tests.py` does not catch the error. The reviewer reads the whole output.
 - **The agent type `implementer` was not registered in the session.** Each implementer was a general-purpose agent on `opus` that read `.claude/agents/implementer.md` first, so no hook blocked a push for it, and none pushed. The first review ran the same way. The second review ran as the registered agent `test-reviewer`.
 
@@ -141,11 +148,11 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/plans/2026-12-05-test-scope.md` — new: the handoff of the round, verbatim under a frontmatter block | | |
+| `docs/plans/2026-12-05-test-scope.md` — new: the handoff of the round, verbatim under a frontmatter block. Then its status `executed` | | |
 | `docs/changes/2026-12-05-sandbox-sync.md` — status `merged`, the marker on decision 4 removed, and one dated line saying that Joon confirmed it in `3fc18c0` | | |
-| `docs/changes/2026-12-05-test-scope.md` — this document | | |
+| `docs/changes/2026-12-05-test-scope.md` — this document. Then its closing state: status `landed`, the full tier and the coverage at `abf009e`, and the open issues that remain | | |
 | `docs/index.md` — the rows of this document and of the plan | | |
-| `docs/roadmap.md` — in the table of branches, `sandbox-sync` is merged and `test-scope` is current and links its plan | | |
+| `docs/roadmap.md` — in the table of branches, `sandbox-sync` is merged and `test-scope` is current and links its plan. Then, at closing: `test-scope` landed and `plotting-shared` next, theme T1 done, the new theme T7 on the polar template, and three rows in the *Done* ledger | | |
 | `.claude/rules/python.md` — the section *Tests*: the rule in its imperative form, from the plan's section 5.1 | | |
 | `docs/coding-standards.md` — the section *Tests* after *Tiers and commands*: the three conditions and what they mean here, from the plan's section 5.2. Then the row of `check_tests.py` at the end of the table of § Deterministic checks. Then the rule *Private names* and the row of `check_tests.py` cover imports from a private module | | |
 | `scripts/checks/list_tests.py` — new: prints the test index, one line per test function with its kinds, its length and the first sentence of its docstring | | |
@@ -188,5 +195,5 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 | `docs/reviews/2026-12-05-test-scope.md` — new: the reviewer's verdict on each of the 369 tests, Joon's replies of 2026-12-05 and what was done where that differs |  |  |
 | `scripts/checks/check_docs.py` — the document type `review` with its status `concluded`. It requires no headings, since Joon left the form of a review open |  |  |
 | `docs/document-conventions.md` — the section *Test reviews*, which says that the form of a review is not fixed yet, and the rows of `reviews/` in the two tables |  |  |
-| `docs/reviews/2026-12-05-test-scope-second.md` — new: the second review, on the slimmed suite, with the rows whose verdict is not `keep`, what was applied, and the rows that wait for Joon |  |  |
+| `docs/reviews/2026-12-05-test-scope-second.md` — new: the second review, on the slimmed suite, with the rows whose verdict is not `keep`, what was applied, and the rows that wait for Joon. Then its *Applied* column for the twenty rows that Joon agreed to on 2026-12-11 |  |  |
 | `src/deep_isochron/analysis/ode/floquet.py` — the property `PeriodicSchur.multipliers` removed: it had no caller in the package and no test, and `floquet` computes the multipliers itself |  |  |
