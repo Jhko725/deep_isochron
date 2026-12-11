@@ -1,15 +1,22 @@
-"""The validation metrics as pure functions (roadmap C3, ADR-0009).
+"""The validation metrics: their contract, the metric families as classes, and the
+pure functions they call (roadmap C3, ADR-0009).
 
-The prediction errors, the learned physics, the latent extent, the bijection
-diagnostics and the agreement of the learned phase and amplitude with a reference
-normal form, each a function of a model and a batch or of the sums that such functions
-return. ``align_phases`` is the explicit form of the phase comparison: the orientation,
-the offset and the residual field, shared with the plots. ``Evaluator`` in
+An ``AbstractMetric`` is either an ``AbstractBatchMetric``, accumulated over the
+validation batches by ``init``, ``update`` and ``result``, or an
+``AbstractModelMetric``, read from the model alone; each declares the keys that are
+``nan`` by design as ``nan_keys``.
+
+The functions compute the prediction errors, the learned physics, the latent extent,
+the bijection diagnostics and the agreement of the learned phase and amplitude with a
+reference normal form, each from a model and a batch or from the sums that such
+functions return. ``align_phases`` is the explicit form of the phase comparison: the
+orientation, the offset and the residual field, shared with the plots. ``Evaluator`` in
 ``evaluation.py`` runs them over the validation data.
 """
 
 from __future__ import annotations
 
+import abc
 import math
 from dataclasses import dataclass
 
@@ -17,7 +24,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-from jaxtyping import Array, Float
+from jaxtyping import Array, Float, Inexact, PyTree
 
 from ..model.autoencoder import PhaseAmplitudeAutoencoder
 from ..model.base import AbstractPhaseAmplitudeModel
@@ -328,3 +335,263 @@ def _latent_metrics(extent: dict[str, Array]) -> dict[str, Array]:
     if "nonfinite_image" in extent:
         out["latent/nonfinite_image"] = extent["nonfinite_image"] / extent["n"]
     return out
+
+
+# ------------------------------------------------------------------------ contract --
+class AbstractMetric(eqx.Module):
+    """One family of validation metrics. A subclass is one of the two kinds below:
+    an `AbstractBatchMetric`, accumulated over the validation batches, or an
+    `AbstractModelMetric`, read from the model alone."""
+
+    @property
+    def nan_keys(self) -> frozenset[str]:
+        """The keys of this metric that are ``nan`` by design, so that a run must not
+        stop on them. Empty unless a subclass says otherwise."""
+        return frozenset()
+
+
+class AbstractBatchMetric(AbstractMetric):
+    """A metric accumulated over the validation batches: `init` gives the empty
+    accumulator, `update` adds one batch to it, and `result` reads the metrics from the
+    accumulator of a whole pass. The result does not depend on how the windows are
+    split into batches."""
+
+    @abc.abstractmethod
+    def init(self) -> PyTree:
+        """The empty accumulator, before any batch."""
+
+    @abc.abstractmethod
+    def update(
+        self, acc: PyTree, model: AbstractPhaseAmplitudeModel, batch: Batch
+    ) -> PyTree:
+        """The accumulator `acc` with one `batch` of windows of `model` added. A
+        naturally jit-compatible function: the caller jits the bound method."""
+
+    @abc.abstractmethod
+    def result(
+        self, acc: PyTree, model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """The metrics of `model` from the accumulator `acc` of a whole pass."""
+
+
+class AbstractModelMetric(AbstractMetric):
+    """A metric read from the model alone."""
+
+    @abc.abstractmethod
+    def __call__(
+        self, model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """The metrics of `model`."""
+
+
+# --------------------------------------------------------------- batch metrics --
+class PredictionError(AbstractBatchMetric):
+    """The mean trajectory error ``val/mse`` and final error ``val/final_mse`` over
+    the validation windows. With a split, also the error over the windows that start
+    before `t_split` (``val/mse_early``) and after it (``val/mse_late``), with their
+    counts ``val/n_early`` and ``val/n_late`` (``docs/design/validation-split.md``).
+
+    **Attributes:**
+
+    - `t_split`: The start time that separates the transient windows from the rest;
+        ``None`` for no split.
+    """
+
+    t_split: float | None
+
+    @property
+    def nan_keys(self) -> frozenset[str]:
+        """The two bucket means, ``nan`` when their bucket is empty."""
+        if self.t_split is None:
+            return frozenset()
+        return frozenset({"val/mse_early", "val/mse_late"})
+
+    def init(self) -> dict[str, Float[Array, ""]]:
+        """Zero sums of `prediction_sums`."""
+        return {k: jnp.zeros(()) for k in ("n", "mse", "final", "n_early", "mse_early")}
+
+    def update(
+        self,
+        acc: dict[str, Float[Array, ""]],
+        model: AbstractPhaseAmplitudeModel,
+        batch: Batch,
+    ) -> dict[str, Float[Array, ""]]:
+        """`acc` plus the `prediction_sums` of `batch`."""
+        t_split = jnp.asarray(-jnp.inf if self.t_split is None else self.t_split)
+        part = prediction_sums(model, batch, t_split)
+        return {k: acc[k] + part[k] for k in acc}
+
+    def result(
+        self, acc: dict[str, Float[Array, ""]], model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """The means over windows, and the split metrics when `t_split` is set."""
+        out = {
+            "val/mse": acc["mse"] / acc["n"],
+            "val/final_mse": acc["final"] / acc["n"],
+        }
+        if self.t_split is not None:
+            out.update(_split_metrics(acc))
+        return out
+
+
+class LatentExtent(AbstractBatchMetric):
+    """The ``latent/`` metrics: where the model sends the validation samples
+    (`latent_extent`). The accumulator is ``None`` before the first batch, because the
+    keys depend on the model, so a jitted `update` compiles for the first batch and
+    once more for the rest."""
+
+    def init(self) -> None:
+        """``None``: no batch yet."""
+        return None
+
+    def update(
+        self,
+        acc: dict[str, Float[Array, ""]] | None,
+        model: AbstractPhaseAmplitudeModel,
+        batch: Batch,
+    ) -> dict[str, Float[Array, ""]]:
+        """`acc` combined with the `latent_extent` of the samples of `batch`."""
+        u = jnp.asarray(batch["u"])
+        return _combine_extent(acc, latent_extent(model, u.reshape(-1, u.shape[-1])))
+
+    def result(
+        self, acc: dict[str, Float[Array, ""]], model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """The ``latent/`` metrics of the combined extent."""
+        return _latent_metrics(acc)
+
+
+class PhaseAmplitudeAgreement(AbstractBatchMetric):
+    """``phase/circ_std`` and ``amplitude/corr``: the agreement of the model's phase
+    and amplitude with those of `reference` on the validation samples
+    (`phase_amplitude_agreement`).
+
+    **Attributes:**
+
+    - `reference`: The normal form the data were generated from.
+    """
+
+    reference: AbstractNormalForm
+
+    def init(self) -> dict[str, Inexact[Array, ""]]:
+        """Zero sums of `phase_amplitude_sums`; the two resultants are complex."""
+        out = {k: jnp.zeros(()) for k in ("n", "a", "p", "aa", "pp", "ap")}
+        zero = jnp.zeros(())
+        out |= {k: jax.lax.complex(zero, zero) for k in ("z_plus", "z_minus")}
+        return out
+
+    def update(
+        self,
+        acc: dict[str, Inexact[Array, ""]],
+        model: AbstractPhaseAmplitudeModel,
+        batch: Batch,
+    ) -> dict[str, Inexact[Array, ""]]:
+        """`acc` plus the `phase_amplitude_sums` of the samples of `batch`."""
+        u = jnp.asarray(batch["u"])
+        part = phase_amplitude_sums(model, self.reference, u.reshape(-1, u.shape[-1]))
+        return {k: acc[k] + part[k] for k in acc}
+
+    def result(
+        self, acc: dict[str, Inexact[Array, ""]], model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """The circular standard deviation and the absolute correlation."""
+        circ_std, corr = phase_amplitude_agreement(acc)
+        return {"phase/circ_std": circ_std, "amplitude/corr": corr}
+
+
+class BijectionGrid(AbstractBatchMetric):
+    """The round-trip error and the Jacobian singular values of the model's bijection
+    (`bijection_grid_metrics`) on a regular grid over the bounding box of the
+    validation samples (`bounding_box_grid`), for a `ConjugateLatentDynamics`.
+
+    The accumulator, the box ``(lo, hi)``, is ``None`` before the first batch, because
+    its shape depends on the data, so a jitted `update` compiles twice.
+
+    **Attributes:**
+
+    - `grid_points`: Points per axis of the grid for planar data.
+    """
+
+    grid_points: int
+
+    def init(self) -> None:
+        """``None``: no batch yet."""
+        return None
+
+    def update(
+        self,
+        acc: Float[Array, "2 dim"] | None,
+        model: AbstractPhaseAmplitudeModel,
+        batch: Batch,
+    ) -> Float[Array, "2 dim"]:
+        """`acc` widened to the per-coordinate minimum and maximum of `batch`."""
+        u = jnp.asarray(batch["u"])
+        lo, hi = jnp.min(u, axis=(0, 1)), jnp.max(u, axis=(0, 1))
+        if acc is not None:
+            lo, hi = jnp.minimum(acc[0], lo), jnp.maximum(acc[1], hi)
+        return jnp.stack((lo, hi))
+
+    def result(
+        self, acc: Float[Array, "2 dim"], model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """`bijection_grid_metrics` of ``model.bijection`` on the grid over `acc`.
+
+        **Raises:**
+
+        `TypeError` when `model` is not a `ConjugateLatentDynamics`."""
+        if not isinstance(model, ConjugateLatentDynamics):
+            raise TypeError(
+                "BijectionGrid needs a ConjugateLatentDynamics, "
+                f"got {type(model).__name__}."
+            )
+        grid = bounding_box_grid(acc, self.grid_points)
+        return bijection_grid_metrics(model.bijection, grid)
+
+
+# --------------------------------------------------------------- model metrics --
+class NormalFormPhysics(AbstractModelMetric):
+    """``period`` and ``kappa`` of a `ConjugateLatentDynamics` from its normal form's
+    closed forms, with the normal form's parameters as ``nf/<name>``."""
+
+    def __call__(
+        self, model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """The period, the Floquet exponent and the parameters of the normal form.
+
+        **Raises:**
+
+        `TypeError` when `model` is not a `ConjugateLatentDynamics`."""
+        if not isinstance(model, ConjugateLatentDynamics):
+            raise TypeError(
+                "NormalFormPhysics needs a ConjugateLatentDynamics, "
+                f"got {type(model).__name__}."
+            )
+        nf = model.latent_dynamics
+        out = {"period": nf.period(), "kappa": nf.floquet_exponent()}
+        for name, value in nf.params().items():
+            out[f"nf/{name}"] = jnp.asarray(value)
+        return out
+
+
+class AutoencoderPhysics(AbstractModelMetric):
+    """``period`` ``2π/|ω|`` and ``kappa`` ``κ`` of a `PhaseAmplitudeAutoencoder`
+    whose latent dynamics is a `PhaseAmplitudeLatentDynamics`."""
+
+    def __call__(
+        self, model: AbstractPhaseAmplitudeModel
+    ) -> dict[str, Float[Array, ""]]:
+        """The period and the contraction rate of the latent dynamics.
+
+        **Raises:**
+
+        `TypeError` when `model` is not such an autoencoder."""
+        if not (
+            isinstance(model, PhaseAmplitudeAutoencoder)
+            and isinstance(model.latent_dynamics, PhaseAmplitudeLatentDynamics)
+        ):
+            raise TypeError(
+                "AutoencoderPhysics needs a PhaseAmplitudeAutoencoder with "
+                f"PhaseAmplitudeLatentDynamics, got {type(model).__name__}."
+            )
+        dyn = model.latent_dynamics
+        return {"period": 2 * math.pi / jnp.abs(dyn.omega), "kappa": dyn.kappa}

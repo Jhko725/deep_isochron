@@ -4,7 +4,8 @@ held-out evaluation (ADR-0009).
 ``Trainer`` holds what defines a step and ``TrainerState`` everything that changes; a
 loss is an ``AbstractLoss`` of weighted terms, an ``AbstractLossSchedule`` supplies the
 weights, a ``Logger`` receives the metrics, a ``Checkpointer`` is offered the state at
-every evaluation, and an ``Evaluator`` computes the validation metrics.
+every evaluation, and an ``Evaluator`` computes the validation metrics; an
+``AbstractMetric`` is one family of them.
 """
 
 from .checkpoint import (
@@ -29,8 +30,17 @@ from .losses import (
     PhaseAutoencoderLoss as PhaseAutoencoderLoss,
 )
 from .metrics import (
+    AbstractBatchMetric as AbstractBatchMetric,
+    AbstractMetric as AbstractMetric,
+    AbstractModelMetric as AbstractModelMetric,
     align_phases as align_phases,
+    AutoencoderPhysics as AutoencoderPhysics,
+    BijectionGrid as BijectionGrid,
+    LatentExtent as LatentExtent,
+    NormalFormPhysics as NormalFormPhysics,
     PhaseAlignment as PhaseAlignment,
+    PhaseAmplitudeAgreement as PhaseAmplitudeAgreement,
+    PredictionError as PredictionError,
 )
 from .optimizers import decay_mask as decay_mask
 from .schedules import (

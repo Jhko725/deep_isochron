@@ -10,7 +10,9 @@ The loggers: `DelayedLogger` forwarding one call late and flushing on ``close``,
 stopping when the loader ends, evaluation every ``eval_every`` steps and at the end, the
 schedule state advancing inside the jitted step, the float64 guard. The evaluation: on
 exact models (the identity-bijection conjugacy and the exact-chart autoencoder) every
-error is zero, and the bounding-box grid covers the data. The checkpointer: Orbax save
+error is zero, the bounding-box grid covers the data, a batch metric's result does not
+depend on how the windows are batched, and the metric classes report what the
+`Evaluator` reports. The checkpointer: Orbax save
 then restore gives ``tree_equal`` on the whole state, the schedule state and the key
 included, the best-by-metric and latest steps are kept, and a missing metric is a
 `KeyError`. The fixtures are a linear model with its loss and batches, an exact
@@ -18,6 +20,7 @@ autoencoder built from a normal form's chart, and batches of windows on the Baut
 """
 
 import io
+from collections.abc import Iterable
 from contextlib import redirect_stdout
 
 import equinox as eqx
@@ -32,11 +35,14 @@ from deep_isochron.data import (
     validation_windows,
     windows,
 )
-from deep_isochron.model import ConjugateLatentDynamics
+from deep_isochron.model import AbstractPhaseAmplitudeModel, ConjugateLatentDynamics
 from deep_isochron.model.invertible import BiLipschitzLinear
 from deep_isochron.systems import BautinNormalForm
 from deep_isochron.training import (
+    AbstractBatchMetric,
     AbstractLoss,
+    AutoencoderPhysics,
+    BijectionGrid,
     Checkpointer,
     collect_batches,
     ConjugacyTrajectoryLoss,
@@ -44,14 +50,19 @@ from deep_isochron.training import (
     decay_mask,
     DelayedLogger,
     Evaluator,
+    LatentExtent,
     ListLogger,
+    NormalFormPhysics,
     OrbaxCheckpointer,
+    PhaseAmplitudeAgreement,
+    PredictionError,
     PrintLogger,
     ThresholdSwitch,
     Trainer,
 )
 from deep_isochron.training.losses import (
     alpha_schedule,
+    Batch,
     batch_center_of_mass,
     final_mse,
     step_weighted_consistency,
@@ -447,7 +458,7 @@ def test_latent_extent_reports_where_the_data_are_sent():
     ae = Evaluator(batches)(exact_autoencoder(NF))
     assert "latent/r_min" not in ae and ae["latent/nonfinite"] == 0.0
 
-    # the intended source: a finite, deterministic dataset, re-iterated each call
+    # the intended source: a finite, deterministic dataset, re-iterated for each pass
     src = generate(
         NF,
         OnCycleGaussian.from_normal_form(NF, 100, 0.4),
@@ -455,9 +466,10 @@ def test_latent_extent_reports_where_the_data_are_sent():
         6,
         seed=0,
     )
-    streamed = Evaluator(validation_windows(src, 5).batch(4), reference=NF)
-    first, second = streamed(identity), streamed(identity)
-    assert first == second
+    streamed = validation_windows(src, 5).batch(4)
+    for metric in _batch_metrics():
+        first = _one_pass(metric, identity, streamed)  # nan: no window starts late
+        np.testing.assert_equal(_one_pass(metric, identity, streamed), first)
 
 
 def test_evaluator_splits_the_prediction_error_by_window_start():
@@ -503,6 +515,87 @@ def test_evaluator_splits_the_prediction_error_by_window_start():
     assert_close(late_mean, mean_sq(late - 1.0), rtol=1e-9)
     overall = (10 * mean_sq(early) + 5 * mean_sq(late - 1.0)) / 15
     assert_close(total["mse"] / total["n"], overall, rtol=1e-9)
+
+
+def _batch_metrics() -> list[AbstractBatchMetric]:
+    """One instance of each batch metric, the split of `PredictionError` at 0.75."""
+    return [
+        PredictionError(t_split=0.75),
+        LatentExtent(),
+        PhaseAmplitudeAgreement(reference=NF),
+        BijectionGrid(grid_points=8),
+    ]
+
+
+def _one_pass(
+    metric: AbstractBatchMetric,
+    model: AbstractPhaseAmplitudeModel,
+    batches: Iterable[Batch],
+) -> dict[str, float]:
+    """The result of `metric` after one `init`, `update`, `result` pass over
+    `batches`, as floats."""
+    acc = metric.init()
+    for batch in batches:
+        acc = metric.update(acc, model, batch)
+    return {k: float(v) for k, v in metric.result(acc, model).items()}
+
+
+def _split_windows() -> list[Batch]:
+    """15 windows of length 4 on the Bautin form, 10 starting before ``t = 0.75`` and
+    5 after, in three batches of 5."""
+    src = generate(
+        NF,
+        OnCycleGaussian.from_normal_form(NF, 100, 0.4),
+        jnp.linspace(0, 1.5, 13),
+        5,
+        seed=0,
+    )
+    return collect_batches(validation_windows(src, 4).batch(5), 3)
+
+
+def _perturbed_model() -> ConjugateLatentDynamics:
+    """A conjugacy model with a wrong frequency and a non-orthogonal bijection, so that
+    no metric sits at a trivial value."""
+    model = ConjugateLatentDynamics(
+        BautinNormalForm(1.0, 0.5, 1.0, 0.7),
+        BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0)),
+    )
+    return eqx.tree_at(lambda m: m.bijection.raw_s, model, jnp.array([0.3, -0.2]))
+
+
+@pytest.mark.parametrize("metric", _batch_metrics(), ids=lambda m: type(m).__name__)
+def test_batch_metric_does_not_depend_on_the_batching(metric):
+    """One pass over three batches gives the result of one pass over the same 15
+    windows as a single batch, and as two batches of 7 and 8 windows."""
+    batches = _split_windows()
+    whole = {k: np.concatenate([b[k] for b in batches]) for k in batches[0]}
+    halves = [
+        {k: v[:7] for k, v in whole.items()},
+        {k: v[7:] for k, v in whole.items()},
+    ]
+    model = _perturbed_model()
+    expected = _one_pass(metric, model, [whole])
+    for batching in (batches, halves):
+        got = _one_pass(metric, model, batching)
+        assert got.keys() == expected.keys()
+        for k in expected:
+            assert_close(got[k], expected[k], rtol=TOL["batching"], atol=0.0)
+
+
+def test_metric_classes_report_what_the_evaluator_reports():
+    """The six classes report the keys and values of the `Evaluator` on the same
+    batches, for a conjugacy model and for the exact autoencoder."""
+    # unit 3 replaces this test when the Evaluator runs on the classes
+    batches = _split_windows()
+    evaluator = Evaluator(batches, reference=NF, grid_points=8, t_split=0.75)
+    for model, physics, kinds in (
+        (_perturbed_model(), NormalFormPhysics(), _batch_metrics()),
+        (exact_autoencoder(NF), AutoencoderPhysics(), _batch_metrics()[:3]),
+    ):
+        out = {k: float(v) for k, v in physics(model).items()}
+        for metric in kinds:
+            out |= _one_pass(metric, model, batches)
+        assert out == evaluator(model)
 
 
 def test_bounding_box_grid_and_circular_std():

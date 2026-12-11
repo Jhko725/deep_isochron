@@ -43,6 +43,9 @@ TOL = {
     # exact algebra, round-off only: identity at zero raw parameters, a product
     # assembled from its factors, an oracle (scipy) evaluating the same spline
     "identity": 1e-12,
+    # a validation metric's sums over the same windows, batched another way: the
+    # summation order differs, so the metrics agree up to relative round-off
+    "batching": 1e-12,
     # the CubicBSpline inverse at extreme parameters: Newton reaches float64 round trip
     "bspline_inverse": 1e-11,
     # two closed-form evaluations of one quantity: a primitive's inverse∘forward, a

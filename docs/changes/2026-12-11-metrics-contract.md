@@ -42,11 +42,12 @@ The baseline is the plan's section 7, at `afa63ad`. The reference for "no number
 | `docs/index.md` — the rows of this document and of the plan | | |
 | `docs/roadmap.md` — part A of the plan's section 11: `metrics-contract` is row 3 and current, `plotting-shared` is row 4, the manuscript plan is row 5, and the held bullet on the training modules is removed | | |
 | `scripts/checks/list_tests.py` — `main` ends quietly when its output pipe closes, so that `just test-index \| head -1` prints one line and no traceback | | |
-| `src/deep_isochron/training/metrics.py` — new: the 15 metric functions of `evaluation.py` (`bounding_box_grid` to `_latent_metrics`), moved with their bodies unchanged | | |
+| `src/deep_isochron/training/metrics.py` — new: the 15 metric functions of `evaluation.py` (`bounding_box_grid` to `_latent_metrics`), moved with their bodies unchanged. Then the metric contract, `AbstractMetric` with its two kinds `AbstractBatchMetric` (`init`, `update`, `result`) and `AbstractModelMetric`, and the six families as classes: `PredictionError`, `LatentExtent`, `PhaseAmplitudeAgreement`, `BijectionGrid`, `NormalFormPhysics` and `AutoencoderPhysics`, each calling the existing functions. `LatentExtent` and `BijectionGrid` start from a `None` accumulator, since their keys or shape depend on the model or the data. `BijectionGrid.result`, `NormalFormPhysics` and `AutoencoderPhysics` raise `TypeError` on a model they cannot read | | |
 | `src/deep_isochron/training/evaluation.py` — keeps `Evaluator` and `collect_batches`; imports the metric functions from `.metrics`; the module docstring is trimmed to what stays | | |
-| `src/deep_isochron/training/__init__.py` — `align_phases` and `PhaseAlignment` are imported from `.metrics`; the exported names are the same | | |
+| `src/deep_isochron/training/__init__.py` — `align_phases` and `PhaseAlignment` are imported from `.metrics`; the exported names are the same. Then the three abstract metric classes and the six metric classes are exported | | |
 | `src/deep_isochron/plotting/isochrons.py` — imports `align_phases` and `PhaseAlignment` from `training.metrics` | | |
 | `scripts/diagnostics/find_nan.py` — imports `latent_extent` from `training.metrics`; its docstring names `training.metrics.latent_extent` | | |
 | `src/deep_isochron/analysis/model.py` — the docstring names `training.metrics.align_phases` | | |
-| `tests/test_training.py` — the import of `align_phases`, `bounding_box_grid`, `circular_std` and `prediction_sums` is from `training.metrics` | | |
+| `tests/test_training.py` — the import of `align_phases`, `bounding_box_grid`, `circular_std` and `prediction_sums` is from `training.metrics`. Then a law that a batch metric's result does not depend on how the windows are batched, a test that the six classes report what the `Evaluator` reports, and the re-iteration check of the streamed source moved onto the classes | | |
+| `tests/helpers.py` — the tolerance `TOL["batching"]` for a metric's sums over the same windows batched another way | | |
 | `docs/architecture.md` — the `training/` listing has `metrics.py` beside `evaluation.py` | | |
