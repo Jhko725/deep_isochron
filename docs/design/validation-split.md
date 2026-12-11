@@ -2,7 +2,7 @@
 type: design
 status: tentative
 kind: note
-updated: 2026-11-25
+updated: 2026-12-11
 verified_by: pending (Joon; the remedy chosen in discussion 2026-10-06)
 sources:
   - "ADR-0008 (window sampling)"
@@ -53,10 +53,11 @@ N_{\rm late} = N$. `val/mse` is unchanged, the overall mean $(N_{\rm early} \cdo
 checkpoint metric are unaffected. The counts are reported too (`val/n_early`,
 `val/n_late`); an empty bucket is `NaN`, never a silent zero.
 
-The implementation is `Evaluator(val_data, reference, t_split=None)`: the jitted
-`prediction_sums(model, batch, t_split)` returns per-batch sums (total and early), and
-the `Evaluator` accumulates them across batches exactly as it does for the phase and
-amplitude statistics (ADR-0009 §5), in one pass with nothing held in memory.
+The implementation is the batch metric `PredictionError(t_split)`, one of the metrics
+of `Evaluator(val_data, metrics)`: the jitted `prediction_sums(model, batch, t_split)`
+returns per-batch sums (total and early), and `PredictionError.update` accumulates them
+across batches in the `Evaluator`'s one pass, as `PhaseAmplitudeAgreement` does for the
+phase and amplitude statistics (ADR-0009 §5), with nothing held in memory.
 `t_split = None` disables the split.
 
 ## 3. Choosing $t_{\rm split}$

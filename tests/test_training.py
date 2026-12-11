@@ -11,8 +11,8 @@ stopping when the loader ends, evaluation every ``eval_every`` steps and at the 
 schedule state advancing inside the jitted step, the float64 guard. The evaluation: on
 exact models (the identity-bijection conjugacy and the exact-chart autoencoder) every
 error is zero, the bounding-box grid covers the data, a batch metric's result does not
-depend on how the windows are batched, and the metric classes report what the
-`Evaluator` reports. The checkpointer: Orbax save
+depend on how the windows are batched, and the `Evaluator` reports the union of what
+its metrics report alone. The checkpointer: Orbax save
 then restore gives ``tree_equal`` on the whole state, the schedule state and the key
 included, the best-by-metric and latest steps are kept, and a missing metric is a
 `KeyError`. The fixtures are a linear model with its loss and batches, an exact
@@ -356,11 +356,15 @@ def test_float64_guard():
 # -------------------------------------------------------------------- 5. evaluation --
 def test_evaluation_on_exact_models_is_exact():
     """On the identity-bijection conjugacy and the exact-chart autoencoder the
-    `Evaluator`'s errors are at the integrator's floor, the autoencoder's period is the
-    normal form's, and the conjugacy-only metrics are absent for the autoencoder; a
-    wrong frequency is detected."""
+    `Evaluator`'s errors are at the integrator's floor and the autoencoder's period is
+    the normal form's; a wrong frequency is detected."""
     batches = _nf_batches()
-    evaluator = Evaluator(batches, reference=NF)
+    shared = [
+        PredictionError(t_split=None),
+        LatentExtent(),
+        PhaseAmplitudeAgreement(reference=NF),
+    ]
+    evaluator = Evaluator(batches, [*shared, NormalFormPhysics(), BijectionGrid(32)])
     identity = ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
     )
@@ -370,11 +374,10 @@ def test_evaluation_on_exact_models_is_exact():
     assert out["jac/sv_min"] == pytest.approx(1.0) == out["jac/sv_max"]
     assert out["phase/circ_std"] < 1e-6 and out["amplitude/corr"] > 1 - 1e-9
 
-    out = evaluator(exact_autoencoder(NF))
+    out = Evaluator(batches, [*shared, AutoencoderPhysics()])(exact_autoencoder(NF))
     assert out["val/mse"] < TOL["vector_roundtrip"]
     assert out["period"] == pytest.approx(float(NF.period()))
     assert out["phase/circ_std"] < 1e-6 and out["amplitude/corr"] > 1 - 1e-9
-    assert "roundtrip/max" not in out  # conjugacy-only metrics
 
     # a wrong model is not exact
     wrong = ConjugateLatentDynamics(
@@ -439,7 +442,8 @@ def test_latent_extent_reports_where_the_data_are_sent():
     identity = ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
     )
-    out = Evaluator(batches)(identity)
+    extent = Evaluator(batches, [LatentExtent()])
+    out = extent(identity)
     assert out["latent/r_min"] == pytest.approx(radii.min(), rel=1e-6)
     assert out["latent/r_max"] == pytest.approx(radii.max(), rel=1e-6)
     assert out["latent/amp_min"] == pytest.approx(float(NF.isostable(radii.min())))
@@ -451,11 +455,11 @@ def test_latent_extent_reports_where_the_data_are_sent():
     scaled = eqx.tree_at(lambda m: m.bijection.raw_s, identity, -20.0 * jnp.ones(2))
     r_scaled = float(jnp.linalg.norm(scaled.bijection(jnp.asarray(starts[0]))))
     shrink = r_scaled / radii[0]
-    out2 = Evaluator(batches)(scaled)
+    out2 = extent(scaled)
     assert shrink < 0.6
     assert out2["latent/r_min"] == pytest.approx(radii.min() * shrink, rel=1e-6)
     assert out2["latent/amp_min"] < out["latent/amp_min"]
-    ae = Evaluator(batches)(exact_autoencoder(NF))
+    ae = extent(exact_autoencoder(NF))
     assert "latent/r_min" not in ae and ae["latent/nonfinite"] == 0.0
 
     # the intended source: a finite, deterministic dataset, re-iterated for each pass
@@ -491,12 +495,13 @@ def test_evaluator_splits_the_prediction_error_by_window_start():
     )
 
     # the exact model through the Evaluator: counts, recombination, empty bucket
-    split = Evaluator(windows_ds, t_split=0.75)(identity)
+    split = Evaluator(windows_ds, [PredictionError(t_split=0.75)])(identity)
     assert split["val/n_early"] == 10 and split["val/n_late"] == 5  # starts 0, 4 | 8
     assert split["val/mse_early"] < TOL["flow"] and split["val/mse_late"] < TOL["flow"]
-    none_early = Evaluator(windows_ds, t_split=-1.0)(identity)
+    none_early = Evaluator(windows_ds, [PredictionError(t_split=-1.0)])(identity)
     assert np.isnan(none_early["val/mse_early"]) and none_early["val/n_early"] == 0
-    assert "val/mse_early" not in Evaluator(windows_ds)(identity)
+    unsplit = Evaluator(windows_ds, [PredictionError(t_split=None)])(identity)
+    assert "val/mse_early" not in unsplit
 
     # the sums: a model that predicts zero on early windows and one on late ones
     def oracle(t, x0):
@@ -582,20 +587,19 @@ def test_batch_metric_does_not_depend_on_the_batching(metric):
             assert_close(got[k], expected[k], rtol=TOL["batching"], atol=0.0)
 
 
-def test_metric_classes_report_what_the_evaluator_reports():
-    """The six classes report the keys and values of the `Evaluator` on the same
-    batches, for a conjugacy model and for the exact autoencoder."""
-    # unit 3 replaces this test when the Evaluator runs on the classes
+def test_evaluator_reports_the_union_of_its_metrics():
+    """In one pass over the data, the `Evaluator` reports every key that each of its
+    metrics reports alone on the same batches, with the same value, for a conjugacy
+    model and for the exact autoencoder."""
     batches = _split_windows()
-    evaluator = Evaluator(batches, reference=NF, grid_points=8, t_split=0.75)
     for model, physics, kinds in (
         (_perturbed_model(), NormalFormPhysics(), _batch_metrics()),
         (exact_autoencoder(NF), AutoencoderPhysics(), _batch_metrics()[:3]),
     ):
-        out = {k: float(v) for k, v in physics(model).items()}
+        expected = {k: float(v) for k, v in physics(model).items()}
         for metric in kinds:
-            out |= _one_pass(metric, model, batches)
-        assert out == evaluator(model)
+            expected |= _one_pass(metric, model, batches)
+        assert Evaluator(batches, [*kinds, physics])(model) == expected
 
 
 def test_bounding_box_grid_and_circular_std():

@@ -10,9 +10,10 @@ directory. ``scripts/train.py`` is the Hydra entry point; notebooks and tests us
 
 The construction style is one rule: objects the experiment layer owns (``Run``,
 ``Loaders``, ``Experiment``) construct themselves with a ``from_config`` classmethod,
-while library objects (model, loss, schedule, optimizer, evaluator, logger, source) are
-built by the free ``build_*`` functions, since ``model``, ``training`` and ``data``
-must not know configs. ``compute_isochrons`` and ``load_isochrons`` do for the
+while library objects (model, loss, schedule, optimizer, logger, source) are built by
+the free ``build_*`` functions, and the evaluator's metrics by ``training_metrics`` and
+``evaluation_metrics``, since ``model``, ``training`` and ``data`` must not know
+configs. ``compute_isochrons`` and ``load_isochrons`` do for the
 reference isochrons of ``configs/isochrons/`` what ``generate_dataset`` and
 ``build_source`` do for datasets. The package only parses configs and instantiates
 objects; anything with its own logic lives in the module it belongs to.
@@ -24,14 +25,15 @@ from .compose import (
     CONFIG_DIR as CONFIG_DIR,
 )
 from .data import (
-    build_evaluator as build_evaluator,
     build_source as build_source,
     build_window_source as build_window_source,
     dataset_file as dataset_file,
+    evaluation_metrics as evaluation_metrics,
     generate_dataset as generate_dataset,
     load_or_generate_source as load_or_generate_source,
     Loaders as Loaders,
     reference_normal_form as reference_normal_form,
+    training_metrics as training_metrics,
     validation_t_split as validation_t_split,
 )
 from .isochrons import (

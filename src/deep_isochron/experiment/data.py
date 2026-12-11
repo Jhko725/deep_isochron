@@ -6,7 +6,8 @@ solver exactly as the generation script does, computes the metadata hash with
 ``generation_metadata`` and loads ``<out_dir>/<name>-<hash>.nc``. It never generates;
 a missing file is an error naming the command to run, since generation is explicit
 (ADR-0011). ``Loaders.from_config`` builds the training stream and the validation
-dataset, and ``build_evaluator`` the ``Evaluator``.
+dataset, and ``training_metrics`` and ``evaluation_metrics`` the metrics that an
+``Evaluator`` reports during training and on a saved run.
 """
 
 from __future__ import annotations
@@ -29,8 +30,22 @@ from ..data import (
     validation_windows,
 )
 from ..data.windows import mixed_ranges, WindowBatchSource
+from ..model import (
+    AbstractPhaseAmplitudeModel,
+    ConjugateLatentDynamics,
+    PhaseAmplitudeAutoencoder,
+    PhaseAmplitudeLatentDynamics,
+)
 from ..systems.normal_forms import AbstractNormalForm
-from ..training import Evaluator
+from ..training import (
+    AbstractMetric,
+    AutoencoderPhysics,
+    BijectionGrid,
+    LatentExtent,
+    NormalFormPhysics,
+    PhaseAmplitudeAgreement,
+    PredictionError,
+)
 from .instantiate import instantiate
 
 
@@ -117,8 +132,8 @@ def load_or_generate_source(data_cfg: DictConfig) -> TimeSeriesDataSource:
 
 
 def reference_normal_form(data_cfg: DictConfig) -> AbstractNormalForm | None:
-    """The normal form the data were generated from, the ``Evaluator``'s ground
-    truth for phase and amplitude, or ``None`` for an observed system such as
+    """The normal form the data were generated from, the ground truth of
+    `PhaseAmplitudeAgreement`, or ``None`` for an observed system such as
     FitzHugh–Nagumo."""
     system = instantiate(data_cfg.system)
     return system if isinstance(system, AbstractNormalForm) else None
@@ -247,14 +262,38 @@ def build_window_source(
     raise ValueError(f"unknown windows.sampling.kind {kind!r}.")
 
 
-def build_evaluator(
-    cfg: DictConfig, source: TimeSeriesDataSource, loaders: Loaders
-) -> Evaluator:
-    """The run's ``Evaluator``: the validation dataset of `loaders`, the generating
-    normal form as reference when there is one, and ``validation.t_split`` resolved
-    against the sampler."""
-    return Evaluator(
-        loaders.val,
-        reference=reference_normal_form(cfg.data),
-        t_split=validation_t_split(cfg, source),
-    )
+def training_metrics(
+    cfg: DictConfig, source: TimeSeriesDataSource, model: AbstractPhaseAmplitudeModel
+) -> list[AbstractMetric]:
+    """The metrics that a run reports at every evaluation during training.
+
+    The prediction error is split at ``validation.t_split`` resolved against the
+    sampler, and the latent extent is always reported. The physics metric follows the
+    type of `model`: `NormalFormPhysics` and the bijection diagnostics on a grid of 32
+    points per axis for a `ConjugateLatentDynamics`, `AutoencoderPhysics` for a
+    `PhaseAmplitudeAutoencoder` with `PhaseAmplitudeLatentDynamics`, and none for
+    another model. The agreement with the generating normal form is added when the
+    data have one."""
+    metrics: list[AbstractMetric] = [
+        PredictionError(t_split=validation_t_split(cfg, source)),
+        LatentExtent(),
+    ]
+    if isinstance(model, ConjugateLatentDynamics):
+        metrics += [NormalFormPhysics(), BijectionGrid(grid_points=32)]
+    elif isinstance(model, PhaseAmplitudeAutoencoder) and isinstance(
+        model.latent_dynamics, PhaseAmplitudeLatentDynamics
+    ):
+        metrics.append(AutoencoderPhysics())
+    reference = reference_normal_form(cfg.data)
+    if reference is not None:
+        metrics.append(PhaseAmplitudeAgreement(reference=reference))
+    return metrics
+
+
+def evaluation_metrics(
+    cfg: DictConfig, source: TimeSeriesDataSource, model: AbstractPhaseAmplitudeModel
+) -> list[AbstractMetric]:
+    """The metrics of the evaluation of a saved run. They are those of
+    `training_metrics` until a metric too expensive for every training evaluation is
+    added here."""
+    return training_metrics(cfg, source, model)

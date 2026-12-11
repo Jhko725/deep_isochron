@@ -169,18 +169,21 @@ deep_isochron
 │   ├── loggers.py           Logger base class; Null / List / Print / Wandb; DelayedLogger;
 │   │                        MultiLogger; EpochLogger
 │   ├── checkpoint.py        Checkpointer base class; OrbaxCheckpointer (whole state)
-│   ├── evaluation.py        Evaluator(val_data, reference, t_split) on the model contract;
-│   │                        val/mse_early | late by window start (design: validation-split);
-│   │                        collect_batches
-│   └── metrics.py           the metric functions the Evaluator runs: prediction, latent extent,
-│                            bijection and phase-amplitude agreement metrics;
+│   ├── evaluation.py        Evaluator(val_data, metrics): one pass over the data, every
+│   │                        metric, no key reported twice; names no metric; collect_batches
+│   └── metrics.py           AbstractMetric: AbstractBatchMetric (init / update / result) and
+│                            AbstractModelMetric; PredictionError (val/mse_early | late by
+│                            window start, design: validation-split), LatentExtent,
+│                            PhaseAmplitudeAgreement, BijectionGrid, NormalFormPhysics,
+│                            AutoencoderPhysics; the functions they call;
 │                            align_phases(model, reference, offset=) -> PhaseAlignment
 │                            (sense, offset, residual, rms): the aligned phase error (M)
 ├── experiment/              configs -> a run (config parsing + instantiation only) ── ADR-0011
 │   ├── compose.py           compose(*overrides): the train config as train.py sees it
 │   ├── instantiate.py       `_target_` instantiation with YAML lists as tuples
 │   ├── data.py              dataset_file / build_source (never generates) / generate_dataset /
-│                            load_or_generate_source (notebooks); build_evaluator;
+│                            load_or_generate_source (notebooks); training_metrics /
+│   │                        evaluation_metrics (the Evaluator's lists, by model type);
 │   │                        build_window_source / Loaders.from_config (resume = slice);
 │   │                        validation_t_split
 │   ├── isochrons.py         IsochronConfig / CycleConfig / PhasesConfig, the schemas of
@@ -456,7 +459,8 @@ configs/train.yaml ──compose──► cfg          (Hydra groups; `_target_`
         │        (num_steps → epochs); [start_step:]; to_device; validation_windows().batch
         ├─ Run.from_config(cfg, run_dir, metadata): config.yaml, metadata.json  (refuses an existing run;
         │        Experiment.from_config(..., resume=True) → Run.from_config(resume=True): restore latest, record config_changes)
-        ├─ build_evaluator(cfg, source, loaders)        ─┐ all of the above = Experiment.from_config(cfg, run_dir)
+        ├─ Evaluator(loaders.val, training_metrics(cfg, source, state.model))
+        │                                                ─┐ all of the above = Experiment.from_config(cfg, run_dir)
         ├─ build_logger (Print, wandb? or wandb_run=) → DelayedLogger   → Experiment
         └─ Trainer.train(state, loader, num_steps, logger, run.checkpointer()  [= Experiment.train()]
                  (OrbaxCheckpointer(run_dir/checkpoints, custom_metadata=metadata)), evaluator, eval_every)

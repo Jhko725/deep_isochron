@@ -45,7 +45,7 @@ from ..training import (
     TrainerState,
 )
 from ..utils.provenance import git_state
-from .data import build_evaluator, build_source, Loaders
+from .data import build_source, Loaders, training_metrics
 from .logging import build_logger
 from .model import build_model
 from .training import build_trainer, resolved
@@ -407,7 +407,7 @@ class Experiment:
         loaders = Loaders.from_config(cfg, source, device, start_step=start_step)
         run.metadata["batches_per_epoch"] = loaders.batches_per_epoch
         run._write()
-        evaluator = build_evaluator(cfg, source, loaders)
+        evaluator = Evaluator(loaders.val, training_metrics(cfg, source, state.model))
         print(
             f"run {run.dir}: {cfg.num_steps} steps from step {start_step}; "
             f"{loaders.num_windows} windows per epoch in {loaders.batches_per_epoch} "

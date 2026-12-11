@@ -24,9 +24,13 @@ from deep_isochron.model import (
 from deep_isochron.model.autoencoder import normalize_phase_plane
 from deep_isochron.systems import BautinNormalForm, HopfNormalForm
 from deep_isochron.training import (
+    AutoencoderPhysics,
     Evaluator,
+    LatentExtent,
     ListLogger,
+    PhaseAmplitudeAgreement,
     PhaseAutoencoderLoss,
+    PredictionError,
     ThresholdSwitch,
     Trainer,
 )
@@ -201,7 +205,15 @@ def test_phase_autoencoder_learns_the_hopf_phase():
         seed=0,
     )
     train_src, val_src = source.split_trajectories(0.125, seed=0)
-    evaluator = Evaluator(validation_windows(val_src, length).batch(128), reference=nf)
+    evaluator = Evaluator(
+        validation_windows(val_src, length).batch(128),
+        [
+            PredictionError(t_split=None),
+            LatentExtent(),
+            AutoencoderPhysics(),
+            PhaseAmplitudeAgreement(reference=nf),
+        ],
+    )
     trainer = Trainer(
         optax.adam(1e-3),
         PhaseAutoencoderLoss(),
