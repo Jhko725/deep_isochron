@@ -174,16 +174,33 @@ def test_closed_form_kappa_and_psi_limits(a, b, w):
     assert_close(far, 0.5 * (b / (1 + b)) ** b if b > 0 else 0.5, rtol=1e-6, atol=1e-7)
 
 
-@given(nf=normal_forms)
+@given(nf=all_normal_forms)
 def test_jacobian_at_the_origin(nf):
-    """D rhs(0) = ρ(0) I + ω(0) J (design document §2), exact under autodiff because the
-    cartesian field has no square root."""
+    """D rhs(0) is ρ(0) I + ω(0) J (design document §2), and `eigenvalues_origin` is its
+    spectrum. The Jacobian comes from autodiff of the cartesian field, which reads
+    neither rate at the origin."""
     jac = jax.jacfwd(lambda u: nf.rhs(0.0, u))(jnp.zeros(2))
-    zero = jnp.asarray(0.0)
-    rho0, w0 = nf._log_growth_rate_sq(zero), nf._angular_rate_sq(zero)
-    expected = jnp.array([[rho0, -w0], [w0, rho0]])
-    assert_close(jac, expected, rtol=TOL["identity"], atol=TOL["identity"])
-    assert jnp.all(jnp.isfinite(jax.hessian(lambda u: nf.rhs(0.0, u)[0])(jnp.zeros(2))))
+    assert jnp.all(jnp.isfinite(jac))
+    assert_close(jac[0, 0], jac[1, 1], rtol=TOL["identity"], atol=TOL["identity"])
+    assert_close(jac[0, 1], -jac[1, 0], rtol=TOL["identity"], atol=TOL["identity"])
+
+    def by_imaginary_part(eigenvalues):
+        return eigenvalues[jnp.argsort(eigenvalues.imag)]
+
+    assert_close(
+        by_imaginary_part(nf.eigenvalues_origin()),
+        by_imaginary_part(jnp.linalg.eigvals(jac)),
+        rtol=TOL["identity"],
+        atol=TOL["identity"],
+    )
+
+
+@given(nf=normal_forms)
+def test_even_forms_are_twice_differentiable_at_the_origin(nf):
+    """The cartesian field of an even form has no square root, so its second derivative
+    at the origin is finite."""
+    hessian = jax.hessian(lambda u: nf.rhs(0.0, u)[0])(jnp.zeros(2))
+    assert jnp.all(jnp.isfinite(hessian))
 
 
 @given(
