@@ -83,11 +83,6 @@ class Cycle:
         """The number of harmonics ``K``."""
         return self.cos.shape[0]
 
-    @property
-    def omega(self) -> float:
-        """The angular frequency ``2π / period`` of the series in ``2πφ``."""
-        return 2.0 * np.pi / self.period
-
     def __call__(self, phase: Float[np.ndarray, " *n"]) -> Float[np.ndarray, "*n 2"]:
         """The points ``γ(φ)`` at the phases `phase` in turns, of any shape; the output
         has one trailing axis of length 2."""

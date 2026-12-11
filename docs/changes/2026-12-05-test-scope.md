@@ -23,7 +23,7 @@ The branch has four parts:
 3. **The slimming.** The verdicts were applied file by file. Joon reviewed every row of the fifteen numerical files before any of them changed.
 4. **The check.** `scripts/checks/check_tests.py` fails on a test that uses `pytest.raises` without `@pytest.mark.protects("<reason>")`, and on an import of a private name or from a private module of the package that `PRIVATE_IMPORTS` in `tests/helpers.py` does not list.
 
-The work follows the committed [plan](../plans/2026-12-05-test-scope.md). Nothing that the library computes changed. Two files under `src/` changed: the `auto` package exports four names of its private module, and `PeriodicSchur` lost the property `multipliers`, which had no caller.
+The work follows the committed [plan](../plans/2026-12-05-test-scope.md). Nothing that the library computes changed. Three files under `src/` changed: the `auto` package exports four names of its private module, and `PeriodicSchur.multipliers` and `Cycle.omega` are removed, two properties that had no caller.
 
 ## Design
 
@@ -129,7 +129,7 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 
 ## Open issues
 
-- **Two public properties have no caller and no test.** `Cycle.omega` (`analysis/cycle.py:89`) and `eigenvalues_origin` of the normal forms (`systems/normal_forms/base.py:444-449`, overridden at `winfree.py:118-125`) are read by no code under `src/`, `scripts/` or `notebooks/`. The second review removed the assertions that read them, because each one recomputed the value the way the code does. Whether they stay is Joon's decision, as it was for `PeriodicSchur.multipliers`. `docs/design/normal-forms.md` names `eigenvalues_origin` in its sections on the origin.
+- **`Cycle.omega` is removed and `eigenvalues_origin` has a test,** as Joon decided on 2026-12-11. They were the two public properties that the second review left with no caller and no test. `test_jacobian_at_the_origin` compares `eigenvalues_origin` with the eigenvalues of the autodiff Jacobian at the origin, on every normal form.
 - **Two merges of the second review were not applied.** `test_bspline_identity_join_regularity` cannot become an `@example` of `test_join_regularity`, which draws through `st.data()`. `test_reanchor_at_the_origin_returns_the_same_mesh` cannot become an `@example` of the anchor law, because an anchor on a mesh sample has no literal value. Both tests stay as they were, and [the second review](../reviews/2026-12-05-test-scope-second.md) has the reasons in its *Applied* column.
 - **The identities law of the normal forms draws from two strategies.** Merging the Bautin test into it needed radii inside the outer cycle, so the law draws `st.one_of(_forms_at_radii, _bautin_inside_the_outer_cycle)`. The implementer chose that form, and Joon confirmed it on 2026-12-11.
 - **The weighted sampler has no run in any tier.** Every training test stated `windows.sampling.kind=uniform`, while `configs/train.yaml` ships `mixed`. Joon decided on 2026-12-05 that one existing two-step run uses the mixed sampler, and that no test checks how config keys reach the arguments of the window source, since the properties of the sampling are laws in `tests/test_windows.py`. The weighted branch of `build_window_source` (`experiment/data.py:227-233`) passes arguments on and stays untested, which Joon confirmed on 2026-12-11.
@@ -204,3 +204,4 @@ The baseline is the plan's section 7, measured by the planning session at `3fc18
 |---|---|---|
 | `docs/changes/2026-12-05-test-scope.md` — the three markers of *Open issues* removed, since Joon confirmed the three decisions on 2026-12-11. The marker in the `tests/test_normal_forms.py` row of Round 1 stays, because a closed round is not edited; the decision it marks is the first of the three. The trailing spaces of two *Design* items removed by the whitespace hook | | |
 | `tests/test_normal_forms.py` — `test_jacobian_at_the_origin` now compares `eigenvalues_origin` with the eigenvalues of the autodiff Jacobian of `rhs` at the origin, on every normal form and so on the Winfree override too, and checks that the Jacobian has the form $aI + bJ$. It no longer reads the private hooks `_log_growth_rate_sq` and `_angular_rate_sq`. The finite second derivative of the even forms is its own test, `test_even_forms_are_twice_differentiable_at_the_origin`; 27 tests | | |
+| `src/deep_isochron/analysis/cycle.py` — the property `Cycle.omega` removed: it returned $2\pi$ over the period, no code read it, and `Cycle` works in turns | | |
