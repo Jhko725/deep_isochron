@@ -8,7 +8,7 @@
 Reopens the run (``load_run``), rebuilds the same data stream from that step
 (``Loaders.from_config(..., start_step=step)``, so the batches are the ones the run
 saw), and steps the trainer by hand. Every 25 steps it prints the batch's latent extent
-(``training.evaluation.latent_extent``: where the bijection sends the batch); after
+(``training.metrics.latent_extent``: where the bijection sends the batch); after
 every step it checks the gradients leaf by leaf, and at the first non-finite one reports
 the step, the loss terms, the batch's extent, the offending parameter leaves and the
 batch's non-finite predictions, then stops. ``--debug-nans`` re-runs that batch under
@@ -36,7 +36,7 @@ from deep_isochron.experiment import (
     Run,
 )
 from deep_isochron.training import OrbaxCheckpointer, TrainerState
-from deep_isochron.training.evaluation import latent_extent
+from deep_isochron.training.metrics import latent_extent
 from omegaconf import DictConfig
 
 

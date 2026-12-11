@@ -169,8 +169,11 @@ deep_isochron
 │   ├── loggers.py           Logger base class; Null / List / Print / Wandb; DelayedLogger;
 │   │                        MultiLogger; EpochLogger
 │   ├── checkpoint.py        Checkpointer base class; OrbaxCheckpointer (whole state)
-│   └── evaluation.py        Evaluator(val_data, reference, t_split) on the model contract;
-│                            val/mse_early | late by window start (design: validation-split);
+│   ├── evaluation.py        Evaluator(val_data, reference, t_split) on the model contract;
+│   │                        val/mse_early | late by window start (design: validation-split);
+│   │                        collect_batches
+│   └── metrics.py           the metric functions the Evaluator runs: prediction, latent extent,
+│                            bijection and phase-amplitude agreement metrics;
 │                            align_phases(model, reference, offset=) -> PhaseAlignment
 │                            (sense, offset, residual, rms): the aligned phase error (M)
 ├── experiment/              configs -> a run (config parsing + instantiation only) ── ADR-0011

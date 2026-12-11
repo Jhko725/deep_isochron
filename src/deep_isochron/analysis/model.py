@@ -7,7 +7,7 @@ where its learned cycle crosses the reference cycle's section in the direction o
 flow, and the ``sense`` in which the model's phase advances in time, so that the
 reference phase $\vartheta$ corresponds to the model phase
 $\mathrm{sense}\cdot\vartheta + \mathrm{offset}$. The aligned error itself is
-``training.evaluation.align_phases``, which seeds from this offset when a cycle is at
+``training.metrics.align_phases``, which seeds from this offset when a cycle is at
 hand.
 
 This module is the seam between ``model/``, which knows no reference, and

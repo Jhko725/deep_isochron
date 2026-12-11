@@ -33,7 +33,7 @@ from ..analysis.model import phase_offset
 from ..analysis.ode import find_equilibrium, Isochron, IsochronFoliation, LimitCycle
 from ..model.base import AbstractPhaseAmplitudeModel
 from ..model.conjugacy import ConjugateLatentDynamics
-from ..training.evaluation import align_phases, PhaseAlignment
+from ..training.metrics import align_phases, PhaseAlignment
 from ..utils.numerics import phase_difference, wrap_phase
 from .style import colored_curve, pale
 from .trajectories import cycle_curve

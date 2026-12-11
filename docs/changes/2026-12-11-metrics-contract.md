@@ -42,3 +42,11 @@ The baseline is the plan's section 7, at `afa63ad`. The reference for "no number
 | `docs/index.md` — the rows of this document and of the plan | | |
 | `docs/roadmap.md` — part A of the plan's section 11: `metrics-contract` is row 3 and current, `plotting-shared` is row 4, the manuscript plan is row 5, and the held bullet on the training modules is removed | | |
 | `scripts/checks/list_tests.py` — `main` ends quietly when its output pipe closes, so that `just test-index \| head -1` prints one line and no traceback | | |
+| `src/deep_isochron/training/metrics.py` — new: the 15 metric functions of `evaluation.py` (`bounding_box_grid` to `_latent_metrics`), moved with their bodies unchanged | | |
+| `src/deep_isochron/training/evaluation.py` — keeps `Evaluator` and `collect_batches`; imports the metric functions from `.metrics`; the module docstring is trimmed to what stays | | |
+| `src/deep_isochron/training/__init__.py` — `align_phases` and `PhaseAlignment` are imported from `.metrics`; the exported names are the same | | |
+| `src/deep_isochron/plotting/isochrons.py` — imports `align_phases` and `PhaseAlignment` from `training.metrics` | | |
+| `scripts/diagnostics/find_nan.py` — imports `latent_extent` from `training.metrics`; its docstring names `training.metrics.latent_extent` | | |
+| `src/deep_isochron/analysis/model.py` — the docstring names `training.metrics.align_phases` | | |
+| `tests/test_training.py` — the import of `align_phases`, `bounding_box_grid`, `circular_std` and `prediction_sums` is from `training.metrics` | | |
+| `docs/architecture.md` — the `training/` listing has `metrics.py` beside `evaluation.py` | | |

@@ -50,12 +50,6 @@ from deep_isochron.training import (
     ThresholdSwitch,
     Trainer,
 )
-from deep_isochron.training.evaluation import (
-    align_phases,
-    bounding_box_grid,
-    circular_std,
-    prediction_sums,
-)
 from deep_isochron.training.losses import (
     alpha_schedule,
     batch_center_of_mass,
@@ -65,6 +59,12 @@ from deep_isochron.training.losses import (
     YAWATA_STAGE_1,
     YAWATA_STAGE_2,
     YAWATA_SWITCH_AT,
+)
+from deep_isochron.training.metrics import (
+    align_phases,
+    bounding_box_grid,
+    circular_std,
+    prediction_sums,
 )
 from deep_isochron.training.trainer import check_batch_dtype
 from deep_isochron.utils.numerics import wrap_phase
