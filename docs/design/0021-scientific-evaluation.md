@@ -10,138 +10,193 @@ sources:
 
 # Proposed ADR-0021 — Scientific evaluation during and after training
 
-This is a proposal. The current contracts remain in force until implementation.
-The first acceptance test is to reproduce a phase monitor from a saved checkpoint
-in a notebook, then change the grid without regenerating training data.
+We propose using the same analysis functions during training and after restoring a
+checkpoint. For example, a researcher could reproduce the phase error logged
+during training in a notebook, then refine the grid around a hairpin without
+generating new training data. Only the experiment needs to know where the model
+and the reference came from.
+
+The current interfaces remain in force until implementation.
 
 ## Context
 
 ### Motivation
 
-- A run can predict held-out windows well and miss an entire FitzHugh–Nagumo hairpin.
-  We need to inspect the phase field in a fixed region even when no validation window
-  visits that region. [deduced]
-- At `afa63ad`, [evaluation.py](../../src/deep_isochron/training/evaluation.py#L404)
-  combines window predictions, normal-form comparisons and deformation diagnostics
-  in one mapping. [trainer.py](../../src/deep_isochron/training/trainer.py#L159)
-  checks that mapping for nonfinite values before saving. An undefined diagnostic
-  can therefore affect training. [code]
-- [experiment/data.py](../../src/deep_isochron/experiment/data.py#L250) takes the
-  evaluator's reference from the data config. Comparing two runs on another
-  oscillator or a refined reference needs a separate choice of system and points. [code]
+Our first question about the slow-fast FitzHugh–Nagumo system is how much of its
+phase field we can recover from observations. An isochron connects states that
+approach the same phase on the limit cycle. In the region where a reference
+isochron turns back on itself, even a short stretch of the curve can tell us
+whether the model has learned the bend. A held-out trajectory can miss that region
+entirely. [deduced]
+
+The distinction matters when we vary the amount of data or the size of the model.
+We want to compare every run at the same physical points, including points that
+none of the runs saw. We also want to know whether the model predicts new
+observations well. Each run has its own held-out observations, so the two
+questions call for different inputs. [deduced]
+
+At `afa63ad`,
+[experiment/data.py](../../src/deep_isochron/experiment/data.py#L250) takes the
+evaluator's reference from the data configuration. To study another oscillator or
+refine a reference independently, we need a way to specify the system and
+evaluation points separately. [code]
+
+The current interface also gives diagnostic values a role in training.
+[evaluation.py](../../src/deep_isochron/training/evaluation.py#L404) combines
+window predictions, comparisons with normal forms and deformation diagnostics in
+one mapping. Before saving a checkpoint,
+[trainer.py](../../src/deep_isochron/training/trainer.py#L159) checks every value
+in that mapping for finiteness. An undefined diagnostic can therefore interrupt a
+run even when the training loss and all parameters are finite. [code]
 
 ### Forces
 
-The principal study learns from observations. Equations and AUTO curves can diagnose
-a model without selecting it. Experiments that supply the true source or spectrum
-must identify that prior. Notebook users need arrays for inspection, while a
-training run needs a small number of scalars at a predictable cost.
+In the main study, the model learns from observations alone. We can use the
+equations or curves computed by the continuation software AUTO to assess a
+checkpoint, provided those comparisons have no influence on which checkpoint we
+choose. Experiments that supply the true repelling equilibrium (the source) or its
+spectrum must identify that prior.
+
+During training we can afford to log a few summaries at regular intervals. In a
+notebook we need the underlying arrays to investigate where an error arose. We can
+support both uses by leaving the choice of summary to the caller.
 
 ## Decision
 
 ### 1. Share the numerical calculation
 
-Extend [ADR-0012](../decisions/0012-analysis-layout.md) with four owners.
-`analysis.ode` computes references, `analysis.data` estimates quantities from
-observations, `analysis.model` calibrates and inspects learned maps, and
-`analysis.comparison` compares values from any of them. Domains and planar
-geometry serve all four. Keep these functions independent of trainers, Hydra,
-checkpoint paths and plotting. Export public functions at subpackage level.
-Ordinary imports must work on a CPU without AUTO.
+Consider a researcher who has already computed two phase fields on the same grid.
+The researcher can pass the arrays directly to `phase_errors`, even if both came
+from numerical solvers. With a trained model in hand, the researcher can instead
+call `compare_phase`. It evaluates the model at the reference points, applies the
+supplied calibration and passes the resulting arrays to `phase_errors`.
 
-Use explicit numerical inputs at the lowest level. For example, `phase_errors`
-takes two arrays. The model-facing `compare_phase` evaluates the model at the
-reference points, applies a supplied calibration and calls that same primitive.
-It preserves leading spatial dimensions and can chunk a flattened point cloud
-with `lax.map`. A trajectory has a distinct time axis. Never treat that axis
-as independent initial conditions.
+The caller should get back a grid with the same leading spatial dimensions.
+Internally, `compare_phase` can flatten the points and use `lax.map` to process
+them in batches. A trajectory needs different handling because its time axis
+describes the evolution of one initial state.
 
-Follow the [container rules](../coding-standards.md). A result carried through
-JAX is an `eqx.Module` with dynamic array leaves. A host record can be a frozen
-dataclass of Python and NumPy values. Keep calculation in Float64 JAX up to the
-IO, AUTO, plotting or logging boundary. Preserve the existing host algorithms
-where a data-dependent search benefits from them.
+This division of work extends [ADR-0012](../decisions/0012-analysis-layout.md).
+The source of each quantity determines where to compute it.
+
+| Module | Responsibility |
+|---|---|
+| `analysis.ode` | Compute reference values from the equations. |
+| `analysis.data` | Estimate quantities from observations. |
+| `analysis.model` | Calibrate and inspect learned maps. |
+| `analysis.comparison` | Compare values from any of these sources. |
+
+All four modules share operations on domains and planar geometry. They export
+public functions at the subpackage level so callers can use them independently of
+the trainer, Hydra, checkpoint paths and plotting. Ordinary imports must work on a
+CPU without AUTO.
+
+The [container rules](../coding-standards.md) apply throughout. Results that pass
+through JAX use an `eqx.Module` with dynamic array leaves, while a frozen
+dataclass can hold Python and NumPy values on the host. Keep calculations in
+Float64 JAX until reading or writing data, calling AUTO, plotting or logging.
+Retain existing host algorithms where they simplify a data-dependent search.
 
 ### 2. Require only the quantities each analysis uses
 
-Check optional methods with `hasattr` before entering a transformed kernel.
-An explicitly requested missing quantity names the model and operation in an
-error. Omit unsupported methods from the model. A method that only raises
-`NotImplementedError` would defeat this check.
+A conjugate model exposes the physical vector field that it induces, along with
+its equilibrium, spectrum, period and Floquet exponent. An autoencoder may supply
+a latent period and exponent without defining a physical vector field. We can
+compare the periods in both cases if we record what each period describes.
 
-A conjugate model exposes its induced vector field, equilibrium, spectrum, period
-and Floquet exponent. An autoencoder may supply a latent period and exponent
-without a physical vector field. Record that distinction. Keep the normal form's
-integration choices from [ADR-0007](../decisions/0007-systems-hierarchy-and-flow-strategies.md).
-Record the effective method. Integrating the physical field independently tests
-a different numerical route from integrating the latent field in Cartesian coordinates.
+Each analysis checks for the methods it needs with `hasattr` before entering a JAX
+transformation. If the caller requests an unsupported operation, the error names
+the model and operation. Models omit unsupported methods because a stub that
+raises `NotImplementedError` would pass the check.
+
+Even when a model supplies a physical field, the numerical route matters.
+Integrating that field independently can test a prediction obtained by integrating
+the latent field in Cartesian coordinates. Preserve the normal form's integration
+choices from
+[ADR-0007](../decisions/0007-systems-hierarchy-and-flow-strategies.md) and record
+which method the calculation actually used.
 
 ### 3. Keep the comparison reproducible
 
-Choose the system, spatial region, times, weights and reference independently
-of training. A default derived from observations must be requested explicitly.
-Check dimensions, coordinate meanings, units and time scale. A deliberate
-cross-system probe records both systems and warns about the mismatch. Refuse
-incompatible coordinates without a supplied transformation.
+The experiment specifies the system, spatial region, times, weights and reference
+independently of the training data. Callers can explicitly request defaults
+derived from observations. Before comparing systems, check the dimensions,
+coordinate meanings, units and time scale. A deliberate comparison across systems
+records both systems and issues a warning. Incompatible coordinates require a
+transformation supplied by the caller.
 
-Fit [phase alignment](phase-comparison.md) once per checkpoint and calibration
-set. Reuse it for fields, curves, transects and plots. Keep the original points,
-per-point values and available evidence of basin membership, convergence and
-finiteness. Report errors and coverage separately. Preserve counts and weight
-sums across batches. An unknown basin stays unknown even when an estimate is finite.
+To refine the grid around a hairpin, first recover the [phase
+alignment](phase-comparison.md) fitted for that checkpoint and calibration set.
+Reuse it for fields, curves, transects and plots. Fitting a fresh offset in each
+region could remove the very discrepancy we want to measure.
 
-Extend [ADR-0011](../decisions/0011-experiment-layer.md) by separating explicit
-reference generation from loading. Hash the resolved system, cycle origin,
-requested points or phases, numerical settings and algorithm version. Store the
-full identity alongside the result and check it on load. Exclude worker count.
-Cache expensive results. Keep cheap calculations available directly in notebooks.
+Keep the original points and values alongside the evidence for basin membership,
+convergence and finiteness. A finite estimate alone leaves an unknown basin
+membership unresolved. Report coverage alongside errors so readers can tell if an
+apparent improvement came from dropping difficult points. Preserve counts and sums
+of weights across batches.
+
+Expensive references need to be reproducible across runs. Extend
+[ADR-0011](../decisions/0011-experiment-layer.md) so the caller explicitly
+generates a reference or loads an existing one. The cache key hashes the resolved
+system, cycle origin, requested points or phases, numerical settings and algorithm
+version. Store these inputs with the result and check them on load. The worker
+count stays out of the key because it only controls execution. Cheap calculations
+remain directly available in notebooks.
 
 ### 4. Limit what can change training
 
-Revise [ADR-0009](../decisions/0009-trainer-losses-schedules-checkpoints.md).
-The experiment builder binds deterministic held-out windows, losses and optional
-probes. A notebook can bind them in a function with the same `validate(model)`
-signature. Both return separate mappings of observation losses and monitors.
-Evaluate them on one schedule. Keep expensive probes offline.
+Under the proposed revision to
+[ADR-0009](../decisions/0009-trainer-losses-schedules-checkpoints.md), the trainer
+calls `validate(model)` on one schedule. The function takes one argument because
+the experiment builder has already supplied the fixed held-out windows, losses and
+optional diagnostics. A notebook author can capture the same inputs in a local
+function. Both versions return separate mappings for observation losses and
+monitors. Expensive analyses run offline.
 
-Check training loss, parameters and designated validation losses for nonfinite
-values. Log monitor failures with coverage. A nonfinite monitor cannot stop a
-run, change a schedule or rank checkpoints. An empty slice is a diagnostic
-unless explicitly selected as a required loss. Reject an empty required
-validation set before starting. Report actual computation errors to the caller.
+The trainer checks the training loss, model parameters and designated validation
+losses for nonfinite values. It rejects an empty required validation set before
+training begins. An empty slice used only for monitoring can occur legitimately,
+for example when no validation trajectory reaches the source neighborhood.
 
-Retain the latest resumable state and the best step for each named observation
-criterion with an explicit direction. Preserve a step until every retention
-reason expires. Save periodic intermediate states only when requested
-(`save_every=None` by default). Allow restoration by step, latest or criterion.
-Record the resolved step when publishing a comparison.
+If a monitor returns a nonfinite value, log the failure and coverage. The value
+cannot stop training, change a schedule or rank checkpoints. Computation errors
+still propagate to the caller.
+
+The trainer keeps the latest resumable state and the best step for each named
+observation criterion. Each criterion specifies whether higher or lower values are
+better. If two criteria select the same step, that step remains available until
+every reason to keep it expires. Periodic saves are optional (`save_every=None` by
+default). A researcher can restore by step, latest or criterion and records the
+resolved step when publishing a comparison.
 
 ## Consequences
 
-A run must carry enough information to repeat the reduction. Given identical
-observations, seed and training settings, toggling a monitor must leave the
-updates and selected steps unchanged. A second check reloads a step, reconstructs
-the calibration and weights, and compares the result with the logged value.
-Use an analytic normal form first and a stored numerical reference second.
+The first acceptance test repeats a run with monitoring disabled. Given the same
+observations, seed and training settings, both runs must produce the same updates
+and select the same steps. The second test restores a checkpoint and reproduces
+its logged phase error. The run must therefore retain enough information to
+reconstruct the calibration, weights and reduction. Try both tests with an
+analytic normal form first, then with a stored numerical reference.
 
-The [conjugacy diagnostics](conjugacy-residuals.md) require separate tests of
-the flow at the source and the phase on the punctured basin. The
-[curve comparison](isochron-comparison.md) records truncated curves. The
-[observation measure](observation-measures.md) determines what an aggregate
-trajectory score means. Neither a universal spatial MSE nor a winning training
-objective follows from the architecture.
+Each comparison has its own limits. At the source we can test the
+[flow](conjugacy-residuals.md), while phase requires the punctured basin. A [curve
+comparison](isochron-comparison.md) needs to show where continuation stopped, and
+a trajectory average depends on the [observation
+measure](observation-measures.md). The choice of a global spatial mean squared
+error and the choice of training objective remain open scientific questions.
 
 ## Alternatives rejected
 
-- A metric class for each way a calculation batches data couples the mathematical
-  operation to the training loop. A phase discrepancy should also work on two
-  reference computations with no model or loader present.
-- A single scalar result loses the location of large errors and the evidence
-  needed to recompute a score on a transect.
-- A shared model superclass with every scientific method makes unsupported
-  quantities appear available. Let each consumer state its requirements.
-- One mapping for logging and selection makes a newly added diagnostic capable
-  of changing training. Separate mappings keep the choice visible at the call site.
+Organizing metric classes by how the trainer batches data would make it awkward to
+compare two stored fields without a loader. Returning only a scalar would also
+discard the locations of large errors, so a researcher would have to repeat the
+calculation to inspect a transect.
+
+A common model superclass with every scientific method would make unsupported
+operations appear available. Similarly, one mapping for logging and selection
+would give every new diagnostic a potential role in training. Explicit method
+checks and separate mappings make both choices visible to the caller.
 
 ## History
 

@@ -11,20 +11,28 @@ sources:
 
 ## Summary
 
-Stage A specifies how to compare a learned oscillator with an independent
-reference during training and after restoration. The first proposed check is
-to reproduce a phase monitor from a checkpoint and verify that disabling the
-monitor leaves training and selection unchanged. This round changes documents only.
+Stage A proposes a way to measure phase error during training and reproduce it
+from a saved checkpoint. A researcher could then examine a smaller region around a
+missing hairpin without changing the data used to train the model. This round
+revises the documents only.
 
 ## Design
 
-The proposed decision separates scientific comparisons from training control.
-The previous metric hierarchy grouped calculations by the way training consumed
-them. That split makes a comparison of two stored curves harder to reuse.
-Here a primitive accepts numerical inputs, a convenience function evaluates a
-model and an experiment binds the references. The four designs spell out the
-quantities, denominators and tests. The drafts can be revised or withdrawn
-before the implementation handoff, with no change to a saved run.
+The proposed interface separates the calculation from the decisions that use it.
+For example, the same function can compare phase values from a model and a
+reference or from two numerical solvers. A researcher with a saved model can ask a
+second function to evaluate it at the reference points before making the
+comparison.
+
+The experiment supplies the references and chooses which summaries to log. Only
+designated observation losses can rank checkpoints. The first proposed tests check
+that a restored run reproduces the logged phase error and that disabling the
+monitor leaves training and checkpoint selection unchanged.
+
+The four designs explain how to align phase labels, test whether the map preserves
+time, measure a missed bend and trace how observations contribute to training. The
+examples connect each calculation to the experiment that motivates it. All
+proposals remain open for review.
 
 ## Bugs fixed
 

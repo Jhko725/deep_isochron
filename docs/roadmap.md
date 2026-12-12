@@ -36,8 +36,14 @@ The 2026-12-05 order now includes the evaluation design review. The order after 
 
 ### Evaluation work proposed for review
 
-The following division into implementation rounds is **[unconfirmed]**.
-Each round needs a handoff after review. Stage A leaves the training code intact.
+Stage A asks how we can tell whether a model has learned the phase field
+near a FitzHugh–Nagumo hairpin when few observations reach the bend. The
+first proposed round makes it possible to repeat a comparison on a saved
+model. We can then vary where we collect observations and measure which
+parts of the reference curves the model recovers.
+
+The division into rounds remains **[unconfirmed]**. Each round needs a
+handoff after review. Stage A leaves the training code intact.
 
 | Round | Scope | Evidence of completion |
 |---|---|---|
@@ -98,7 +104,7 @@ The manuscript therefore claims the global and geometric side:
 | # | Item | Needs | Done when |
 |---|---|---|---|
 | S1 | The fixed point. Shared analysis compares the learned equilibrium `ConjugateLatentDynamics.equilibrium` with the system's (`find_equilibrium`). Compare the latent spectrum (`eigenvalues_origin`) with the physical Jacobian spectrum at the true equilibrium. Claim 3 rests on this metric, so it comes first | nothing new | The restored run and training monitor agree on both for Winfree $a < 0$, whose equilibrium and eigenvalues are closed-form, and on FitzHugh–Nagumo against $0.1339 \pm 0.9163i$ (Langfield et al. 2014) |
-| S2 | Compare uniform starts, fixed-budget replacement, augmentation and its uniform control near the source. Separately cross fixed versus learned source and spectrum. Keep oracle runs distinct from observation-only training. Study the repelling slow manifold separately if it needs another acquisition method | O7, measured coverage and matched training budgets | Phase profiles, directed curve errors, coverage and hairpin overlays. Defer fold-specific scores until the models resolve bends |
+| S2 | Test whether starting more trajectories near the source improves the learned curves. Replace some uniform starts at fixed cost, then compare adding nearby starts with adding as many uniform starts. In separate experiments, supply the true source, the spectrum or both to isolate their effects. Study the repelling slow manifold separately if it requires another sampling method | O7, measured coverage and matched training budgets | Compare phase profiles, directed curve errors and coverage alongside overlays of the hairpins. Defer fold-specific scores until the models resolve bends |
 | S3 | Winfree $a = 0$ and $a > 0$, as predicted failures. At $a = 0$ the radial part of the conjugacy is $\rho(r) = C e^{-\alpha/r}$ near the origin, with $\alpha$ the latent growth rate there. It is a diffeomorphism of the punctured plane whose derivative vanishes at the origin, so a network whose inverse has Lipschitz bound $L$ is wrong inside a radius that shrinks like $\alpha / \ln L$. At $a > 0$ the circle $r = a$ would have to map to a point. Both statements were deduced on 2026-12-03 from the model in `systems/normal_forms/winfree.py` and are not cited results | data configs (`outside_basin=resample` for $a > 0$) | the phase error against the distance from the origin, the failure radius against the depth, Jacobian singular values, basin mismatch and coverage |
 | S4 | O4, then the regularity study on the slow-fast system: `LinearSpline` ($C^0$), `CubicBSpline` ($C^2$) and a $C^\infty$ family. `MonotonicRQSpline` ($C^1$, the current default) joins only if the three show a difference worth resolving. The existing analytic bijections have fixed parameter counts (3, 5 and 4), so their capacity grows with depth alone. The $C^\infty$ family is settled in a design round of its own, which starts with a survey delivered to Joon. Candidates to survey, none verified yet: mixture-of-logistics CDF couplings, sums of sigmoids, mixtures of smooth bump functions, and a quintic B-spline ($C^4$) as one more step inside the spline family. That round also fixes what an equal compute budget means, the parameter count or the time per step | O4 and the PRC error of M, since regularity acts on derivatives | Phase and PRC errors per class at equal budget. Compare on-grid and intermediate flow errors, angle and speed, and both field defects where derivatives exist |
 | S5 | O5 and O6, then the van der Pol benchmark at $\gamma \le 1$ with the metrics of Koyama & Kobayashi 2026 (Eqs. 28–29), for a direct comparison on their own system | a van der Pol system declared as a `SymbolicODE`, with its configs | their Tables 2–4 beside this method's numbers |
