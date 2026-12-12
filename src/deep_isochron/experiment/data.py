@@ -41,6 +41,7 @@ from ..training import (
     AbstractMetric,
     AutoencoderPhysics,
     BijectionGrid,
+    FixedPoint,
     LatentExtent,
     NormalFormPhysics,
     PhaseAmplitudeAgreement,
@@ -269,17 +270,38 @@ def training_metrics(
 
     The prediction error is split at ``validation.t_split`` resolved against the
     sampler, and the latent extent is always reported. The physics metric follows the
-    type of `model`: `NormalFormPhysics` and the bijection diagnostics on a grid of 32
-    points per axis for a `ConjugateLatentDynamics`, `AutoencoderPhysics` for a
-    `PhaseAmplitudeAutoencoder` with `PhaseAmplitudeLatentDynamics`, and none for
-    another model. The agreement with the generating normal form is added when the
-    data have one."""
+    type of `model`: `NormalFormPhysics`, the bijection diagnostics on a grid of 32
+    points per axis and `FixedPoint` for a `ConjugateLatentDynamics`,
+    `AutoencoderPhysics` for a `PhaseAmplitudeAutoencoder` with
+    `PhaseAmplitudeLatentDynamics`, and none for another model. The agreement with the
+    generating normal form is added when the data have one.
+
+    `FixedPoint` finds the equilibrium of ``data.system`` by Newton's method from
+    ``validation.equilibrium_guess``, or, when that is ``null``, from the mean of the
+    validation trajectories of `source` over every trajectory and time: the data of a
+    planar oscillator circle its equilibrium. The validation trajectories are those of
+    the same deterministic split that `Loaders.from_config` makes.
+
+    **Raises:**
+
+    `ValueError` from `FixedPoint.from_system` when Newton's method does not converge
+    or the eigenvalues at the equilibrium are real."""
     metrics: list[AbstractMetric] = [
         PredictionError(t_split=validation_t_split(cfg, source)),
         LatentExtent(),
     ]
     if isinstance(model, ConjugateLatentDynamics):
-        metrics += [NormalFormPhysics(), BijectionGrid(grid_points=32)]
+        v = cfg.validation
+        if v.equilibrium_guess is None:
+            _, val_source = source.split_trajectories(v.fraction, seed=v.seed)
+            guess = jnp.asarray(val_source.ys.mean(axis=(0, 1)), dtype=float)
+        else:
+            guess = jnp.asarray(list(v.equilibrium_guess), dtype=float)
+        metrics += [
+            NormalFormPhysics(),
+            BijectionGrid(grid_points=32),
+            FixedPoint.from_system(instantiate(cfg.data.system), guess),
+        ]
     elif isinstance(model, PhaseAmplitudeAutoencoder) and isinstance(
         model.latent_dynamics, PhaseAmplitudeLatentDynamics
     ):

@@ -36,6 +36,7 @@ from .metrics import (
     align_phases as align_phases,
     AutoencoderPhysics as AutoencoderPhysics,
     BijectionGrid as BijectionGrid,
+    FixedPoint as FixedPoint,
     LatentExtent as LatentExtent,
     NormalFormPhysics as NormalFormPhysics,
     PhaseAlignment as PhaseAlignment,

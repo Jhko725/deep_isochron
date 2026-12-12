@@ -11,12 +11,15 @@ stopping when the loader ends, evaluation every ``eval_every`` steps and at the 
 schedule state advancing inside the jitted step, the float64 guard. The evaluation: on
 exact models (the identity-bijection conjugacy and the exact-chart autoencoder) every
 error is zero, the bounding-box grid covers the data, a batch metric's result does not
-depend on how the windows are batched, and the `Evaluator` reports the union of what
-its metrics report alone. The checkpointer: Orbax save
-then restore gives ``tree_equal`` on the whole state, the schedule state and the key
-included, the best-by-metric and latest steps are kept, and a missing metric is a
-`KeyError`. The fixtures are a linear model with its loss and batches, an exact
-autoencoder built from a normal form's chart, and batches of windows on the Bautin form.
+depend on how the windows are batched, the `Evaluator` reports the union of what
+its metrics report alone, and `FixedPoint` on Winfree's form gives zero on the exact
+model, the closed-form eigenvalue differences, the sign of a reversed rotation and the
+length of a translation, and refuses an unconverged Newton iteration. The
+checkpointer: Orbax save then restore gives ``tree_equal`` on the whole state, the
+schedule state and the key included, the best-by-metric and latest steps are kept,
+and a missing metric is a `KeyError`. The fixtures are a linear model with its loss
+and batches, an exact autoencoder built from a normal form's chart, and batches of
+windows on the Bautin form.
 """
 
 import io
@@ -37,7 +40,8 @@ from deep_isochron.data import (
 )
 from deep_isochron.model import AbstractPhaseAmplitudeModel, ConjugateLatentDynamics
 from deep_isochron.model.invertible import BiLipschitzLinear
-from deep_isochron.systems import BautinNormalForm
+from deep_isochron.systems import AbstractODE, BautinNormalForm
+from deep_isochron.systems.normal_forms import WinfreeNormalForm
 from deep_isochron.training import (
     AbstractBatchMetric,
     AbstractLoss,
@@ -50,6 +54,7 @@ from deep_isochron.training import (
     decay_mask,
     DelayedLogger,
     Evaluator,
+    FixedPoint,
     LatentExtent,
     ListLogger,
     NormalFormPhysics,
@@ -79,6 +84,7 @@ from deep_isochron.training.metrics import (
 )
 from deep_isochron.training.trainer import check_batch_dtype
 from deep_isochron.utils.numerics import wrap_phase
+from jaxtyping import Array, ArrayLike, Float
 
 from tests.helpers import assert_close, exact_autoencoder, TOL
 
@@ -642,6 +648,87 @@ def test_align_phases_recovers_sense_and_offset_and_ignores_nan():
     assert bool(np.isnan(alignment.residual[3]))
     seeded = align_phases(model, reference, offset=0.7)
     assert seeded.sense == -1.0 and seeded.offset == 0.7
+
+
+# Winfree's form with a = -0.25 and w = -0.5 as the system: from the polar template
+# ṙ = (1 - r)(r - a) r and θ̇ = -(1 + w(1 - r)), the origin's eigenvalue is
+# ρ(0) + i ω(0) = -a - i(1 + w) = 0.25 - 0.5i, a clockwise focus.
+WINFREE = WinfreeNormalForm(a=-0.25, w=-0.5)
+WINFREE_GUESS = jnp.array([0.1, -0.05])
+
+
+def _winfree_fixed_point(
+    system: WinfreeNormalForm, latent: WinfreeNormalForm, bias: Float[Array, " 2"]
+) -> dict[str, Float[Array, ""]]:
+    """`FixedPoint` of `system` on a conjugacy model over `latent` whose bijection
+    is ``x -> x + bias``."""
+    bijection = BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
+    bijection = eqx.tree_at(lambda b: b.bias, bijection, bias)
+    metric = FixedPoint.from_system(system, WINFREE_GUESS)
+    return metric(ConjugateLatentDynamics(latent, bijection))
+
+
+def test_fixed_point_is_zero_on_the_exact_model():
+    """With the system's own normal form as the latent dynamics and the identity
+    bijection, the distance and both eigenvalue errors are zero."""
+    out = _winfree_fixed_point(WINFREE, WINFREE, jnp.zeros(2))
+    for key in (
+        "fixed_point/distance",
+        "fixed_point/eig_real_error",
+        "fixed_point/eig_imag_error",
+    ):
+        assert abs(float(out[key])) < TOL["identity"], key
+
+
+def test_fixed_point_errors_are_the_closed_form_differences():
+    """With the latent parameters moved to a = -0.2 and w = -0.4, the learned
+    eigenvalue is -a - i(1 + w) = 0.2 - 0.6i against the system's 0.25 - 0.5i, so the
+    errors are 0.2 - 0.25 = -0.05 and -0.6 + 0.5 = -0.1."""
+    out = _winfree_fixed_point(WINFREE, WinfreeNormalForm(a=-0.2, w=-0.4), jnp.zeros(2))
+    assert_close(out["fixed_point/eig_real_error"], -0.05, atol=TOL["identity"])
+    assert_close(out["fixed_point/eig_imag_error"], -0.1, atol=TOL["identity"])
+
+
+def test_fixed_point_shows_a_reversed_rotation():
+    """Winfree's form with a = -0.25 and w = -1.5 as the system turns
+    counterclockwise at its equilibrium, ω(0) = -(1 + w) = +0.5, so β = 0.5. The
+    latent form `WINFREE` turns clockwise there, ω(0) = -0.5, so the imaginary error
+    is -2β = -1.0: the metric keeps the sign that an absolute value would lose."""
+    out = _winfree_fixed_point(
+        WinfreeNormalForm(a=-0.25, w=-1.5), WINFREE, jnp.zeros(2)
+    )
+    assert_close(out["fixed_point/eig_real_error"], 0.0, atol=TOL["identity"])
+    assert_close(out["fixed_point/eig_imag_error"], -1.0, atol=TOL["identity"])
+
+
+def test_fixed_point_distance_is_the_translation():
+    """A bijection ``x -> x + (0.3, -0.4)`` sends the learned equilibrium to
+    ``-(0.3, -0.4)``, at distance 0.5 from the system's origin."""
+    out = _winfree_fixed_point(WINFREE, WINFREE, jnp.array([0.3, -0.4]))
+    assert_close(out["fixed_point/distance"], 0.5, atol=TOL["identity"])
+
+
+class _Drift(AbstractODE):
+    """The constant field ``(1, 0)``, which has no equilibrium."""
+
+    dim: int = eqx.field(static=True, default=2, init=False)
+
+    def rhs(
+        self, t: Float[ArrayLike, ""], u: Float[Array, " 2"], args: object = None
+    ) -> Float[Array, " 2"]:
+        """``(1, 0)`` everywhere."""
+        return jnp.array([1.0, 0.0]) + 0.0 * u
+
+
+@pytest.mark.protects(
+    "the fixed-point metrics would compare the model with a point that is not an "
+    "equilibrium"
+)
+def test_fixed_point_refuses_an_unconverged_newton_iteration():
+    """`FixedPoint.from_system` raises `ValueError` for a field with no equilibrium,
+    where Newton's method cannot converge."""
+    with pytest.raises(ValueError, match="did not converge"):
+        FixedPoint.from_system(_Drift(), WINFREE_GUESS)
 
 
 # -------------------------------------------------------------------- 6. checkpoint --

@@ -35,6 +35,11 @@ validation:
   t_split: null    # time: val/mse_early for windows starting before it, val/mse_late after;
                    # null = ts[windows.sampling.split_idx] when sampling is mixed, else no split
                    # (docs/design/validation-split.md); select on it with checkpoint.metric
+  equilibrium_guess: null  # [x, y]: the start of Newton's method for the system's equilibrium,
+                           # against which the fixed_point/ metrics compare the model's;
+                           # null = the mean of the validation trajectories. Set it when that
+                           # mean is far from the equilibrium, e.g. when the trajectories do
+                           # not circle it
 
 eval_every: 500
 log_every: 50

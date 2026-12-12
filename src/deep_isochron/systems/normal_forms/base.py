@@ -186,6 +186,13 @@ class AbstractNormalForm(AbstractSymbolicODE):
         $-\infty$ at its inner edge (design document §5.2); ``nan`` outside the
         basin."""
 
+    @abc.abstractmethod
+    def eigenvalues_origin(self) -> Complex[Array, " 2"]:
+        r"""The eigenvalues $\rho(0) \pm i\thinspace\omega(0)$ of the fixed point at
+        the origin, the first entry $\rho(0) + i\thinspace\omega(0)$ with
+        $\omega(0)$ signed, so that the sign of its imaginary part is the sense of
+        rotation there."""
+
     # ---------------------------------------------------------------- basin -------
     def basin_radii(self) -> tuple[Float[ArrayLike, ""], Float[ArrayLike, ""]]:
         r"""The radii $(r_{\rm in}, r_{\rm out})$ bounding the basin of the cycle, the

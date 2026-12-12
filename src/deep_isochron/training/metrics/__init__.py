@@ -7,7 +7,7 @@ pure functions they call (roadmap C3, ADR-0009).
   (``PredictionError``, ``LatentExtent``, ``PhaseAmplitudeAgreement``,
   ``BijectionGrid``) with the functions that they wrap.
 - ``model`` holds the metrics read from the model alone (``NormalFormPhysics``,
-  ``AutoencoderPhysics``).
+  ``AutoencoderPhysics``, ``FixedPoint``).
 - ``phases`` holds ``align_phases``, the explicit form of the phase comparison shared
   with the plots, and the circular standard deviation.
 
@@ -32,6 +32,7 @@ from .batch import (
 )
 from .model import (
     AutoencoderPhysics as AutoencoderPhysics,
+    FixedPoint as FixedPoint,
     NormalFormPhysics as NormalFormPhysics,
 )
 from .phases import (
