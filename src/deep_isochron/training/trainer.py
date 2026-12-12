@@ -20,7 +20,7 @@ from __future__ import annotations
 import itertools
 import math
 import warnings
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from copy import replace
 from functools import cached_property
 from typing import Any, cast, Generic, TypeVar
@@ -115,13 +115,6 @@ class TrainerState(eqx.Module, Generic[M]):
         return eqx.filter(pytree, self.is_trainable)
 
 
-def _expected_nan(keys: list[str]) -> bool:
-    """Whether every key in `keys` is a metric that is ``nan`` by design when its
-    bucket is empty, ``val/mse_early`` or ``val/mse_late`` with no window on that side
-    of ``t_split``; such a ``nan`` must not stop a run."""
-    return all(k in ("val/mse_early", "val/mse_late") for k in keys)
-
-
 def _check_run_lengths(num_steps: int | None, eval_every: int) -> None:
     """Refuse a non-positive `eval_every` or a negative `num_steps`.
 
@@ -134,39 +127,37 @@ def _check_run_lengths(num_steps: int | None, eval_every: int) -> None:
         raise ValueError("num_steps must be non-negative or None.")
 
 
-def _evaluate_and_save(
+def _validate(
     evaluate: Callable[[M], Mapping[str, Any]],
-    state: TrainerState[M],
+    model: M,
     step: int,
     *,
     log: Logger,
-    ckpt: Checkpointer,
+    allow_nan: Collection[str],
     saved_step: int,
     stop_on_nonfinite: bool,
-    force: bool = False,
-) -> int:
-    """Evaluate `state.model` at `step`, log the metrics, and pass them with `state`
-    to `ckpt.save`, with `force` overriding the save policy.
+) -> dict[str, float]:
+    """Evaluate `model` at `step` and log the metrics.
 
     **Returns:**
 
-    The step of the last checkpoint: `step` when this one was saved, else
-    `saved_step`.
+    The validation metrics, as Python floats.
 
     **Raises:**
 
-    `FloatingPointError` before the save, when `stop_on_nonfinite` is set and a metric
-    is non-finite that is not ``nan`` by design (`_expected_nan`)."""
-    val_metrics = {k: float(v) for k, v in evaluate(state.model).items()}
+    `FloatingPointError` when `stop_on_nonfinite` is set and a metric whose key is not
+    in `allow_nan` is non-finite; the message names `saved_step` as the last
+    checkpoint."""
+    val_metrics = {k: float(v) for k, v in evaluate(model).items()}
     log.log(val_metrics, step)
     bad = sorted(k for k, v in val_metrics.items() if not math.isfinite(v))
-    if stop_on_nonfinite and bad and not _expected_nan(bad):
+    if stop_on_nonfinite and any(k not in allow_nan for k in bad):
         raise FloatingPointError(
             f"non-finite validation metrics at step {step}: {bad}; the state "
             f"was not checkpointed (last checkpoint: step {saved_step}). "
             "Hunt it with scripts/diagnostics/find_nan.py from that checkpoint."
         )
-    return step if ckpt.save(step, state, val_metrics, force=force) else saved_step
+    return val_metrics
 
 
 def _next_batch(
@@ -269,21 +260,6 @@ class Trainer(Generic[M]):
             metrics[f"w/{name}"] = w
         return state.take_step(grads, schedule_state), metrics
 
-    def _initial_state(
-        self, model_or_state: M | TrainerState[M], key: PRNGKeyArray | None
-    ) -> TrainerState[M]:
-        """`model_or_state` itself when it is a ``TrainerState``, else the initial
-        state of the model from `key`.
-
-        **Raises:**
-
-        `ValueError` for a model without `key`."""
-        if isinstance(model_or_state, TrainerState):
-            return model_or_state
-        if key is None:
-            raise ValueError("key is required when starting from a model.")
-        return self.init(model_or_state, key=key)
-
     def train(
         self,
         model_or_state: M | TrainerState[M],
@@ -296,6 +272,7 @@ class Trainer(Generic[M]):
         evaluate: Callable[[M], Mapping[str, Any]] | None = None,
         eval_every: int = 1,
         stop_on_nonfinite: bool = True,
+        allow_nan: Collection[str] = (),
     ) -> TrainerState[M]:
         """Run the loop until the loader ends, or for `num_steps` steps.
 
@@ -327,6 +304,9 @@ class Trainer(Generic[M]):
             last checkpoint on disk is a finite one, the starting point for
             ``scripts/diagnostics/find_nan.py``. The check lives at the evaluations
             because the loop itself never reads device values.
+        - `allow_nan`: The keys of the validation metrics that are ``nan`` by design
+            (``Evaluator.nan_keys``); a non-finite metric under one of them does not
+            stop the run.
 
         **Returns:**
 
@@ -336,19 +316,21 @@ class Trainer(Generic[M]):
 
         `ValueError` for a missing `key`, a non-positive `eval_every` or a negative
         `num_steps`; `FloatingPointError` as above."""
-        state = self._initial_state(model_or_state, key)
+        if isinstance(model_or_state, TrainerState):
+            state, saved_step = model_or_state, int(model_or_state.step)
+        elif key is None:
+            raise ValueError("key is required when starting from a model.")
+        else:
+            state, saved_step = self.init(model_or_state, key=key), -1
         _check_run_lengths(num_steps, eval_every)
         log: Logger = NullLogger() if logger is None else logger
         ckpt: Checkpointer = (
             NullCheckpointer() if checkpointer is None else checkpointer
         )
-        saved_step = int(state.step) if isinstance(model_or_state, TrainerState) else -1
         batches = iter(train_loader)
         step = int(state.step)  # Python-side counter: the device value is never read
         with log, ckpt:
-            for i in itertools.count():
-                if num_steps is not None and i >= num_steps:
-                    break
+            for i in itertools.count() if num_steps is None else range(num_steps):
                 batch = _next_batch(batches, i, num_steps)
                 if batch is None:
                     break
@@ -358,29 +340,34 @@ class Trainer(Generic[M]):
                 step += 1
                 log.log(metrics, step)
                 if evaluate is not None and step % eval_every == 0:
-                    saved_step = _evaluate_and_save(
+                    val_metrics = _validate(
                         evaluate,
-                        state,
+                        state.model,
                         step,
                         log=log,
-                        ckpt=ckpt,
+                        allow_nan=allow_nan,
                         saved_step=saved_step,
                         stop_on_nonfinite=stop_on_nonfinite,
                     )
-            # the final state is always evaluated and checkpointed (``force`` overrides
-            # the save policy), unless the loop's last step already did both
+                    saved_step = (
+                        step if ckpt.save(step, state, val_metrics) else saved_step
+                    )
+            # the final state is always checkpointed, and evaluated first when there
+            # is an `evaluate` (``force`` overrides the save policy), unless the loop's
+            # last step already saved it
             if step != saved_step:
-                if evaluate is not None:
-                    _evaluate_and_save(
+                val_metrics = (
+                    {}
+                    if evaluate is None
+                    else _validate(
                         evaluate,
-                        state,
+                        state.model,
                         step,
                         log=log,
-                        ckpt=ckpt,
+                        allow_nan=allow_nan,
                         saved_step=saved_step,
                         stop_on_nonfinite=stop_on_nonfinite,
-                        force=True,
                     )
-                else:
-                    ckpt.save(step, state, {}, force=True)
+                )
+                ckpt.save(step, state, val_metrics, force=True)
         return state

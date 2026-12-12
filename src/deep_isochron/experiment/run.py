@@ -348,6 +348,7 @@ class Experiment:
                 checkpointer=checkpointer,
                 evaluate=self.evaluator,
                 eval_every=cfg.eval_every,
+                allow_nan=self.evaluator.nan_keys,
             )
         finally:
             if owned_wandb is not None and owned_wandb is not wandb_run:
