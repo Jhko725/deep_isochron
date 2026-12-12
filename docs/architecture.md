@@ -171,13 +171,17 @@ deep_isochron
 │   ├── checkpoint.py        Checkpointer base class; OrbaxCheckpointer (whole state)
 │   ├── evaluation.py        Evaluator(val_data, metrics): one pass over the data, every
 │   │                        metric, no key reported twice; names no metric; collect_batches
-│   └── metrics.py           AbstractMetric: AbstractBatchMetric (init / update / result) and
-│                            AbstractModelMetric; PredictionError (val/mse_early | late by
-│                            window start, design: validation-split), LatentExtent,
-│                            PhaseAmplitudeAgreement, BijectionGrid, NormalFormPhysics,
-│                            AutoencoderPhysics; the functions they call;
-│                            align_phases(model, reference, offset=) -> PhaseAlignment
-│                            (sense, offset, residual, rms): the aligned phase error (M)
+│   └── metrics/             the validation metrics; evaluation.py names none of them
+│       ├── base.py          AbstractMetric: AbstractBatchMetric (init / update / result)
+│       │                    and AbstractModelMetric
+│       ├── batch.py         PredictionError (val/mse_early | late by window start,
+│       │                    design: validation-split), LatentExtent,
+│       │                    PhaseAmplitudeAgreement, BijectionGrid; the functions they
+│       │                    wrap (prediction_sums, latent_extent, bounding_box_grid)
+│       ├── model.py         NormalFormPhysics, AutoencoderPhysics
+│       └── phases.py        align_phases(model, reference, offset=) -> PhaseAlignment
+│                            (sense, offset, residual, rms): the aligned phase error (M);
+│                            circular_std
 ├── experiment/              configs -> a run (config parsing + instantiation only) ── ADR-0011
 │   ├── compose.py           compose(*overrides): the train config as train.py sees it
 │   ├── instantiate.py       `_target_` instantiation with YAML lists as tuples

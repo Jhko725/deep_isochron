@@ -1,34 +1,24 @@
-"""The validation metrics: their contract, the metric families as classes, and the
-pure functions they call (roadmap C3, ADR-0009).
-
-An ``AbstractMetric`` is either an ``AbstractBatchMetric``, accumulated over the
-validation batches by ``init``, ``update`` and ``result``, or an
-``AbstractModelMetric``, read from the model alone; each declares the keys that are
-``nan`` by design as ``nan_keys``. ``Evaluator`` in ``evaluation.py`` runs a list of
-them over the validation data. ``align_phases`` is the explicit form of the phase
-comparison: the orientation, the offset and the residual field, shared with the plots.
+"""The metrics accumulated over the validation batches: ``PredictionError``,
+``LatentExtent``, ``PhaseAmplitudeAgreement`` and ``BijectionGrid``, each with the
+functions that it wraps (``prediction_sums``, ``latent_extent``, ``bounding_box_grid``
+and ``_bijection_grid_metrics``). ``prediction_errors`` is the per-batch error of a
+model, with no caller yet.
 """
 
 from __future__ import annotations
 
-import abc
-import math
-from dataclasses import dataclass
-
 import equinox as eqx
 import jax
 import jax.numpy as jnp
-import numpy as np
-from jaxtyping import Array, Float, Inexact, PyTree
+from jaxtyping import Array, Float, Inexact
 
-from ..model.autoencoder import PhaseAmplitudeAutoencoder
-from ..model.base import AbstractPhaseAmplitudeModel
-from ..model.conjugacy import ConjugateLatentDynamics
-from ..model.invertible import AbstractBijection, SequentialINN
-from ..model.latent_dynamics import PhaseAmplitudeLatentDynamics
-from ..systems.normal_forms import AbstractNormalForm
-from ..utils.numerics import phase_difference, wrap_phase
-from .losses import Batch, final_mse, trajectory_mse
+from ...model.base import AbstractPhaseAmplitudeModel
+from ...model.conjugacy import ConjugateLatentDynamics
+from ...model.invertible import AbstractBijection, SequentialINN
+from ...systems.normal_forms import AbstractNormalForm
+from ..losses import Batch, final_mse, trajectory_mse
+from .base import AbstractBatchMetric
+from .phases import circular_std_from_resultant
 
 
 def bounding_box_grid(
@@ -44,77 +34,6 @@ def bounding_box_grid(
     per_axis = num if dim <= 2 else 8
     axes = [jnp.linspace(lo[i], hi[i], per_axis) for i in range(dim)]
     return jnp.stack(jnp.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, dim)
-
-
-@dataclass(frozen=True)
-class PhaseAlignment:
-    r"""How a model's phase maps onto a reference phase, ``model ≈ sense · reference +
-    offset``, and the residual after the alignment.
-
-    **Attributes:**
-
-    - `sense`: ``+1`` or ``−1``, the orientation of the model's phase.
-    - `offset`: The model's phase at reference phase 0, in turns, in $[0, 1)$.
-    - `residual`: The signed shortest arc `phase_difference(model − sense · reference,
-        offset)` in $(-\tfrac12, \tfrac12]$ turns, the shape of the inputs; ``nan``
-        where either input is.
-    - `rms`: The root mean square of `residual` over the finite entries: the aligned
-        phase error in turns.
-    """
-
-    sense: float
-    offset: float
-    residual: Float[np.ndarray, "..."]
-    rms: float
-
-
-def align_phases(
-    model_phase: Float[Array, "..."],
-    reference: Float[Array, "..."],
-    offset: float | None = None,
-) -> PhaseAlignment:
-    """Align a model's phases with reference phases at the same points.
-
-    The orientation is the one with the smaller residual, and the offset is the
-    circular mean, in turns, of ``model − sense · reference`` unless `offset` is given,
-    as from ``analysis.phase_offset``, in which case only the sense is chosen (roadmap
-    item M: the aligned phase-field error, shared by the metric and the plot).
-
-    **Arguments:**
-
-    - `model_phase`, `reference`: Phases in turns at the same points, any common
-        shape; ``nan`` marks a point outside the basin and is ignored.
-    - `offset`: The model's phase at reference phase 0, in turns, when known.
-
-    **Returns:**
-
-    The `PhaseAlignment`.
-    """
-    best: PhaseAlignment | None = None
-    for sense in (1.0, -1.0):
-        shift = model_phase - sense * reference
-        theta0 = (
-            jnp.angle(jnp.nanmean(jnp.exp(2j * jnp.pi * shift))) / (2 * jnp.pi)
-            if offset is None
-            else offset
-        )
-        residual = phase_difference(shift, theta0)
-        rms = jnp.sqrt(jnp.nanmean(residual**2))
-        if best is None or float(rms) < best.rms:
-            best = PhaseAlignment(
-                sense, float(wrap_phase(theta0)), np.asarray(residual), float(rms)
-            )
-    assert best is not None
-    return best
-
-
-def circular_std(phases: Float[Array, " n"]) -> Float[Array, ""]:
-    """The circular standard deviation, in turns, of `phases` given in turns: the
-    ``sqrt(-2 ln R̄)`` of the angle ``2πΔ``, divided by ``2π``, with
-    ``R̄ = |mean exp(2πiΔ)|`` the mean resultant length; `PhaseAmplitudeAgreement`
-    says why this is the right spread of phase differences."""
-    resultant = jnp.abs(jnp.mean(jnp.exp(2j * jnp.pi * phases)))
-    return circular_std_from_resultant(resultant) / (2 * jnp.pi)
 
 
 @eqx.filter_jit
@@ -180,59 +99,6 @@ def latent_extent(
     return out
 
 
-def circular_std_from_resultant(r: Array) -> Array:
-    """``sqrt(-2 ln r)`` for a mean resultant length `r`, clipped to ``(0, 1]``."""
-    return jnp.sqrt(-2.0 * jnp.log(jnp.clip(r, 1e-300, 1.0)))
-
-
-# ------------------------------------------------------------------------ contract --
-class AbstractMetric(eqx.Module):
-    """One family of validation metrics. A subclass is one of the two kinds below:
-    an `AbstractBatchMetric`, accumulated over the validation batches, or an
-    `AbstractModelMetric`, read from the model alone."""
-
-    @property
-    def nan_keys(self) -> frozenset[str]:
-        """The keys of this metric that are ``nan`` by design, so that a run must not
-        stop on them. Empty unless a subclass says otherwise."""
-        return frozenset()
-
-
-class AbstractBatchMetric(AbstractMetric):
-    """A metric accumulated over the validation batches: `init` gives the empty
-    accumulator, `update` adds one batch to it, and `result` reads the metrics from the
-    accumulator of a whole pass. The result does not depend on how the windows are
-    split into batches."""
-
-    @abc.abstractmethod
-    def init(self) -> PyTree:
-        """The empty accumulator, before any batch."""
-
-    @abc.abstractmethod
-    def update(
-        self, acc: PyTree, model: AbstractPhaseAmplitudeModel, batch: Batch
-    ) -> PyTree:
-        """The accumulator `acc` with one `batch` of windows of `model` added. A
-        naturally jit-compatible function: the caller jits the bound method."""
-
-    @abc.abstractmethod
-    def result(
-        self, acc: PyTree, model: AbstractPhaseAmplitudeModel
-    ) -> dict[str, Float[Array, ""]]:
-        """The metrics of `model` from the accumulator `acc` of a whole pass."""
-
-
-class AbstractModelMetric(AbstractMetric):
-    """A metric read from the model alone."""
-
-    @abc.abstractmethod
-    def __call__(
-        self, model: AbstractPhaseAmplitudeModel
-    ) -> dict[str, Float[Array, ""]]:
-        """The metrics of `model`."""
-
-
-# --------------------------------------------------------------- batch metrics --
 class PredictionError(AbstractBatchMetric):
     """The mean trajectory error ``val/mse`` and final error ``val/final_mse`` over
     the validation windows. With a split, also the error over the windows that start
@@ -487,52 +353,3 @@ class BijectionGrid(AbstractBatchMetric):
             )
         grid = bounding_box_grid(acc, self.grid_points)
         return _bijection_grid_metrics(model.bijection, grid)
-
-
-# --------------------------------------------------------------- model metrics --
-class NormalFormPhysics(AbstractModelMetric):
-    """``period`` and ``kappa`` of a `ConjugateLatentDynamics` from its normal form's
-    closed forms, with the normal form's parameters as ``nf/<name>``."""
-
-    def __call__(
-        self, model: AbstractPhaseAmplitudeModel
-    ) -> dict[str, Float[Array, ""]]:
-        """The period, the Floquet exponent and the parameters of the normal form.
-
-        **Raises:**
-
-        `TypeError` when `model` is not a `ConjugateLatentDynamics`."""
-        if not isinstance(model, ConjugateLatentDynamics):
-            raise TypeError(
-                "NormalFormPhysics needs a ConjugateLatentDynamics, "
-                f"got {type(model).__name__}."
-            )
-        nf = model.latent_dynamics
-        out = {"period": nf.period(), "kappa": nf.floquet_exponent()}
-        for name, value in nf.params().items():
-            out[f"nf/{name}"] = jnp.asarray(value)
-        return out
-
-
-class AutoencoderPhysics(AbstractModelMetric):
-    """``period`` ``2π/|ω|`` and ``kappa`` ``κ`` of a `PhaseAmplitudeAutoencoder`
-    whose latent dynamics is a `PhaseAmplitudeLatentDynamics`."""
-
-    def __call__(
-        self, model: AbstractPhaseAmplitudeModel
-    ) -> dict[str, Float[Array, ""]]:
-        """The period and the contraction rate of the latent dynamics.
-
-        **Raises:**
-
-        `TypeError` when `model` is not such an autoencoder."""
-        if not (
-            isinstance(model, PhaseAmplitudeAutoencoder)
-            and isinstance(model.latent_dynamics, PhaseAmplitudeLatentDynamics)
-        ):
-            raise TypeError(
-                "AutoencoderPhysics needs a PhaseAmplitudeAutoencoder with "
-                f"PhaseAmplitudeLatentDynamics, got {type(model).__name__}."
-            )
-        dyn = model.latent_dynamics
-        return {"period": 2 * math.pi / jnp.abs(dyn.omega), "kappa": dyn.kappa}
