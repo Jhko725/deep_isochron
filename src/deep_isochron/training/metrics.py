@@ -339,32 +339,6 @@ class LatentExtent(AbstractBatchMetric):
         return out
 
 
-@eqx.filter_jit
-def _phase_amplitude_sums(
-    model: AbstractPhaseAmplitudeModel,
-    reference: AbstractNormalForm,
-    points: Float[Array, "n dim"],
-) -> dict[str, Array]:
-    """The sufficient statistics of one batch of `points` for the phase and amplitude
-    agreement of `model` with `reference`: ``Σ exp(2πi(±Θ_model − Θ_ref))`` for both
-    orientations and the moments of ``(A_model, Ψ_ref)``. `PhaseAmplitudeAgreement`
-    sums them over batches."""
-    theta = jax.vmap(model.phase)(points)
-    amp = jax.vmap(model.amplitude)(points)
-    exact = jax.vmap(reference.to_phase_amplitude)(points)
-    psi = exact[:, 1]
-    return {
-        "n": jnp.asarray(points.shape[0], dtype=theta.dtype),
-        "z_plus": jnp.sum(jnp.exp(2j * jnp.pi * (theta - exact[:, 0]))),
-        "z_minus": jnp.sum(jnp.exp(2j * jnp.pi * (-theta - exact[:, 0]))),
-        "a": jnp.sum(amp),
-        "p": jnp.sum(psi),
-        "aa": jnp.sum(amp * amp),
-        "pp": jnp.sum(psi * psi),
-        "ap": jnp.sum(amp * psi),
-    }
-
-
 class PhaseAmplitudeAgreement(AbstractBatchMetric):
     """``phase/circ_std`` and ``amplitude/corr``: the agreement of the model's phase
     and amplitude with those of `reference` on the validation samples.
@@ -390,7 +364,7 @@ class PhaseAmplitudeAgreement(AbstractBatchMetric):
     reference: AbstractNormalForm
 
     def init(self) -> dict[str, Inexact[Array, ""]]:
-        """Zero sums of `_phase_amplitude_sums`; the two resultants are complex."""
+        """Zero sums of `update`; the two resultants are complex."""
         out = {k: jnp.zeros(()) for k in ("n", "a", "p", "aa", "pp", "ap")}
         zero = jnp.zeros(())
         out |= {k: jax.lax.complex(zero, zero) for k in ("z_plus", "z_minus")}
@@ -402,9 +376,25 @@ class PhaseAmplitudeAgreement(AbstractBatchMetric):
         model: AbstractPhaseAmplitudeModel,
         batch: Batch,
     ) -> dict[str, Inexact[Array, ""]]:
-        """`acc` plus the `_phase_amplitude_sums` of the samples of `batch`."""
+        """`acc` plus the sufficient statistics of the samples of `batch`:
+        ``Σ exp(2πi(±Θ_model − Θ_ref))`` for both orientations, and the moments of
+        ``(A_model, Ψ_ref)``."""
         u = jnp.asarray(batch["u"])
-        part = _phase_amplitude_sums(model, self.reference, u.reshape(-1, u.shape[-1]))
+        points = u.reshape(-1, u.shape[-1])
+        theta = jax.vmap(model.phase)(points)
+        amp = jax.vmap(model.amplitude)(points)
+        exact = jax.vmap(self.reference.to_phase_amplitude)(points)
+        psi = exact[:, 1]
+        part = {
+            "n": jnp.asarray(points.shape[0], dtype=theta.dtype),
+            "z_plus": jnp.sum(jnp.exp(2j * jnp.pi * (theta - exact[:, 0]))),
+            "z_minus": jnp.sum(jnp.exp(2j * jnp.pi * (-theta - exact[:, 0]))),
+            "a": jnp.sum(amp),
+            "p": jnp.sum(psi),
+            "aa": jnp.sum(amp * amp),
+            "pp": jnp.sum(psi * psi),
+            "ap": jnp.sum(amp * psi),
+        }
         return {k: acc[k] + part[k] for k in acc}
 
     def result(

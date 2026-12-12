@@ -538,10 +538,11 @@ def _one_pass(
     batches: Iterable[Batch],
 ) -> dict[str, float]:
     """The result of `metric` after one `init`, `update`, `result` pass over
-    `batches`, as floats."""
+    `batches`, as floats. The bound `update` is jitted, as the `Evaluator` jits it."""
     acc = metric.init()
+    update = eqx.filter_jit(metric.update)
     for batch in batches:
-        acc = metric.update(acc, model, batch)
+        acc = update(acc, model, batch)
     return {k: float(v) for k, v in metric.result(acc, model).items()}
 
 
