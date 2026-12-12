@@ -5,6 +5,7 @@
 functions of the composed config; ``Experiment.from_config(cfg, run_dir)`` strings
 them together into an ``Experiment`` whose ``Run`` owns the directory layout,
 ``train(cfg, run_dir)`` runs its loop, and ``load_run`` and ``load_model`` reopen a run
+directory; ``evaluate_run`` evaluates a saved run and files the numbers in its
 directory. ``scripts/train.py`` is the Hydra entry point; notebooks and tests use
 ``compose(*overrides)`` with ``Experiment.from_config``, ``train`` or the builders.
 
@@ -35,6 +36,10 @@ from .data import (
     reference_normal_form as reference_normal_form,
     training_metrics as training_metrics,
     validation_t_split as validation_t_split,
+)
+from .evaluate import (
+    evaluate_run as evaluate_run,
+    evaluation_file as evaluation_file,
 )
 from .isochrons import (
     compute_isochrons as compute_isochrons,

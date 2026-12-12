@@ -190,6 +190,9 @@ deep_isochron
 │   │                        evaluation_metrics (the Evaluator's lists, by model type);
 │   │                        build_window_source / Loaders.from_config (resume = slice);
 │   │                        validation_t_split
+│   ├── evaluate.py          evaluate_run (a saved run at a step, evaluation_metrics on its
+│   │                        validation windows, or others by dot-notation overrides with a
+│   │                        name) → evaluations/<name>/step_<n>.json; evaluation_file
 │   ├── isochrons.py         IsochronConfig / CycleConfig / PhasesConfig, the schemas of
 │   │                        configs/isochrons/ and configs/cycle/ (ADR-0011 §1), with
 │   │                        wrapped_phases / result_digest / file; compute_isochrons (refuses an
@@ -263,6 +266,7 @@ configs/isochrons/ (schema IsochronConfig; composes data + cycle)  reference iso
 configs/hydra/launcher/slurm.yaml                                  SLURM jobs (submitit)
 scripts/                                        the command-line entry points (scripts/README.md)
 ├── train.py                                    Hydra entry point: one training run
+├── evaluate.py                                 a saved run's metrics, filed in its directory
 ├── generate_data.py (+ configs/data/)          Hydra entry point for data generation
 ├── compute_isochrons.py (+ configs/isochrons/) Hydra entry point for AUTO isochrons
 ├── install_auto.sh                             AUTO-07p's Fortran tree at the pinned commit

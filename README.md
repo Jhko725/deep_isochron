@@ -33,6 +33,7 @@ uv run just --list        # every recipe, with what it does
 uv run just check         # the hooks of prek.toml and the type check
 uv run just test          # the quick test tier
 uv run just test-auto     # the tests that run AUTO
+uv run just evaluate RUN  # a saved run's metrics, into RUN/evaluations/
 ```
 
 ## Documentation

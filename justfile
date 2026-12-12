@@ -76,6 +76,12 @@ smoke:
         hydra.run.dir=ci-run
     uv run python -c "from deep_isochron.experiment import load_run; cfg, state = load_run('ci-run'); assert int(state.step) == 20, int(state.step); print('reopened run at step', int(state.step))"
 
+# Evaluate a saved run and file the metrics in its directory: `just evaluate ci-run`,
+# `just evaluate ci-run --step 10`, `just evaluate ci-run --name short windows.length=10`
+[positional-arguments]
+evaluate run_dir *args:
+    uv run python scripts/evaluate.py "$@"
+
 # Write docs/references.md from docs/references.bib
 references:
     uv run python scripts/docs/generate_references.py

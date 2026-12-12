@@ -11,11 +11,14 @@ final model. The notebook path: `Experiment.from_config` then a hand-rolled
 `trainer.train` with `run.checkpointer()` reopens with `load_run`, a hand-built model
 reopens through a template, `Run.from_config` refuses an existing run, ``resume=True``
 continues in place and records config changes, `load_or_generate_source` generates once,
-and `build_logger` takes an existing wandb run. The fixture is a 12-trajectory Bautin
-dataset generated once per module, and every run is 3 steps.
+and `build_logger` takes an existing wandb run. Evaluation: `evaluate_run` on a saved
+run reproduces the validation metrics that training logged, and files a result with
+overrides under its own name. The fixture is a 12-trajectory Bautin dataset generated
+once per module, and every run is 3 steps.
 """
 
 import json
+import math
 from pathlib import Path
 
 import equinox as eqx
@@ -31,6 +34,8 @@ from deep_isochron.experiment import (
     compose,
     compose_group,
     dataset_file,
+    evaluate_run,
+    evaluation_file,
     Experiment,
     generate_dataset,
     load_model,
@@ -334,3 +339,56 @@ def test_build_logger_takes_an_existing_wandb_run(data_dir, tmp_path):
         logger.log({"loss": 0.7}, 1)  # thinned by wandb.every = 50
         logger.log({"loss": 0.5}, 50)
     assert [s for s, _ in fake.logged] == [0, 50] and "epoch" in fake.logged[0][1]
+
+
+# ------------------------------------------------------------- 6. evaluation ------
+@pytest.fixture(scope="module")
+def logged_run(data_dir, tmp_path_factory) -> tuple[Path, dict[str, float]]:
+    """A 3-step run trained once for the module, with the validation metrics that
+    training logged at its last step, read from a `ListLogger`."""
+    run_dir = tmp_path_factory.mktemp("evaluated") / "run"
+    exp = Experiment.from_config(tiny(data_dir), run_dir)
+    logger = ListLogger()
+    exp.train(logger)
+    last = [m for step, m in logger.records if step == 3 and "val/mse" in m]
+    assert len(last) == 1
+    return run_dir, last[0]
+
+
+def test_evaluate_run_reproduces_the_logged_validation_metrics(logged_run):
+    """`evaluate_run` at the last step returns, key for key and value for value, the
+    validation metrics that training logged at that step, and writes them to
+    ``evaluations/validation/step_3.json`` with ``nan`` as ``null``."""
+    run_dir, logged = logged_run
+    metrics = evaluate_run(run_dir, 3)
+    assert metrics.keys() == logged.keys()
+    for k, v in logged.items():
+        assert metrics[k] == v or (math.isnan(metrics[k]) and math.isnan(v)), k
+    record = json.loads(evaluation_file(run_dir, "validation", 3).read_text())
+    assert record["step"] == 3 and record["overrides"] == []
+    assert record["metrics"] == {
+        k: None if math.isnan(v) else v for k, v in logged.items()
+    }
+
+
+def test_named_evaluation_with_overrides_leaves_the_default_file_alone(logged_run):
+    """An evaluation on windows of length 5 is filed under its name, and the run's
+    validation result is left as it was, or absent."""
+    run_dir, _ = logged_run
+    default = evaluation_file(run_dir, "validation", 3)
+    before = default.read_bytes() if default.exists() else None
+    evaluate_run(run_dir, overrides=["windows.length=5"], name="short")
+    record = json.loads(evaluation_file(run_dir, "short", 3).read_text())
+    assert record["overrides"] == ["windows.length=5"] and record["name"] == "short"
+    after = default.read_bytes() if default.exists() else None
+    assert after == before
+
+
+@pytest.mark.protects(
+    "a result on other windows or data would be filed as the run's validation result"
+)
+def test_evaluation_with_overrides_needs_its_own_name(tmp_path):
+    """`evaluate_run` refuses overrides under the name ``validation``, before it opens
+    the run."""
+    with pytest.raises(ValueError, match="own name"):
+        evaluate_run(tmp_path, overrides=["windows.length=5"])
