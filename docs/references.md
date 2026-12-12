@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-12-05
+updated: 2026-12-13
 ---
 
 # References
@@ -16,6 +16,7 @@ this page differs from the generator's output. An entry is one line that opens w
 key in bold, followed by the reference and its DOI or URL.
 
 - **AUTO-07p** — E. J. Doedel and others. AUTO-07p: Continuation and Bifurcation Software for Ordinary Differential Equations. <https://github.com/auto-07p/auto-07p> Software.
+- **Alt & Godau 1995** — Helmut Alt and Michael Godau (1995). Computing the Fréchet distance between two polygonal curves. *International Journal of Computational Geometry and Applications*, 5, 75–91. <https://doi.org/10.1142/S0218195995000064>
 - **Andronov et al. 1973** — A. A. Andronov, E. A. Leontovich, I. I. Gordon and A. G. Maier (1973). Qualitative Theory of Second-Order Dynamic Systems. *Israel Program for Scientific Translations / Wiley*. doi: not verified; details unverified: the repository cites only "Andronov et al. (p. 118)" via Giacomini & Grau 2005, and which Andronov volume is meant is not stated.
 - **Aprille & Trick 1972** — T. J. Aprille and T. N. Trick (1972). A computer algorithm to determine the steady-state response of nonlinear oscillators. *IEEE Trans. Circuit Theory*, 19, 354–360. <https://doi.org/10.1109/TCT.1972.1083500>
 - **Ascher et al. 1988** — U. M. Ascher, R. M. M. Mattheij and R. D. Russell (1988). Numerical Solution of Boundary Value Problems for Ordinary Differential Equations. *Prentice-Hall*. doi: not verified.
@@ -38,6 +39,7 @@ key in bold, followed by the reference and its DOI or URL.
 - **Doedel 1981** — E. J. Doedel (1981). AUTO: a program for the automatic bifurcation analysis of autonomous systems. *Congr. Numer.*, 30, 265–284. doi: not verified; details unverified: the Auckland AUTO page prints 265–384.
 - **Doedel 2007** — E. J. Doedel (2007). Lecture notes on numerical analysis of nonlinear equations. *Numerical Continuation Methods for Dynamical Systems: Path Following and Boundary Value Problems*, 1–49. <https://doi.org/10.1007/978-1-4020-6356-5_1>
 - **Doedel et al. 1991** — E. J. Doedel, H. B. Keller and J. P. Kernévez (1991). Numerical analysis and control of bifurcation problems (I): Bifurcation in finite dimensions. *Int. J. Bifurcation Chaos*, 1, 493–520. <https://doi.org/10.1142/S0218127491000397>
+- **Dubuisson & Jain 1994** — Marie-Pierre Dubuisson and Anil K. Jain (1994). A modified Hausdorff distance for object matching. *Proceedings of the 12th International Conference on Pattern Recognition*, 1, 566–568. <https://doi.org/10.1109/ICPR.1994.576361>
 - **Durkan et al. 2019** — C. Durkan, A. Bekasov, I. Murray and G. Papamakarios (2019). Neural spline flows. *Advances in Neural Information Processing Systems 32 (NeurIPS 2019)*. <https://arxiv.org/abs/1906.04032>
 - **Ermentrout & Kopell 1991** — G. B. Ermentrout and N. Kopell (1991). Multiple pulse interactions and averaging in systems of coupled neural oscillators. *J. Math. Biol.*, 29, 195–217. <https://doi.org/10.1007/BF00160535>
 - **Fairgrieve & Jepson 1991** — T. F. Fairgrieve and A. D. Jepson (1991). O.K. Floquet multipliers. *SIAM J. Numer. Anal.*, 28, 1446–1462. <https://doi.org/10.1137/0728075>
@@ -57,6 +59,7 @@ key in bold, followed by the reference and its DOI or URL.
 - **Hong & Chun 2023** — S. Hong and S. Y. Chun (2023). Neural diffeomorphic non-uniform B-spline flows. *Proc. AAAI Conf. Artif. Intell.*, 37, 12225–12233. <https://doi.org/10.1609/aaai.v37i10.26441>
 - **Hoppensteadt & Izhikevich 1997** — F. C. Hoppensteadt and E. M. Izhikevich (1997). Weakly Connected Neural Networks. *Springer*. <https://doi.org/10.1007/978-1-4612-1828-9>
 - **Huguet & de la Llave 2013** — G. Huguet and R. de la Llave (2013). Computation of limit cycles and their isochrons: fast algorithms and their convergence. *SIAM J. Appl. Dyn. Syst.*, 12, 1763–1802. <https://doi.org/10.1137/120901210>
+- **Huttenlocher et al. 1993** — Daniel P. Huttenlocher, Gregory A. Klanderman and William J. Rucklidge (1993). Comparing images using the Hausdorff distance. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, 15, 850–863. <https://doi.org/10.1109/34.232073>
 - **Hénon 1982** — M. Hénon (1982). On the numerical computation of Poincaré maps. *Physica D*, 5, 412–414. <https://doi.org/10.1016/0167-2789(82)90034-3>
 - **Izhikevich 2007** — E. M. Izhikevich (2007). Dynamical Systems in Neuroscience: The Geometry of Excitability and Bursting. *MIT Press*. doi: not verified (ISBN 978-0-262-09043-8).
 - **JAX docs: async dispatch** — JAX. Asynchronous dispatch. <https://docs.jax.dev/en/latest/async_dispatch.html>

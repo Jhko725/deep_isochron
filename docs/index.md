@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-12-05
+updated: 2026-12-13
 ---
 
 # `deep_isochron` documentation — index
@@ -48,6 +48,11 @@ document opens with and what its `status` means are in
 | [`phase-field.md`](design/phase-field.md) | tentative | O3 the asymptotic phase field and O4 the PRC: surveys, the parametrization method as the shared engine, the prototyping ledger, proposed methods |
 | [`isochrons.md`](design/isochrons.md) | draft for review | isochrons by AUTO-07p continuation: the method of Langfield et al. 2014, the coworker's run-by-run algorithm, ours; AUTO from the ground up; the stable direction (variational, adjoint, and the coworker's $+A^{\mathsf T}$ defect); accuracy, oracles, limits, tests (roadmap O7) |
 | [`training-step-performance.md`](design/training-step-performance.md) | tentative | where a JAX training step spends its time: asynchronous dispatch, committed/uncommitted placement, the GIL and grain's threads, what `bench_dataloader.py` measures, the bottleneck taxonomy, and the Phase C case history |
+| [Proposed ADR-0021](design/0021-scientific-evaluation.md) | draft for review | Scientific evaluation, observation losses and checkpoint selection |
+| [Phase comparison](design/phase-comparison.md) | draft for review | Calibration, signed errors, masks and transects |
+| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | Flow and field errors, transport and source invariants |
+| [Isochron comparison](design/isochron-comparison.md) | draft for review | Curve distances, clipping, refinement and oracles |
+| [Observation measures](design/observation-measures.md) | draft for review | Sampling, temporal quadrature and coverage |
 
 ## Decision records (`decisions/`)
 
@@ -116,6 +121,7 @@ No ADR is superseded.
 | `integration` | [`2026-12-05-integration.md`](changes/2026-12-05-integration.md) |
 | `sandbox-sync` | [`2026-12-05-sandbox-sync.md`](changes/2026-12-05-sandbox-sync.md) |
 | `test-scope` | [`2026-12-05-test-scope.md`](changes/2026-12-05-test-scope.md) |
+| `evaluation` | [`2026-12-13-evaluation.md`](changes/2026-12-13-evaluation.md) |
 
 ## Plans (`plans/`) — the handoff of each implementation round, frozen when committed
 

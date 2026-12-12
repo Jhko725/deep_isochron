@@ -1,7 +1,7 @@
 ---
 type: change
-status: landed
-updated: 2026-12-11
+status: merged
+updated: 2026-12-13
 sources:
   - "[The handoff of the round](../plans/2026-12-05-test-scope.md)"
   - "[The first test review](../reviews/2026-12-05-test-scope.md)"
