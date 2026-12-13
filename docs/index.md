@@ -48,11 +48,11 @@ document opens with and what its `status` means are in
 | [`phase-field.md`](design/phase-field.md) | tentative | O3 the asymptotic phase field and O4 the PRC: surveys, the parametrization method as the shared engine, the prototyping ledger, proposed methods |
 | [`isochrons.md`](design/isochrons.md) | draft for review | isochrons by AUTO-07p continuation: the method of Langfield et al. 2014, the coworker's run-by-run algorithm, ours; AUTO from the ground up; the stable direction (variational, adjoint, and the coworker's $+A^{\mathsf T}$ defect); accuracy, oracles, limits, tests (roadmap O7) |
 | [`training-step-performance.md`](design/training-step-performance.md) | tentative | where a JAX training step spends its time: asynchronous dispatch, committed/uncommitted placement, the GIL and grain's threads, what `bench_dataloader.py` measures, the bottleneck taxonomy, and the Phase C case history |
-| [Proposed ADR-0021](design/0021-scientific-evaluation.md) | draft for review | Scientific evaluation, observation losses and checkpoint selection |
-| [Phase comparison](design/phase-comparison.md) | draft for review | Calibration, signed errors, masks and transects |
-| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | Flow and field errors, transport and source invariants |
-| [Isochron comparison](design/isochron-comparison.md) | draft for review | Curve distances, clipping, refinement and oracles |
-| [Observation measures](design/observation-measures.md) | draft for review | Sampling, temporal quadrature and coverage |
+| [Proposed ADR-0021](design/0021-scientific-evaluation.md) | draft for review | one implementation of each comparison for training and later analysis; observation losses, monitors and checkpoint selection |
+| [Phase comparison](design/phase-comparison.md) | draft for review | the alignment of a learned phase with a reference (orientation and offset), signed errors, coverage and transects |
+| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | finite-time and infinitesimal residuals of the conjugacy, phase and amplitude transport, the invariants at the unstable equilibrium and the four ablation runs |
+| [Isochron comparison](design/isochron-comparison.md) | draft for review | directed point-to-polyline distances between a learned and a reference isochron: clipping, arc-length summaries, sampling bounds and oracles |
+| [Observation measures](design/observation-measures.md) | draft for review | how initial conditions, window probabilities and temporal weights set the contribution of each observation to the loss; coverage and controlled comparisons |
 
 ## Decision records (`decisions/`)
 
