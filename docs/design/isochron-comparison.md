@@ -44,8 +44,7 @@ the checkpoint pairs a reference curve of phase $\Theta$ with the learned curve 
 $(s\Theta+b)\bmod 1$, where $s$ is the orientation and $b$ the offset. The two curves
 are compared in common physical coordinates with a declared Euclidean scale. The
 result records the comparison region, the units and the location of each system's
-unstable equilibrium, which [isochrons.md](isochrons.md) calls the source. The curves
-are not translated to make the two equilibria coincide, because that translation
+unstable equilibrium. The curves are not translated to make the two equilibria coincide, because that translation
 would hide the displacement that the first manuscript experiment (S1) measures.
 [deduced]
 

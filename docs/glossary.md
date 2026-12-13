@@ -1,7 +1,7 @@
 ---
 type: glossary
 status: current
-updated: 2026-11-25
+updated: 2026-12-13
 sources:
   - "design/normal-forms.md §1"
   - "ADR-0020 (the phase in turns)"
@@ -30,4 +30,5 @@ The table is seeded from § 1 of the normal-forms document and from [ADR-0020](d
 | phase difference | none | `phase_difference` | turns, in $(-\tfrac12, \tfrac12]$ | The signed shortest arc from one phase to another, positive when the first is ahead. | a difference taken by subtraction |
 | isostable coordinate | $\Psi$ | `isostable` (of a radius), `amplitude` (of a point) **[unconfirmed]** | dimensionless, 0 on the cycle | The amplitude coordinate that decays as $\dot\Psi = \kappa\Psi$, with $\nabla\Psi\cdot\mathbf e_r = 1$ on the cycle of a normal form. | |
 | isochron | level set of $\Theta$ | `isochron` | a curve in the plane | The set of points of one asymptotic phase. | |
+| unstable equilibrium | none | `find_equilibrium` (of a system), `ConjugateLatentDynamics.equilibrium` (of a model) | a point of the plane | The repelling equilibrium that the limit cycle encloses, such as the focus of FitzHugh–Nagumo and the origin of the Bautin normal form. The asymptotic phase is undefined there. **[unconfirmed]** | "source", "repelling equilibrium" |
 | phase sensitivity | $Z(\Theta)$ | `phase_sensitivity` | turns per unit of state | The gradient of the asymptotic phase on the limit cycle, normalized by $Z \cdot F = 1/T$ for the vector field $F$. | "PRC" for the vector, a normalization $Z \cdot F = \omega$ |

@@ -80,7 +80,10 @@ The elapsed times fall into four regimes, which we compare. Take a model trained
 sampling interval $\Delta t$ on windows of duration $T_w$. The regimes are the times
 below one sampling interval, the multiples of $\Delta t$ up to $T_w$, the times
 between those multiples, and the times beyond $T_w$. The errors are plotted against
-physical time and, for a common sampling interval, against $t/\Delta t$. If a model
+physical time and, for a common sampling interval, against $t/\Delta t$. The
+comparison itself accepts any array of physical times. A caller who wants times in
+units of the period multiplies by the period, and no separate interface exists for
+that. If a model
 has learned the sampled dynamics in preference to the flow, the error against time
 may show minima at the multiples of $\Delta t$. Whether it does is an open question
 that this plot answers. [deduced]
@@ -91,7 +94,10 @@ conditions of independent test trajectories, predicted over the whole observatio
 interval. The second is the set of observed states along trajectories, each predicted
 over one window, which is what validation uses. The third is a prescribed set of
 spatial points with a reference flow computed from the equations, which shows where in
-the plane the prediction first fails. [deduced]
+the plane the prediction first fails. Validation uses the second by default. Offline
+evaluation uses the first by default and supports the other two. The spatial
+comparison belongs to the first implementation round, as Joon decided in the design
+interview (Q20a). [deduced]
 
 A long prediction mixes an error in the period with every other error. Suppose that a
 model has the exact cycle and the exact phase field, and a period
@@ -101,8 +107,9 @@ about $-\epsilon t/T$ turns. A period error of 0.1 percent accumulates to
 causes, the ordinary prediction error is read together with the error of the period
 and with the [phase error](phase-comparison.md). A further diagnostic compares the two
 flows at equal fractions of their periods, $H^{-1}(Y_{t\widehat T/T}(H(x)))-X_t(x)$,
-which removes a constant error in the period. That quantity is labeled separately and
-is never reported as prediction accuracy. [deduced]
+which removes a constant error in the period. That quantity is an optional offline
+diagnostic. It is labeled separately and is never reported as prediction accuracy.
+[deduced]
 
 A query that begins at a positive elapsed time needs care.
 [ConjugateLatentDynamics](../../src/deep_isochron/model/conjugacy.py#L77) starts the
@@ -404,6 +411,4 @@ check at the origin of §4. [deduced]
   initialization intact for every registered trainable bijection?
 - Report transport residuals against model-implied rates alongside the
   separate errors of those rates?
-- Offer the comparison at equal fractions of the two periods as a separately labeled
-  diagnostic?
 - Log the Bautin winding coefficient $(\omega_1-\omega_0)/a$ as a derived quantity?

@@ -54,6 +54,13 @@ Two figures were computed for the revision by integrating the default FitzHugh�
 system, namely its period and its Floquet exponent, and neither has a row in
 `verification.md` yet.
 
+Joon decided on 2026-12-13 that the term is "unstable equilibrium". The glossary has
+a row for it, and `design/isochrons.md` uses it where it wrote "the source". His
+answers to Q20 of the interview are recorded in the conjugacy draft: the spatial flow
+comparison belongs to the first implementation round, the comparisons take arbitrary
+arrays of physical times, and the comparison at equal fractions of the periods is an
+optional offline diagnostic.
+
 ## Bugs fixed
 
 This round fixes no executable behavior.
@@ -79,11 +86,11 @@ revision.
 - **[unconfirmed]** The proposed order of implementation branches and the
   choices under Decisions in the four designs await review. The global spatial
   measure and the primary training loss remain scientific questions.
-- **[unconfirmed]** The revision writes "unstable equilibrium" where the first drafts
-  wrote "the source", which is the term of `design/isochrons.md`. The glossary has no
-  row for either. It also adds four questions under Decisions, on the fixed
-  evaluation region, the comparison at equal fractions of the periods, the Bautin
-  winding coefficient and the definition of an early window.
+- **[unconfirmed]** The revision adds five questions under Decisions: the fixed
+  evaluation region, the errors by phase before a single number for a foliation, the
+  Bautin winding coefficient, the definition of an early window and the two
+  normalizations of trajectory-dependent window weights. The definition in
+  the new glossary row for the unstable equilibrium is also unconfirmed.
 - The numerical oracles are proposed. No successful scientific run follows
   from documentation checks.
 
@@ -103,4 +110,6 @@ revision.
 | `docs/references.bib` — add three sources on curve comparison | | |
 | `docs/references.md` — regenerate the bibliography | | |
 | `docs/roadmap.md` — place the design review before implementation and revise S1–S4, M, E8 and T4; restate the added passages and cells in full sentences | | |
+| `docs/glossary.md` — add the row for the unstable equilibrium | | |
+| `docs/design/isochrons.md` — write "unstable equilibrium" where the document wrote "the source" | | |
 | `docs/index.md` — link the drafts and the branch review; describe the drafts in the terms that they now use | | |

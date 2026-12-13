@@ -2,7 +2,7 @@
 type: design
 status: draft for review
 kind: method
-updated: 2026-11-25
+updated: 2026-12-13
 verified_by: pending (Joon); the measurements in §3.1, §2.3 and §4 were made on 2026-10-27 with AUTO-07p at commit 44cc1c4 and are recorded in the branch's change document
 sources:
   - "Langfield et al. 2014"
@@ -260,7 +260,7 @@ the count of §2.1):
 
 | Run | Problem | Free parameters | Start | Stop | Purpose |
 |---|---|---|---|---|---|
-| 0 | equilibria (`IPS = 1`, `NDIM = 2`) | $c$ | the source $(0.9066, -0.2582)$ at $c = 3$ | the Hopf point (`HB1`, $c = 2.1192$) | find where the cycle is born |
+| 0 | equilibria (`IPS = 1`, `NDIM = 2`) | $c$ | the unstable equilibrium $(0.9066, -0.2582)$ at $c = 3$ | the Hopf point (`HB1`, $c = 2.1192$) | find where the cycle is born |
 | 1 | periodic orbits (`IPS = 2`) | $c$, $T$ | `HB1`, `ISW = -1` | $c = 3$ (`UZSTOP`) | the cycle at the target parameters |
 | 2 | two segments (`IPS = 4`, `NDIM = 4`, `NBC = 6`) | $\tau_2$, $\tau_1$, $T$ | the run-1 cycle as segment 1 with $\tau_1 = T$; `STPNT` puts segment 2 at the anchor, which `PVLS` stored, with $\tau_2 = 0$ | $\tau_2 = 1.0$ | grow segment 2 out of the anchor |
 | 3 | the same | anchor $y$, $\tau_1$, $T$ | run 2 | anchor $y = 0.5$ | move phase 0 to the crossing with $y = 0.5$ |
@@ -286,8 +286,8 @@ each isochron stops at $\vert x\vert = 10$ while $\eta$ is still about $10^{-14}
 example $9.6\times 10^{-15}$, $1.5\times 10^{-15}$ and $5.8\times 10^{-14}$ for the
 isochrons stored as files 1, 26 and 51), because one period of the backward flow
 stretches the segment by $1/\mu$. Only the inward half, which spirals toward the
-source, reaches $\vert\eta\vert = 10^{-6}$, after 3510 to 6803 steps; isochron 26 then
-comes within $1.7\times 10^{-4}$ of the source [code] (the AUTO output of the rerun of
+unstable equilibrium, reaches $\vert\eta\vert = 10^{-6}$, after 3510 to 6803 steps; isochron 26 then
+comes within $1.7\times 10^{-4}$ of that equilibrium [code] (the AUTO output of the rerun of
 2026-10-27).
 
 **The stored files are numbered against the phase.** File $k$ is the `UZ` solution at
@@ -532,15 +532,16 @@ the coworker's $d = Jw$, it is first order in $\eta$. The measured effect is sma
 because $\eta$ itself is small: below $10^{-13}$ on the outward halves and at most
 $10^{-6}$ on the inward ones (§2.3). Isochron 26 computed with option (a) lies within
 $8.1\times 10^{-6}$ of the coworker's stored file, measured from points to the other
-curve's polyline in both directions, and both reach to $1.7\times 10^{-4}$ of the source
-[code]. The corrected run takes 272 s against 141 s and returns 7065 points against
+curve's polyline in both directions, and both reach to $1.7\times 10^{-4}$ of the unstable
+equilibrium [code]. The corrected run takes 272 s against 141 s and returns 7065 points against
 3690, because its inward half takes more continuation steps.
 
-**The number of periods sets how close to the source an isochron reaches.** Near the
-source the forward flow expands at the rate of the source's eigenvalues' real part,
+**The number of periods sets how close to the unstable equilibrium an isochron
+reaches.** Near that equilibrium the forward flow expands at the rate of the real part
+of its eigenvalues,
 $0.1339$ for FitzHugh–Nagumo (Langfield et al. 2014, §III). A segment of $n$ periods
-therefore connects a start point at distance $\delta$ from the source to an end point
-near the cycle only if $\delta \gtrsim e^{-0.1339 n T}$ times the size of the source's
+therefore connects a start point at distance $\delta$ from the equilibrium to an end point
+near the cycle only if $\delta \gtrsim e^{-0.1339 n T}$ times the size of the equilibrium's
 neighborhood. That factor is $5\times 10^{-4}$ for $n = 5$, the same order as the
 $1.7\times 10^{-4}$ that isochron 26 reaches (§2.3) [deduced]. More of the spiral needs
 a larger `n_periods` or Langfield's staged extension (D4).
@@ -555,11 +556,12 @@ orbit's; the adaptive mesh redistributes the intervals, and the coworker's resul
 that this is enough for FitzHugh–Nagumo. D6 keeps that resolution per period when
 `n_periods` changes; a system that needs more raises `ntst` itself.
 
-**Phase is extremely sensitive near the source, which limits forward-time checks.**
+**Phase is extremely sensitive near the unstable equilibrium, which limits forward-time
+checks.**
 Integrating the coworker's points forward for four periods and comparing with the base
-point's orbit gives phase errors near $1.6\times 10^{-10}$ turns for points away from the source and
+point's orbit gives phase errors near $1.6\times 10^{-10}$ turns for points away from the equilibrium and
 up to 0.16 turns for points within $10^{-3}$ of it [code]. The isochrons accumulate near the
-source (Langfield et al. 2014, §IV), so there a small error in the stored position or
+equilibrium (Langfield et al. 2014, §IV), so there a small error in the stored position or
 in the integration becomes a large error in phase, and this check cannot yet tell
 AUTO's error from its own (§5) [deduced].
 
@@ -574,7 +576,7 @@ Each oracle comes with the tolerance that it justifies.
 | The Hopf route (runs 0–1) | O1's cycle by an independent method (decision 12) | the same |
 | O2's Floquet vectors | $Jw$ parallel to `floquet(cycle).vectors` at the points `x0s` | the angle at the accuracy of O2's vectors |
 | The closed forms of Bautin and Winfree | `nf.phase(point)` $= \Theta$, the requested phase, along every traced isochron, with phase 0 at $(1, 0)$ (decision 14) | $O(\eta^2)$ plus collocation error, since the end direction is $v_s$ |
-| Forward integration | for traced points farther than a set distance from the phaseless set, the phase after $k$ periods against the base point's orbit | scaled by the local phase sensitivity; points near the source are excluded |
+| Forward integration | for traced points farther than a set distance from the phaseless set, the phase after $k$ periods against the base point's orbit | scaled by the local phase sensitivity; points near the unstable equilibrium are excluded |
 | The bundle's scale | $w\cdot F$ constant along the cycle, since $Z\cdot F = 1/T$ | round-off times the condition of the bundle |
 
 O3's phase field and O4's $Z(\Theta)$ add two more oracles when they exist: the phase
