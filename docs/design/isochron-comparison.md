@@ -2,9 +2,10 @@
 type: design
 kind: method
 status: draft for review
-updated: 2026-12-13
+updated: 2026-12-15
 sources:
   - "Evaluation design interview, Q2, Q13, Q26 and Q32"
+  - "Joon's decisions of 2026-12-15"
   - "design/isochrons.md"
   - "Huttenlocher et al. 1993"
   - "Dubuisson & Jain 1994"
@@ -78,8 +79,9 @@ can end at different distances from the unstable equilibrium. A large maximum ne
 endpoint may therefore reflect how far the computation ran, and not a difference
 between the curves. [code] [deduced]
 
-We propose reporting, in each direction, a maximum together with the mean, the root
-mean square (RMS) and quantiles, all weighted by arc length. The maximum locates the
+The first geometric comparison reports, in each direction, a maximum together with
+the mean, the root mean square (RMS) and quantiles, all weighted by arc length.
+**[decided 2026-12-15]** The maximum locates the
 worst discrepancy, and the other summaries show how much of the curve it affects.
 Measuring the distance to the continuous target polyline, and not to its vertices,
 lets us bound the effect of sampling on each maximum. If nearby branches make the
@@ -120,10 +122,18 @@ pieces, and joining the retained vertices in order would draw edges across the
 excluded parts. The intersections with the boundary of the region are kept and marked
 as artificial ends. [deduced]
 
-For a strictly regional comparison, both curves are clipped. Measuring from a clipped
-curve to the full target answers a different question, because the nearest point may
-then lie outside the region. A result states explicitly when the comparison allows
-such matches. [deduced]
+Both curves are clipped to the same region by default, and the truncation flags are
+kept even when the resulting distances are small. **[decided 2026-12-15]** Measuring
+from a clipped curve to the full target answers a different question, because the
+nearest point may then lie outside the region. A result states explicitly when the
+comparison allows such matches. [deduced]
+
+Clipping has a cost near the boundary of the region. A point just inside the region
+can have its true nearest point just outside, where the target was cut. The result
+stores the segment and the fraction of each projection, so it flags every distance
+whose nearest point is an artificial end. Such a distance is an upper bound on the
+distance to the unclipped target and not a measurement of it. **[decided
+2026-12-15]**
 
 A returned curve can still be incomplete. Each half of an AUTO isochron stops for one
 of three recorded reasons, which [Stage
@@ -205,8 +215,8 @@ isochrons more influence, which emphasizes the curves with long excursions and f
 Giving each isochron equal weight treats the phases alike when they are evenly
 spaced. A third option reports no single number and shows the error as a function of
 phase, with its mean, median, maximum and upper quantiles. The first comparison
-reports the errors by phase, and the global number waits for agreement on its
-weights. [deduced]
+reports the errors by phase, and the single number for a foliation waits for
+agreement on its weights. **[decided 2026-12-15]**
 
 ## 4. Exact and approximated
 
@@ -313,12 +323,3 @@ fold. If those comparisons cannot distinguish the structures that emerge, we rev
 adaptive subdivision, curvature, fold labels and scores for specific features, such
 as the position of a tip, the depth of a fold and the separation of its branches.
 [deduced]
-
-## Decisions
-
-- Use both directed distances, the sampled maximum bounds and arc-length
-  summaries as the first geometric comparison?
-- Clip both curves to the same region by default and retain truncation flags
-  even when the resulting distances are small?
-- Report the errors by phase first, and defer the single number for a foliation until
-  its weights are agreed?

@@ -2,9 +2,10 @@
 type: design
 kind: derivation
 status: draft for review
-updated: 2026-12-13
+updated: 2026-12-15
 sources:
   - "Evaluation design interview, Q2–Q4, Q6, Q13, Q26 and Q31"
+  - "Joon's decisions of 2026-12-15"
   - "ADR-0020 and design/phase-field.md"
 ---
 
@@ -66,8 +67,8 @@ the operations matters at a tie of half a turn, where
 half. Applying the orientation after wrapping can reverse that convention. [code]
 [deduced]
 
-We propose fixing $s=+1$ for the current models whenever both outputs advance in
-turns. [ADR-0020](../decisions/0020-phase-in-turns.md) sets the forward advance of
+The alignment takes an explicit orientation, and its default is $s=+1$. **[decided
+2026-12-15]** [ADR-0020](../decisions/0020-phase-in-turns.md) sets the forward advance of
 phase to $1/T$ for a cycle of period $T$, whether the cycle rotates clockwise or
 counterclockwise, so a model that follows the same convention has the orientation of
 the reference. The sign of the Jacobian determinant of a spatial map cannot settle the
@@ -75,15 +76,17 @@ orientation of a model's phase. [deduced]
 
 The present [alignment
 routine](../../src/deep_isochron/training/evaluation.py#L85) tries both orientations.
-That search stays available by explicit request, for a model whose convention is
-unknown. When a model is known to reverse the phase, the caller fixes $s=-1$ directly.
-[code] [deduced]
+[code] That search stays as it is and runs by explicit request only, for a model whose
+convention is unknown, and no further method of matching orientations is built.
+**[decided 2026-12-15]** When a model is known to reverse the phase, the caller fixes
+$s=-1$ directly. [deduced]
 
 ## 2. Choosing the points that set the phase origin
 
 The offset is fitted on a set of alignment points, and the choice of that set affects
-the fit. We propose a time average over one period of the reference cycle whenever a
-reference cycle is available. On a slow-fast cycle the oscillator may spend much of
+the fit. The standard alignment is a time average over one period of the reference
+cycle, whenever a reference cycle is available, and the two other alignments of the
+table stay available. **[decided 2026-12-15]** On a slow-fast cycle the oscillator may spend much of
 its period on a short arc, so sampling uniformly in time gives that arc more influence
 than sampling uniformly in arc length. Uniform sampling in time is the invariant
 measure of the flow on the cycle, and by periodicity the average does not depend on
@@ -157,8 +160,16 @@ A weak average makes the fit unreliable. If the complex average vanishes, every
 offset gives the same chordal loss, and a tiny roundoff error could then determine the
 whole alignment. The result reports the magnitude of the average, the valid weight and
 any ambiguity. A fit with a weak average needs a declared tolerance or a supplied
-anchor. A search over orientations compares the two candidates under the declared
-loss, retains both scores and flags a tie. [deduced]
+anchor. A requested search over orientations retains the scores of both candidates
+and flags a tie. The choice of its loss hardly matters, because the average for the
+wrong orientation is near zero and the average for the right one is near one.
+[deduced]
+
+An anchor can also be supplied as a known offset. A later experiment may fix the
+phase origin in the model itself, by rotating the latent plane so that a chosen point
+of the cycle has latent angle zero. The offset is then known in advance, and the
+offset that the cycle average fits becomes a measured error. That experiment is
+outside the three implementation rounds. **[decided 2026-12-15]**
 
 The alignment is a result of its own, separate from any comparison. It holds the
 orientation, the offset, the fitting method, the alignment points and the magnitude of
@@ -210,9 +221,9 @@ $$
 
 Invalid values are excluded before the errors are multiplied by the weights. Each
 score keeps its count and its denominator, including a zero denominator when the score
-is undefined. For a comparison across models, we propose one fixed region that is
-prescribed independently of every model, with the failures of each model reported
-separately. The errors on the points where all models return a usable prediction are
+is undefined. A comparison across models uses one fixed region that is prescribed
+independently of every model, with the failures of each model reported separately,
+and it assigns no penalty to an undefined prediction. **[decided 2026-12-15]** The errors on the points where all models return a usable prediction are
 a useful supplement. Scoring each model on its own valid points alone would let a
 model look more accurate because the region where it fails was left out. [deduced]
 
@@ -269,12 +280,3 @@ ambiguous case, because the average vanishes. A periodic grid on which duplicati
 endpoint biases the discrete average checks the weights. Finally, a score that is
 computed in unequal batches should agree with the full calculation, because the
 complex sum is accumulated before its argument is taken. [deduced]
-
-## Decisions
-
-- Use the uniform reference-time average as the standard alignment for comparisons
-  with a known cycle, keeping the section and paired fits available?
-- Use the minimized chordal loss for an explicitly requested search over orientations
-  and report shortest-arc errors separately?
-- Compare models on one fixed region with coverage reported beside the error, and
-  assign no penalty to an undefined prediction?

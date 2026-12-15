@@ -2,92 +2,139 @@
 type: design
 kind: derivation
 status: draft for review
-updated: 2026-12-13
+updated: 2026-12-15
 sources:
   - "Evaluation design interview, Q14–Q19 and Q24–Q29"
+  - "Joon's decisions of 2026-12-15"
   - "ADR-0008 and design/validation-split.md"
-  - "Langfield et al. 2014"
 ---
 
-# Observation measures: how each observation contributes to the loss
+# Observation measures — how each observation contributes to the loss
 
-This document writes the training loss as a weighted sum over three choices, and
-derives how much each observation contributes to it. The first choice is the
-distribution of initial conditions and observation times, which determines the
-trajectories. The second is the probability with which each window of a trajectory is
-drawn for training. The third is the weight that each prediction receives inside a
-window. Separating the three lets an experiment change one of them while the other
-two stay fixed. [deduced]
+This document writes the training loss as one weighted sum and derives how much each
+observation contributes to it. Three choices set that contribution, and each has a
+section of its own: the trajectories that exist (§3), the probability with which a
+window of a trajectory is drawn (§4), and the weight of each prediction inside a
+window (§5). Section 2 gives the formula that composes the three, which is the one
+result that needs all of them together.
 
-The separation matters as soon as we want a model to learn a particular region.
-Suppose that we want the model to learn the dynamics near the unstable equilibrium of
-the FitzHugh–Nagumo system. We could draw more initial conditions near that
-equilibrium, sample the existing trajectories more frequently, or train more often on
-windows that begin there. All three can increase the number of nearby observations
-that enter the loss, and only the first adds independent initial conditions. [deduced]
+The sections stay in one document until the `observation-sampling` round implements
+them. At that point §3 and §6 move into
+[ADR-0008](../decisions/0008-dataset-format-and-sampling.md), §4 moves into
+[validation-split.md](validation-split.md), and this document keeps §2, §5 and §7.
+**[decided 2026-12-15]** The experiment that uses these measures is planned in the
+[equilibrium sampling](../experiments/2026-12-15-equilibrium-sampling.md) report.
 
-To tell such experiments apart, we count how many distinct trajectories enter a
-neighborhood of the equilibrium and how long they stay, since a single trajectory can
-account for most of the observations there. We then trace which observations the
-model uses as initial states of a prediction, and how much weight the predictions
-from each of them receive. [deduced]
+The claims below are our own derivations unless a label says otherwise. **[code]**
+marks a statement read in the tree on the date above, and **[decided]** marks a
+decision of Joon's with its date.
 
-The study that these measures support asks what the observations must contain for the
-geometry to be recoverable, and the number of observations is only one part of the
-answer. Ten trajectories of 1,000 observations, 100 of 100 and 1,000 of 10 hold the
-same number of observations and can hold very different information about the
-isochrons. Each experimental variable below addresses a question of its own. The
-first four determine which information is available, and the last determines how the
-training uses it. [deduced]
+---
 
-| Experimental variable | Question |
+## 1. Setting and symbols
+
+A dataset holds trajectories, each a sequence of observations at increasing times. A
+**window** is a run of $L$ consecutive observations of one trajectory. The model
+receives the first observation of a window as its initial state and predicts the
+other $L-1$.
+
+| symbol | meaning | convention |
+|---|---|---|
+| $i$ | index of a trajectory | |
+| $j$ | index of the observation at which a window starts | an admissible start leaves $L-1$ observations after it |
+| $k$ | number of observations from the window start to a prediction | $k=1,\dots,L-1$, and $k=0$ is the input |
+| $L$ | number of observations in a window | fixed within a run |
+| $t_{i,j}$ | time of observation $j$ of trajectory $i$ | shared by all trajectories on a common grid |
+| $\Delta t$ | sampling interval of a regular grid | |
+| $p_i$ | probability of drawing trajectory $i$ | |
+| $q_{j\vert i}$ | probability of the window start $j$, given the trajectory | $p_i q_{j\vert i}$ is the **window probability** |
+| $a_{ijk}$ | weight of prediction $k$ within the window | nonnegative, summing to one over $k$ |
+| $e_{ijk}$ | squared Euclidean prediction error | in physical coordinates |
+| $\tau_i$ | **transient boundary** of trajectory $i$ | a window that starts before $\tau_i$ is early |
+| $D$ | requested physical duration of a window | |
+
+## 2. The loss as one weighted sum
+
+Averaging the errors over the predictions of a window, then over the window starts
+and the trajectories, gives the expected loss per window.
+
+$$
+\mathcal L=\sum_i p_i\sum_j q_{j|i}\sum_{k=1}^{L-1} a_{ijk}e_{ijk}.
+$$
+
+The loss is an average over two measures. The window probabilities define a measure
+over the states from which predictions start, and the weights $a_{ijk}$ define a
+measure over the prediction horizons. For one trajectory of six observations
+$x_0,\dots,x_5$ and windows of four observations, the predictions form the table
+below. Window sampling weights its rows, and the weights inside a window weight its
+columns.
+
+| window start | horizon $\Delta t$ | horizon $2\Delta t$ | horizon $3\Delta t$ |
+|---|---|---|---|
+| $x_0$ | $x_0\to x_1$ | $x_0\to x_2$ | $x_0\to x_3$ |
+| $x_1$ | $x_1\to x_2$ | $x_1\to x_3$ | $x_1\to x_4$ |
+| $x_2$ | $x_2\to x_3$ | $x_2\to x_4$ | $x_2\to x_5$ |
+
+Windows overlap, so one observation is the target of several predictions. The
+observation at index $m$ of trajectory $i$ receives the total weight
+
+$$
+W_{i,m}=\sum_{j+k=m}p_i\thinspace q_{j|i}\thinspace a_{ijk}
+$$
+
+over the admissible pairs of start and prediction. The same total can come from
+short predictions that start nearby or from long predictions that start earlier,
+which is why the two kinds of weighting can look alike. Comparing the weighted window
+starts and the totals $W_{i,m}$ with the raw observation counts shows which parts of
+the flow contribute to the loss (§7).
+
+The sum starts at $k=1$, because the model receives the state at $k=0$ as its input.
+That state is excluded from the training loss and from the evaluation scores.
+**[decided 2026-12-15, interview Q19a]** The [current trajectory
+reduction](../../src/deep_isochron/training/losses.py#L33) averages over every
+supplied time. **[code]** For errors of 0, 1 and 4, including the input gives $5/3$,
+while the mean of the two prediction errors is $5/2$. A comparison with a historical
+run records which denominator each number used. The reconstruction error at $k=0$ is
+reported as a quantity of its own, which matters for an autoencoder.
+
+## 3. Trajectories: initial conditions and observation times
+
+### 3.1 Radial measures for initial conditions
+
+A uniform draw from an annulus needs a convention, because a draw can be uniform in
+three senses. Two rings of equal width have different areas, so a draw that gives
+them equal probability favors the inner ring per unit area. A third choice gives
+equal probability to each doubling of the radius. For an annulus with inner radius
+$r_0$ and outer radius $r_1$ about a declared center, draw $u$ uniformly on $[0,1)$
+and an independent uniform angle.
+
+| intended measure | radius |
 |---|---|
-| Number of initial conditions | How much spatial coverage does recovery of the foliation need? |
-| Distribution of initial conditions | Which regions of the plane carry the most information? |
-| Sampling interval | Which time scales of the dynamics must be resolved? |
-| Observation duration | How much of the transient and of the settled motion must be observed? |
-| Prediction horizon | Over what time must the conjugacy be enforced? |
-
-## 1. Initial conditions and observation times
-
-Even a uniform draw from an annulus needs a convention, because a draw can be uniform
-in three different senses. Two rings of equal width have different areas, so a draw
-that gives them equal probability favors the inner ring per unit area. A third choice
-gives equal probability to each doubling of the radius. For an annulus with inner
-radius $r_0$ and outer radius $r_1$ about a declared center, we draw $u$ uniformly on
-$[0,1)$ and choose an independent uniform angle. The rules below convert $u$ to a
-radius. [deduced]
-
-| Intended measure | Radius |
-|---|---|
-| Equal width in radius | $r_0+u(r_1-r_0)$ |
-| Equal planar area | $\sqrt{r_0^2+u(r_1^2-r_0^2)}$ |
-| Equal mass per logarithmic interval | $r_0(r_1/r_0)^u$ with $r_0>0$ |
+| equal width in radius | $r_0+u(r_1-r_0)$ |
+| equal planar area | $\sqrt{r_0^2+u(r_1^2-r_0^2)}$ |
+| equal mass per logarithmic interval | $r_0(r_1/r_0)^u$ with $r_0>0$ |
 
 The [existing
 UniformAnnulus](../../src/deep_isochron/data/initial_conditions.py#L62) samples
-uniformly in radius, which is the first rule. The area rule accounts for the factor
-$r$ in the polar area element, and the logarithmic rule assigns equal probability to
-intervals whose endpoints have equal ratios. A dataset records the distribution and
-the counts of each component of a mixture, together with the identifiers of the
-original pool and the seeds, so that another experiment can reuse the draw. [code]
-[deduced]
+uniformly in radius, which is the first rule. **[code]** The area rule accounts for
+the factor $r$ of the polar area element. A dataset records the distribution and the
+count of each component of a mixture, with the identifiers of the original pool and
+the seeds, so that another experiment can reuse the draw.
 
-Initial conditions are drawn separately from the integration, so that we can change
-the observation times while the initial conditions stay fixed. On a slow-fast
-trajectory, the sampling interval can determine whether a fast transition is observed
-at all. A dataset retains either one time grid shared by all trajectories or one
-increasing array of times for each trajectory, with the same number of observations in
-every trajectory. Irregular times need no arrays of unequal length.
-[deduced]
+### 3.2 Observation times
 
-The sampling interval limits what can be learned about the approach to the cycle. Near
-the cycle the isostable coordinate decays as $e^{\kappa t}$ with Floquet exponent
-$\kappa<0$, so the fraction that remains after one sampling interval $\Delta t$ is
-$e^{-|\kappa|\Delta t}$. The dimensionless product $|\kappa|\Delta t$ measures how
-well the sampling resolves the contraction. [deduced]
+Initial conditions are drawn separately from the integration, so the observation
+times can change while the initial conditions stay fixed. A dataset holds either one
+time grid shared by all trajectories or one increasing array of times for each
+trajectory, with the same number of observations in every trajectory. Irregular
+times need no arrays of unequal length.
 
-| $\vert\kappa\vert\Delta t$ | Amplitude remaining after one interval |
+The sampling interval limits what can be learned about the approach to the cycle.
+Near the cycle the isostable coordinate decays as $e^{\kappa t}$ with the Floquet
+exponent $\kappa<0$, so the fraction that remains after one sampling interval is
+$e^{-\vert\kappa\vert\Delta t}$.
+
+| $\vert\kappa\vert\Delta t$ | amplitude remaining after one interval |
 |---|---|
 | 0.01 | 99.00% |
 | 0.1 | 90.48% |
@@ -96,318 +143,249 @@ well the sampling resolves the contraction. [deduced]
 | 5 | 0.67% |
 | 10 | 0.0045% |
 
-When $|\kappa|\Delta t$ is large, the first observation after the initial condition already
-lies close to the cycle. The initial condition still carries its asymptotic phase,
-through the point of the cycle that the trajectory reaches, but little of the
-transverse motion is observed. Recovery of the phase and recovery of the amplitude
-can therefore need different sampling intervals. The Floquet exponent is an average
-over the cycle, and on a slow-fast cycle the local contraction varies widely around
-it. [deduced]
+When $\vert\kappa\vert\Delta t$ is large, the first observation after the initial
+condition already lies close to the cycle. The initial condition still carries its
+asymptotic phase, through the point of the cycle that the trajectory reaches, but
+little of the transverse motion is observed. Recovery of the phase and recovery of
+the amplitude can therefore need different sampling intervals. The Floquet exponent
+is an average over the cycle, and on a slow-fast cycle the local contraction varies
+widely around it.
 
 The sampling interval also interacts with the period. A trajectory on the cycle that
-is sampled at an interval commensurate with the period visits a finite set of phases,
-however long it is observed. The [conjugacy
-residuals](conjugacy-residuals.md) document shows the ambiguities that sampling at
-one interval leaves. [deduced]
+is sampled at an interval commensurate with the period visits a finite set of
+phases, however long it is observed. [Conjugacy residuals](conjugacy-residuals.md)
+§5 derives the ambiguities that sampling at one interval leaves.
 
-The identity of a dataset must include its actual observation times. The current
-[GridSpec](../../src/deep_isochron/data/dataset.py#L77) records the two endpoints and
-the count. Two grids can agree on all three and still differ at every interior
-timestamp after jitter. We propose including the actual grid, or a reproducible
-digest of it, in the dataset identity. [code] [deduced]
+### 3.3 Dataset identity
 
-## 2. Window probability versus temporal weights
+The identity of a dataset includes its actual observation times. **[decided
+2026-12-15]** The current [GridSpec](../../src/deep_isochron/data/dataset.py#L77)
+records the two endpoints and the count. **[code]** Two grids can agree on all three
+and still differ at every interior time after jitter. The identity hashes the
+specification that generates the times where one exists, such as the grid parameters
+and the jitter seed, and a digest of the array otherwise. A dataset that is
+subsampled from another records the identity of its parent and the stride, which
+keeps the nesting of the two visible.
 
-The probability of a window and the weights inside it are separate controls, although
-both can emphasize the same observation. Consider a window that starts during a fast
-transient and ends near the cycle. Sampling that window more often repeats the entire
-prediction from the same initial state. Giving the first few predictions more weight
-instead changes which part of the transient matters most within the window. The two
-choices need not train the model on the same prediction horizons. [deduced]
+## 4. Window probabilities
 
-Write $i$ for the trajectory, $j$ for the index at which an $L$-point window starts
-and $k$ for the number of observations between that start and a prediction. The
-trajectory is drawn with probability $p_i$, and an admissible window start with
-conditional probability $q_{j|i}$. Within the window, nonnegative weights $a_{ijk}$
-sum to one over the predictions. For squared Euclidean prediction errors $e_{ijk}$,
-averaging first over the predictions, then over the window starts and the
-trajectories gives the expected loss per window. [deduced]
+### 4.1 A nonuniform probability changes the objective
+
+We sample transient windows more often because they carry more information about
+the map away from the cycle, and we average their losses without an importance
+correction. A correction would restore the uniform objective, which is the one we
+mean to leave. The sampling distribution is part of the definition of the loss, and
+an experiment records it. **[decided 2026-12-15, interview Q18a]**
+
+The window probability is the first control to set. Suppose that the transient of
+every trajectory lasts about $T_{\rm tr}$, the observation lasts $T_{\rm obs}$ and a
+window lasts $T_w$. Under uniform sampling the share of windows that start in the
+transient is about
 
 $$
-\mathcal L=\sum_i p_i\sum_j q_{j|i}\sum_{k=1}^{L-1} a_{ijk}e_{ijk}.
+\frac{T_{\rm tr}}{T_{\rm obs}-T_w},
 $$
 
-The loss is an average over two measures. The window probabilities $p_i q_{j|i}$
-define a measure over the states from which predictions start, and the weights
-$a_{ijk}$ define a measure over the prediction horizons. For one trajectory of six
-observations $x_0,\dots,x_5$ and windows of four observations, the predictions form
-the table below. Window sampling weights its rows, and temporal weighting weights its
-columns. [deduced]
+which tends to zero as the observation grows. The loss then enforces the conjugacy
+almost only on the cycle, which says little about its extension into the basin. The
+weights inside a window cannot repair that, because they cannot put an initial state
+away from the cycle into a window that lies on it.
 
-| Window start | Horizon $\Delta t$ | Horizon $2\Delta t$ | Horizon $3\Delta t$ |
-|---|---|---|---|
-| $x_0$ | $x_0\to x_1$ | $x_0\to x_2$ | $x_0\to x_3$ |
-| $x_1$ | $x_1\to x_2$ | $x_1\to x_3$ | $x_1\to x_4$ |
-| $x_2$ | $x_2\to x_3$ | $x_2\to x_4$ | $x_2\to x_5$ |
+### 4.2 Early and late windows
 
-A nonuniform window probability changes the objective on purpose. We sample
-transient windows more often because they carry more information about the map away
-from the cycle, and we average their losses without an importance correction. A
-correction would restore the uniform objective, which is the one we mean to leave.
-The sampling distribution is part of the scientific definition of the loss, and an
-experiment records it. [deduced]
+A window is **early** when it starts strictly before the transient boundary, and
+**late** when it starts at or after it. The training sampler and the validation split
+both use this rule. **[decided 2026-12-15]**
 
-The two measures constrain different properties, which is why the window probability
-comes first. Suppose that the transient of every trajectory lasts about $T_{\rm tr}$,
-the observation lasts $T_{\rm obs}$ and a window lasts $T_w$. Under uniform sampling
-the share of windows that start in the transient is about
-$T_{\rm tr}/(T_{\rm obs}-T_w)$, which tends to zero as the observation grows. The
-loss then enforces the conjugacy almost only on the cycle, which says little about
-its extension into the basin. Temporal weights cannot repair that, because they
-cannot put an initial state away from the cycle into a window that lies on it.
-[deduced]
+The sampler does not yet follow it. The [mixed
+sampler](../../src/deep_isochron/data/windows/batched.py#L244) draws its early
+windows from the starts for which the whole window ends before the boundary, while
+the [validation split](../../src/deep_isochron/training/evaluation.py#L155) calls a
+window early when it starts before the boundary. **[code]** With the defaults
+`length: 50` and `split_idx: 50` of
+[train.yaml](../../configs/train.yaml#L20), the sampler's early range is the single
+start 0, and validation counts the starts 0 to 49 as early. **[code]** The windows
+that the sampler leaves out start in the transient and end after it. They connect a
+state away from the cycle to its destination on the cycle, which is the information
+that determines the asymptotic phase.
 
-Short and long horizons also constrain different properties. For a short elapsed
-time $t$, the finite-time residual of the conjugacy is $t$ times the infinitesimal
-residual to leading order, so an unnormalized squared error suppresses a short
-horizon by the factor $t^2$ even when the vector fields disagree. For a long elapsed
-time, a trajectory from a point $x$ has settled on the cycle at the phase of $x$. If
-the learned cycle and period are accurate, the prediction error is then the velocity
-along the cycle times the phase error at $x$, and its average over one period is
-proportional to the squared phase error. A long-horizon error on held-out
-trajectories is therefore a candidate for a validation criterion that uses
-observations alone and tracks the phase field. The argument assumes an accurate
-period, an accurate cycle and settled trajectories, and those assumptions need
-checking before the criterion is trusted. [deduced]
+The sampler changes to the rule above, with no option that keeps the old ranges.
+Runs trained before and after the change are not comparable under mixed sampling.
 
-The sum starts at the first prediction, $k=1$, because the model receives the state
-at $k=0$ as its input. That state is excluded from both the training loss and the
-evaluation scores. The [current trajectory
-reduction](../../src/deep_isochron/training/losses.py#L33) averages over every
-supplied time. For errors of 0, 1 and 4, including the input gives $5/3$, while the
-mean of the two prediction errors is $5/2$. A comparison with a historical run
-therefore records which denominator each number used. The reconstruction error at
-$k=0$ is reported as a quantity of its own, which matters for an autoencoder. [code]
-[deduced]
+### 4.3 One boundary per trajectory
+
+The transient boundary is stored as one value $\tau_i$ per trajectory, and a common
+split is the case in which all the values are equal. **[decided 2026-12-15]** The
+boundary rule of §4.2 is unchanged. Estimating $\tau_i$ from data, for example from
+the distance to the observed cycle, is a numerical method with its own roadmap item.
+
+When the boundaries differ between trajectories, the normalization of the window
+weights becomes a choice. Take two trajectories with 10 and 80 early windows and 90
+and 20 late windows, and give an early window ten times the weight of a late one.
+Normalizing over all windows together draws the second trajectory 81 percent of the
+time. Normalizing within each trajectory draws each trajectory half of the time and
+changes only where the windows start within it. The first emphasizes informative
+observations wherever they occur, and the second preserves the distribution of
+initial conditions. With a common boundary on a common grid the two coincide, so
+the choice is built together with the estimator of $\tau_i$. **[decided 2026-12-15]**
+
+## 5. Weights inside a window
+
+### 5.1 One array of weights
+
+The loss takes one array of weights over the predictions of a window, and the
+default gives each prediction the weight $1/(L-1)$. **[decided 2026-12-15]** No
+weighting scheme has a name in the code. An experiment that wants another measure
+over the horizons passes its array.
 
 The [start weights](../../src/deep_isochron/data/windows/common.py#L70) determine
 which windows enter training, and the weights $a_{ijk}$ act once a window has been
-sampled. The default gives each prediction the weight $1/(L-1)$. On an irregular grid,
-a prediction after a long interval can represent more elapsed time than a prediction
-after a short interval. To approximate a time average by right endpoints, each
-prediction receives the fraction of the window's duration that has elapsed since the
-preceding observation. With timestamps $t_{i,j}$, that weight is [code] [deduced]
+sampled. **[code]** The two are the row and column weights of §2.
+
+### 5.2 Short and long horizons constrain different properties
+
+For a short elapsed time $t$, the finite-time residual of the conjugacy is $t$ times
+the infinitesimal residual to leading order ([conjugacy
+residuals](conjugacy-residuals.md) §3.2). An unweighted squared error therefore
+suppresses a short horizon by the factor $t^2$, even when the vector fields disagree.
+
+For a long elapsed time, a trajectory from a point $x$ has settled on the cycle at
+the phase of $x$. If the learned cycle and period are accurate, the prediction error
+is then the velocity along the cycle times the phase error at $x$, and its average
+over one period is proportional to the squared phase error. A long-horizon error on
+held-out trajectories is therefore a candidate for a validation criterion that uses
+observations alone and follows the phase field. The argument assumes an accurate
+period, an accurate cycle and settled trajectories, and those assumptions need
+checking before the criterion is trusted.
+
+A weight that decreases with the horizon, such as one proportional to $1/t_k^2$,
+would shift the loss from the phase toward the vector field. An experiment on that
+weight is a roadmap item after the `observation-sampling` round. **[decided
+2026-12-15]**
+
+### 5.3 Weights by elapsed time
+
+On an irregular grid, a prediction after a long interval represents more elapsed
+time than a prediction after a short one. The array that approximates a time average
+by right endpoints gives each prediction the fraction of the window's duration that
+has elapsed since the preceding observation.
 
 $$
 a_{ijk}=\frac{t_{i,j+k}-t_{i,j+k-1}}{t_{i,j+L-1}-t_{i,j}}.
 $$
 
-A small example shows the difference. At times 0, 1 and 4, the last prediction
-represents three times as much elapsed time as the first, and the errors of the
-previous example now give $13/4$. On a regular grid the two rules agree. The
-normalization also matters. Normalizing inside each window gives every sampled window
-equal influence on the final average. Pooling the durations across windows gives
-longer windows more influence, so an experiment records which denominator it uses.
-[deduced]
+At times 0, 1 and 4, the last prediction represents three times as much elapsed time
+as the first, and the errors 1 and 4 of §2 give $13/4$ where equal weights give
+$5/2$. On a regular grid the two arrays are identical, so this one is not built
+until a dataset with irregular times exists. **[decided 2026-12-15]**
 
-The two rules have different interpretations, and both are offered. Equal weights
-treat every measurement alike, which suits independent measurement noise of equal
-variance. Weights by elapsed time measure the discrepancy between two trajectories
-integrated over time, whatever the density of the observations. The second rule
-partly undoes a sampling design that deliberately places more observations on a fast
-transition, so equal weights are the default. [deduced]
+The two arrays have different interpretations. Equal weights treat every measurement
+alike, which suits independent measurement noise of equal variance. Weights by
+elapsed time measure the discrepancy between two trajectories integrated over time,
+whatever the density of the observations. The second is an importance correction of
+the sampling in time, of the kind that §4.1 declines for the window probability, and
+it partly undoes a design that places more observations on a fast transition.
 
-Overlapping windows explain why the two kinds of weighting can look similar. The
-observation at index $m$ of a trajectory is the target of several predictions, and it
-receives the total weight $\sum_{j+k=m}p_i q_{j|i} a_{ijk}$ over the admissible pairs
-of start and prediction. The same total can come from short predictions that start
-nearby or from long predictions that start earlier. To see which parts of the flow
-contribute to the loss, we compare the weighted window starts and the weighted
-targets with the raw observation counts. [deduced]
-
-When the window weights differ between trajectories, their normalization is a
-further choice. Take two trajectories with 10 and 80 transient windows and 90 and 20
-settled windows, and give a transient window ten times the weight of a settled one.
-Normalizing over all windows together draws the second trajectory 81 percent of the
-time. Normalizing within each trajectory draws each trajectory half of the time and
-changes only where the windows start within it. The first emphasizes informative
-observations wherever they occur, and the second preserves the distribution of
-initial conditions. [deduced]
+### 5.4 The norm of the error
 
 The prediction error keeps the Euclidean norm of the physical coordinates, and the
 errors of the individual coordinates are retained. A normalized error would change
 the objective at the same time as the sampling, and the effects of the two could not
-then be told apart. [deduced]
+then be told apart.
 
-## 3. Time and transient boundaries
+## 6. The duration of a window
 
-When the observation frequency changes, an experiment can hold the number of
-observations per window fixed, or it can hold the physical prediction horizon
-approximately fixed. The second is the primary comparison for the slow-fast study,
-because the first changes the horizon together with the sampling interval. A regular
-grid with spacing $\Delta t$ gives an $L$-point window the duration $(L-1)\Delta t$.
-To approximate a requested duration $D>0$, we round $D/\Delta t$ to the nearest whole
-number of intervals, round a half upward and keep at least one prediction. One
-observation is added for the initial state. [deduced]
+### 6.1 Regular grids
+
+When the sampling interval changes, an experiment can hold the number of
+observations per window fixed or hold the physical horizon approximately fixed. The
+second is the primary comparison for the slow-fast study, because the first changes
+the horizon together with the sampling interval. A regular grid gives an $L$-point
+window the duration $(L-1)\Delta t$. A requested duration $D>0$ is rounded to the
+nearest whole number of intervals, with a half rounded upward and at least one
+prediction, and one observation is added for the initial state. **[decided
+2026-12-15]**
 
 $$
 L=1+\max(1,\lfloor D/\Delta t+1/2\rfloor).
 $$
 
-The experiment records the requested duration, the realized duration and their
-difference. The difference is at most half an interval, unless the minimum of one
-interval applies. A window that exceeds the available trajectory is rejected.
-[deduced]
+The experiment prints the realized duration when it is constructed and records the
+requested and the realized duration in the run metadata. It sets no warning
+threshold and raises no error for an inexact duration. **[decided 2026-12-15]** The
+difference is at most half an interval, unless the minimum of one interval applies.
+A window that exceeds the available trajectory is rejected.
 
 Half an interval can be a large relative error on a coarse grid. A request of 5 time
 units is realized as 5.1 at $\Delta t=0.3$, as 4.5 at $\Delta t=1.5$ and as 6 at
-$\Delta t=2$, which are errors of 2, 10 and 20 percent. In a study of the sampling
-interval such a difference confounds the comparison. A controlled sweep therefore
-uses grids on which the requested duration is exact. One dense dataset is generated
-at an interval $\Delta t_0$ for which $D/\Delta t_0$ is an integer, and it is
-subsampled at strides that divide that integer. For $D=5$ and $\Delta t_0=0.001$, the
-strides 1, 5, 10, 50, 100, 250, 500 and 1,000 all give a duration of exactly 5. The
-dense dataset must be accurate enough for the most demanding experiment, since
-subsampling cannot restore accuracy. [deduced]
+$\Delta t=2$, which are errors of 2, 10 and 20 percent. A controlled sweep of the
+sampling interval therefore uses grids on which the duration is exact. One dense
+dataset is generated at an interval $\Delta t_0$ for which $D/\Delta t_0$ is an
+integer, and it is subsampled at strides that divide that integer. For $D=5$ and
+$\Delta t_0=0.001$, the strides 1, 5, 10, 50, 100, 250, 500 and 1,000 all give a
+duration of exactly 5. The dense dataset must be accurate enough for the most
+demanding experiment, since subsampling cannot restore accuracy.
 
-On an irregular grid, three properties cannot all hold, namely a fixed number of
+### 6.2 Irregular grids
+
+On an irregular grid three properties cannot all hold: a fixed number of
 observations per window, a fixed physical duration, and the use of the original
 observations alone. We keep the first and the third. A fixed number of observations
-keeps the array shape constant across batches while the duration of the window
-varies, so the experiment reports the distribution of realized durations.
-Interpolating onto a common grid is rejected, because it would supply values between
-the observations, which is where the identifiability of the dynamics is in question.
-The model uses elapsed times relative to the start of each window. Classifying that
-start as early or late, however, requires its absolute time. [deduced]
+keeps the array shape constant across batches while the duration varies, and the
+experiment reports the distribution of the realized durations. Interpolating onto a
+common grid is rejected, because it would supply values between the observations,
+which is where the identifiability of the dynamics is in question. The model uses
+elapsed times relative to the start of each window, and classifying that start as
+early or late uses its absolute time.
 
-Sampling and scoring use the same [validation split](validation-split.md). A window
-start strictly before the threshold is early, and a start at or after it is late. A
-common threshold can later give way to one threshold per trajectory without a change
-to this boundary rule. The evaluation weights are stated independently of any
-oversampling of early window starts in training, and an empty bin is reported with a
-count of zero. [deduced]
+## 7. Coverage
 
-The rule classifies a window by where it starts, and the training sampler does not
-yet follow it. The [mixed
-sampler](../../src/deep_isochron/data/windows/batched.py#L244) draws its early
-windows from the starts for which the whole window ends before the threshold, while
-the [validation
-split](../../src/deep_isochron/training/evaluation.py#L155) calls a window early when
-it starts before the threshold. The sampler therefore never draws a window that
-starts in the transient and ends after it. Those windows connect a state away from
-the cycle to its destination on the cycle, which is the information that determines
-the asymptotic phase. We propose classifying by the start in both places, and keeping
-the stricter rule as an option for a sensitivity study. [code] [deduced]
+Three distributions describe a training set, and an experiment keeps them apart:
+where the data are collected, where the trajectories spend their time, and where the
+optimizer receives its information. Ten trajectories of 1,000 observations, 100 of
+100 and 1,000 of 10 hold the same number of observations and can hold very different
+information about the isochrons.
 
-## 4. Learning near an unstable equilibrium
+Coverage is reported for each radial interval about a declared center, usually the
+unstable equilibrium. The report gives
 
-More time near an unstable focus does not by itself give a trajectory loss more
-evidence about the focus. A trajectory that starts closer to the focus spends more
-time near it, and can still say little about its expansion rate. A linear focus shows
-how the two effects coexist. [deduced]
+- the number of initial conditions in the interval,
+- the number of distinct trajectories that visit it,
+- the number of observations in it,
+- the estimated residence time, with its quadrature rule and resolution,
+- the number of admissible window starts in it, and
+- the window probability that those starts receive, with the totals $W_{i,m}$ of §2.
 
-Uniform sampling of a box reaches the neighborhood of the equilibrium rarely. The
-probability that an initial condition falls within a radius $\epsilon$ of the
-equilibrium is proportional to $\epsilon^2$, and trajectories leave a repelling
-neighborhood. A large dataset can therefore hold almost no information about the
-linearization at the equilibrium. [deduced]
+The counts are kept separately from the weights. A single trajectory can account for
+most of the observations in an interval, which is why the distinct trajectories are
+counted.
 
-Take polar coordinates in which the radius grows as $\dot r=\alpha r$ with positive
-$\alpha$ and the angle advances as $\dot\theta=\beta$. For a trajectory that starts at
-radius $r$, the time to reach an outer radius $R$ and the number of revolutions before
-it does so are [deduced]
+## 8. API implied (for the `observation-sampling` round)
 
-$$
-t_{\rm exit}=\frac{\log(R/r)}{\alpha},\qquad
-N=\frac{|\beta|}{2\pi\alpha}\log(R/r).
-$$
+The names below are proposals for that round's handoff. **[unconfirmed]**
 
-Each equal interval in logarithmic radius contributes the same escape time. For the
-FitzHugh–Nagumo spectrum $0.1339\pm 0.9163i$ (Langfield et al. 2014), each factor of
-ten in the radius adds about 17.2 time units and 2.51 revolutions. [cited] [deduced]
-Sampling initial conditions uniformly in logarithmic radius is a way to vary the time
-spent near the equilibrium in this local model. It also places the initial conditions
-evenly across the scales of the spiral that the isochrons form there. The
-model has limits. Physical coordinates can distort the circles, and the linear
-approximation need not extend along the slow manifold. [deduced]
+| change | where |
+|---|---|
+| The early range of `mixed_ranges` becomes the starts before the boundary (§4.2) | `data/windows/batched.py` |
+| The transient boundary is an array with one value per trajectory (§4.3) | `data/windows/` and the validation split |
+| The prediction loss takes `weights` of shape `(L - 1,)`, default equal, and excludes the input (§2, §5.1) | `training/losses.py` |
+| The dataset identity includes the time specification or a digest, and a subsample records its parent and stride (§3.3) | `data/dataset.py` |
+| The annulus sampler names its radial measure (§3.1) | `data/initial_conditions.py` |
+| `window_length(duration, dt)` implements §6.1, and the experiment records both durations | `experiment/` |
+| `radial_coverage(...)` returns the report of §7 | `analysis/data/` (new) |
 
-The prediction error depends on the radius in a different way. Suppose that two
-smooth vector fields share a fixed point and have the linearizations $A$ and $B$
-there. At a displacement $v$ from that point, the leading discrepancy after a short
-time $t$ is $t(A-B)v$. Its square is locally of order at most $t^2\Vert v\Vert^2$. A
-polar phase with a logarithmic radial term, by contrast, can have a gradient of order
-$1/r$. [deduced]
+## 9. Tests the document implies
 
-An initial condition closer to the equilibrium can therefore reach a rapidly varying
-part of the phase field and still contribute little squared prediction error from a
-mismatch in the spectrum. An initial condition ten times closer contributes about a
-hundred times less. A displaced learned equilibrium changes this scaling, because it
-adds a constant term to the mismatch between the two fields. That displacement is
-measured before the dependence of the error on the radius is interpreted. [deduced]
-
-The scaling sets the order of the experiments. The first increases the density of
-initial conditions near the equilibrium and checks whether the learned equilibrium
-and its spectrum improve. Longer prediction horizons or a normalized loss are tried
-only if they do not, and the results are read beside the four ablation runs of the
-[conjugacy residuals](conjugacy-residuals.md) document. [deduced]
-
-## 5. Controlled comparisons
-
-Two benefits must be separated, namely the benefit of choosing initial conditions
-near the unstable equilibrium and the benefit of collecting more data. Replacing some
-of the uniformly drawn initial conditions with focused ones keeps the total count
-fixed. Adding focused initial conditions preserves all the original data, so it needs
-a second comparison in which the same number of extra initial conditions is drawn
-uniformly. [deduced]
-
-The pools are split by trajectory identity before any window or nested subset is
-derived. Training and validation sets can then grow without sharing a trajectory,
-while the test set and the independent evaluation points stay fixed. The order of the
-two operations matters. Subsets taken as prefixes of one seeded permutation are
-nested, so a smaller training set is contained in every larger one. If the subset
-were drawn first and split afterward, the split would be a new permutation for each
-size, and a trajectory could move between training and validation from one size to
-the next. In the illustrative design below, every training set uses the first 800
-uniform trajectories, and both focused sets use the same additional draw. [deduced]
-
-| Comparison | Uniform | Focused | What remains fixed |
-|---|---:|---:|---|
-| Baseline | 1,000 | 0 | Reference acquisition |
-| Replacement | 800 | 200 | Baseline count |
-| Augmentation | 1,000 | 200 | Baseline observations retained |
-| Augmentation control | 1,200 | 0 | Augmented count |
-
-Within each comparison, the observation schedules, the optimizer update budgets and
-the seeds are matched. The seeds are kept distinct by role, because they measure
-different kinds of variability. One seed sets which initial conditions exist in the
-pool, one sets which trajectories an experiment selects and how they are split, one
-sets the order of the training windows, and one sets the initial parameters of the
-model. An experiment also records whether it used the true unstable equilibrium to
-choose initial conditions and whether it supplied that location to the model. The two
-uses give an experiment different kinds of prior information. [deduced]
-
-A small validation set gives a noisy criterion. Many windows cut from two
-trajectories do not carry the information of many independent initial conditions, so
-the validation loss of a run with few trajectories is read with that in mind.
-[deduced]
-
-Coverage is reported for each radial interval about the equilibrium. The report
-gives the number of initial conditions, the number of distinct trajectories that
-visit the interval, the number of observations and the estimated residence time, with
-the quadrature rule and its resolution. It also compares the admissible window starts
-with the probability mass that they receive under sampling. These quantities describe
-three distributions that an experiment keeps apart, namely where the data are
-collected, where the trajectories spend their time, and where the optimizer receives
-its information. Adaptive acquisition, variable-length arrays and noisy observations
-remain for later work. [deduced]
-
-## Decisions
-
-- Use nearest interval count with upward half ties and a minimum of one
-  interval for a regular-grid duration request?
-- Normalize physical-time weights per window and expose the distinction
-  from a single time average across all windows?
-- Classify a window as early by its start in both the training sampler and the
-  validation split?
-- Offer both normalizations of trajectory-dependent window weights, over all windows
-  and within each trajectory?
+- **The prediction mean of §2.** Errors of 0, 1 and 4 give $5/2$ with the input
+  excluded.
+- **The elapsed-time array of §5.3.** At times 0, 1 and 4 the same errors give
+  $13/4$, and on a regular grid the array equals the default.
+- **The window length of §6.1.** $D=5$ gives 18, 4 and 4 observations at
+  $\Delta t=0.3$, 1.5 and 2, with realized durations 5.1, 4.5 and 6.
+- **The early range of §4.2.** With a length of 50 and a boundary at index 50, the
+  early starts are 0 to 49, and the same windows are early in validation.
+- **The radial measures of §3.1.** The empirical distribution of the radius matches
+  each of the three rules.
+- **The total weight of §2.** The totals $W_{i,m}$ sum to one over all observations.
+- **Identity of §3.3.** Two grids with equal endpoints and count and different
+  interior times have different identities, and a subsample names its parent.

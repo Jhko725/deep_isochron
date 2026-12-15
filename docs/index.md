@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-12-13
+updated: 2026-12-15
 ---
 
 # `deep_isochron` documentation — index
@@ -50,9 +50,9 @@ document opens with and what its `status` means are in
 | [`training-step-performance.md`](design/training-step-performance.md) | tentative | where a JAX training step spends its time: asynchronous dispatch, committed/uncommitted placement, the GIL and grain's threads, what `bench_dataloader.py` measures, the bottleneck taxonomy, and the Phase C case history |
 | [Proposed ADR-0021](design/0021-scientific-evaluation.md) | draft for review | one implementation of each comparison for training and later analysis; observation losses, monitors and checkpoint selection |
 | [Phase comparison](design/phase-comparison.md) | draft for review | the alignment of a learned phase with a reference (orientation and offset), signed errors, coverage and transects |
-| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | finite-time and infinitesimal residuals of the conjugacy, phase and amplitude transport, the invariants at the unstable equilibrium and the four ablation runs |
+| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | finite-time and infinitesimal residuals of the conjugacy, phase and amplitude transport, the invariants at the unstable equilibrium, the implied API (§7) and tests (§8) |
 | [Isochron comparison](design/isochron-comparison.md) | draft for review | directed point-to-polyline distances between a learned and a reference isochron: clipping, arc-length summaries, sampling bounds and oracles |
-| [Observation measures](design/observation-measures.md) | draft for review | how initial conditions, window probabilities and temporal weights set the contribution of each observation to the loss; coverage and controlled comparisons |
+| [Observation measures](design/observation-measures.md) | draft for review | the loss as one weighted sum over trajectories, window probabilities and weights inside a window; window duration, dataset identity and coverage |
 
 ## Decision records (`decisions/`)
 
@@ -122,6 +122,13 @@ No ADR is superseded.
 | `sandbox-sync` | [`2026-12-05-sandbox-sync.md`](changes/2026-12-05-sandbox-sync.md) |
 | `test-scope` | [`2026-12-05-test-scope.md`](changes/2026-12-05-test-scope.md) |
 | `evaluation` | [`2026-12-13-evaluation.md`](changes/2026-12-13-evaluation.md) |
+
+## Experiment reports (`experiments/`) — one question answered with runs
+
+| Document | Status | Question |
+|---|---|---|
+| [`2026-12-15-equilibrium-ablation.md`](experiments/2026-12-15-equilibrium-ablation.md) | planned | whether supplying the equilibrium or the normal-form parameters recovers the hairpins |
+| [`2026-12-15-equilibrium-sampling.md`](experiments/2026-12-15-equilibrium-sampling.md) | planned | whether sampling initial conditions near the unstable equilibrium improves the isochrons |
 
 ## Plans (`plans/`) — the handoff of each implementation round, frozen when committed
 

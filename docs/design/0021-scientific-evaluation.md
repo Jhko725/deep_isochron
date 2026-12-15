@@ -2,7 +2,7 @@
 type: design
 kind: note
 status: draft for review
-updated: 2026-12-13
+updated: 2026-12-15
 sources:
   - "Evaluation design interview, Q1–Q33"
   - "ADR-0007, ADR-0009, ADR-0011, ADR-0012, ADR-0013 and ADR-0020"
@@ -25,8 +25,11 @@ evaluation grid around one fold of an isochron without generating new training d
 because the grid belongs to the comparison and the experiment alone knows where the
 model and the reference came from. [deduced]
 
-This document is a design note until it has been reviewed, and the current interfaces
-remain in force until the design is implemented.
+Joon approved the direction of this proposal on 2026-12-15. The document stays a
+design note, and the current interfaces remain in force, until the `evaluation` round
+implements it. An ADR describes the current design
+([ADR-0019](../decisions/0019-adrs-describe-the-current-design.md)), so the note
+moves to `decisions/` as ADR-0021 in the commit that implements it.
 
 ## Context
 
@@ -175,7 +178,9 @@ everywhere, which suits the rejection of initial conditions
 phase exists at a point. [code] [deduced]
 
 Each analysis checks for the methods it needs with `hasattr` before it enters a JAX
-transformation. When the caller requests an operation that the model does not support,
+transformation. That check is the first version. It avoids committing to a hierarchy
+before the models have shown what they share, and a `Protocol` or a type hierarchy
+can replace it later. When the caller requests an operation that the model does not support,
 the error names the model and the operation. A model omits a method that it cannot
 support, because a stub that raises `NotImplementedError` would pass the `hasattr`
 check.
@@ -338,6 +343,7 @@ the configuration selects groups of analyses and a custom function covers the re
 
 ## History
 
-- 2026-12-13 (`evaluation`) — proposed for review. After approval, the accepted
-  decision moves to `decisions/`, and the links and the index are updated. The
-  current records that it affects are amended as their implementations change.
+- 2026-12-13 (`evaluation`) — proposed for review.
+- 2026-12-15 (`evaluation`) — direction approved by Joon. The note moves to
+  `decisions/` with the implementation, and the records that it affects are amended
+  as their implementations change.

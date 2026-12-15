@@ -1,7 +1,7 @@
 ---
 type: roadmap
 status: current
-updated: 2026-12-13
+updated: 2026-12-15
 sources:
   - "joon"
   - "claude"
@@ -51,6 +51,20 @@ its own handoff after the review, and Stage A leaves the training code unchanged
 | `evaluation` | [Phase comparisons](design/phase-comparison.md), [conjugacy residuals](design/conjugacy-residuals.md), checkpoint selection and offline replay | A restored run reproduces the value that its monitor logged, and a run with the monitor disabled makes the same updates and selects the same checkpoints. |
 | `observation-sampling` | [Observation measures](design/observation-measures.md), independent pools, nested subsets, timestamps, windowing and coverage | The selected trajectories and windows are reproduced from configuration, the partitions are disjoint, and the physical-time weights reduce to equal weights on a regular grid. |
 | `evaluation-experiments` | [Isochron comparisons](design/isochron-comparison.md), reference refinement, configuration and ablations | The curve distances match the analytic cases, a truncated curve keeps its flag, and the four ablation setups are reproduced from configuration. |
+
+Two items follow the `observation-sampling` round, and two planned experiments use
+the three rounds:
+
+- An experiment on the weight over the prediction horizon. It tests whether a weight
+  that favors short horizons improves the learned vector field at the expense of the
+  phase ([observation measures](design/observation-measures.md) §5.2).
+- A method that estimates the transient boundary of each trajectory from data. The
+  round stores one boundary per trajectory, and the estimator has its own survey. The
+  choice between normalizing window weights over all windows or within each trajectory
+  is built with it.
+- The [equilibrium ablation](experiments/2026-12-15-equilibrium-ablation.md) and the
+  [equilibrium sampling](experiments/2026-12-15-equilibrium-sampling.md) experiments,
+  both planned.
 
 Held, each with its reason:
 
@@ -164,6 +178,14 @@ the rows, and the branch that takes it.
 
 ## Parked (with reason)
 
+- Weights by elapsed time inside a window — deferred 2026-12-15. They equal the default
+  weights on a regular grid, and no dataset with irregular times exists yet.
+- A phase condition in the model, which rotates the latent plane so that a chosen point
+  of the cycle has latent angle zero — deferred 2026-12-15 to a later experiment. The
+  alignment already accepts a supplied offset.
+- Further methods of matching the orientation of a learned phase — not built
+  (2026-12-15). Every current model preserves orientation, and the existing search
+  stays available by explicit request.
 - Systems of dimension above two — deferred 2026-12-03. The manuscript is planar.
   Koyama & Kobayashi 2026 treat the three-dimensional Goodwin model, so the manuscript
   states the restriction.

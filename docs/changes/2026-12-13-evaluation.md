@@ -1,7 +1,7 @@
 ---
 type: change
 status: in-progress
-updated: 2026-12-13
+updated: 2026-12-15
 sources:
   - "Evaluation design interview, Q1–Q33"
   - "[Proposed ADR-0021](../design/0021-scientific-evaluation.md)"
@@ -61,6 +61,54 @@ comparison belongs to the first implementation round, the comparisons take arbit
 arrays of physical times, and the comparison at equal fractions of the periods is an
 optional offline diagnostic.
 
+### Decisions of 2026-12-15
+
+Joon settled the open questions of the drafts in a design interview on 2026-12-15.
+Each decision is marked **[decided 2026-12-15]** where its draft states it.
+
+- **The direction of the proposed ADR-0021 is approved.** Only the training loss, the
+  parameters and designated observation losses control a run. Capabilities are checked
+  with `hasattr` in the first version. A reference of another system than the model's
+  gives a warning. Every validation event is a checkpoint candidate. The note becomes
+  ADR-0021 in the commit that implements it, because an ADR describes the current
+  design (ADR-0019).
+- **Phase.** The standard alignment is the time average over the reference cycle. The
+  alignment takes an explicit orientation with the default $+1$, and the existing
+  search stays available by explicit request. Models are compared on one fixed region
+  with coverage and no penalty.
+- **Conjugacy.** The transport residuals subtract the model's own rates, and a result
+  stores the phase velocity and the amplitude rate. The first draft said that the
+  true rates would mix the period error into the residual. The two versions differ
+  by the constant frequency error, and the revision states which one has zero mean on
+  the cycle. The Bautin winding coefficient is not logged in training. The spatial
+  flow comparison is in the first round.
+- **Bijections.** Every trainable bijection is the identity at zero raw parameters,
+  and a bijection without trainable parameters is exempt. An anchor is a fixed rigid
+  motion followed by a trainable map that preserves the anchor. The rejected
+  alternative was a second law for normalized maps. The wrapper is built in
+  `evaluation-experiments`, and ADR-0002 is amended then.
+- **Windows.** A window is early when it starts before the transient boundary, in the
+  sampler and in validation, with no option for the old sampler ranges. The boundary
+  is stored per trajectory. The loss takes one array of weights over the predictions,
+  default equal. Weights by elapsed time and the normalization across trajectories are
+  deferred until a dataset distinguishes them. A requested duration is rounded to the
+  nearest interval, printed and recorded, with no error and no warning threshold.
+- **Isochrons.** Both directed distances with arc-length summaries are the first
+  comparison. Both curves are clipped by default, a distance to an artificial end is
+  flagged as an upper bound, and errors are reported by phase.
+- **Documents.** A derivation or a note states once that its claims are our own and
+  labels only the exceptions (`document-conventions.md`). The experiment designs move
+  from the drafts into two planned reports. `conjugacy-residuals.md` is restructured
+  on the pattern of `normal-forms.md`, as the template for the other round-one
+  drafts. `observation-measures.md` is reordered into one section per topic now, and
+  its sections move into ADR-0008 and `validation-split.md` when the
+  `observation-sampling` round implements them.
+
+Of these, the bijection rule, the observation-only control of training and the
+definition of an early window are hard to reverse and belong in ADRs. They enter
+ADR-0002, ADR-0021 and ADR-0008 with their implementations. Undoing this round of
+documents is a revert of its commits.
+
 ## Bugs fixed
 
 This round fixes no executable behavior.
@@ -79,18 +127,25 @@ their own: `check_md_math.py`, `check_docs.py`, `check_references.py`,
 reported none in the revised files. The whole of `just check` was not rerun on the
 revision.
 
+The same five checks and `codespell` were run after the edits of 2026-12-15 and
+reported no problem, with 84 documents checked. The whole of `just check` and the test
+suite were not run, since no code changed.
+
 ## Open issues
 
-- The repository has no draft status for a decision. The proposed ADR is a
-  design note until review. No existing ADR has changed.
-- **[unconfirmed]** The proposed order of implementation branches and the
-  choices under Decisions in the four designs await review. The global spatial
-  measure and the primary training loss remain scientific questions.
-- **[unconfirmed]** The revision adds five questions under Decisions: the fixed
-  evaluation region, the errors by phase before a single number for a foliation, the
-  Bautin winding coefficient, the definition of an early window and the two
-  normalizations of trajectory-dependent window weights. The definition in
-  the new glossary row for the unstable equilibrium is also unconfirmed.
+- The proposed ADR-0021 is a design note until the `evaluation` round implements it.
+  No existing ADR has changed.
+- `0021-scientific-evaluation.md` and `phase-comparison.md` carry the decisions of
+  2026-12-15 and still have their first structure. They are restructured after Joon
+  has reviewed `conjugacy-residuals.md` as the template.
+- **[unconfirmed]** The names in §7 of `conjugacy-residuals.md` and §8 of
+  `observation-measures.md` are proposals for the handoffs.
+- The period and the Floquet exponent of FitzHugh–Nagumo in the equilibrium ablation
+  report come from a standalone integration and are unverified until the `evaluation`
+  round adds their test.
+- The global spatial measure for phase errors, the training and validation losses,
+  and the distance from the unstable equilibrium down to which the reference is
+  reliable remain scientific questions.
 - The numerical oracles are proposed. No successful scientific run follows
   from documentation checks.
 
@@ -113,3 +168,19 @@ revision.
 | `docs/glossary.md` — add the row for the unstable equilibrium | Confirmed the glossary. | Removed unconfirmed marker, short edit mentioning the phaseless set. |
 | `docs/design/isochrons.md` — write "unstable equilibrium" where the document wrote "the source" | Confirmed | None |
 | `docs/index.md` — link the drafts and the branch review; describe the drafts in the terms that they now use | Confirmed | None |
+
+### Round 2: from `fac5f55`
+
+| Change | Thoughts | Modifications |
+|---|---|---|
+| `docs/changes/2026-12-13-evaluation.md` — record the decisions of 2026-12-15 in *Design* and rewrite *Open issues* | | |
+| `docs/design/conjugacy-residuals.md` — restructure on the pattern of `normal-forms.md`: a symbols table, one quantity per section, the implied API and tests; state the transport residuals with the phase velocity and correct the claim about the true rates; move the ablation runs to an experiment report; write the anchor as a fixed translation and an origin-fixing map | | |
+| `docs/design/observation-measures.md` — put the composed loss first and give each of the three topics its own section; mark the decisions on windows, weights, duration and identity; move the experiment design to an experiment report; add the implied API and tests | | |
+| `docs/design/phase-comparison.md` — mark the decisions on the standard alignment, the explicit orientation and the fixed region; note the supplied offset and the deferred phase condition; remove *Decisions* | | |
+| `docs/design/isochron-comparison.md` — mark the decisions on the first comparison, clipping and errors by phase; flag a distance to an artificial end as an upper bound; remove *Decisions* | | |
+| `docs/design/0021-scientific-evaluation.md` — record the approval of 2026-12-15, the `hasattr` check as a first version, and the move to `decisions/` with the implementation | | |
+| `docs/experiments/2026-12-15-equilibrium-ablation.md` — plan the four runs that separate the location of the equilibrium from the normal-form parameters | | |
+| `docs/experiments/2026-12-15-equilibrium-sampling.md` — plan the replacement and augmentation comparisons of initial conditions near the unstable equilibrium | | |
+| `docs/document-conventions.md` — a derivation or a note states its provenance once and labels only the exceptions | | |
+| `docs/roadmap.md` — add the two follow-up items and the two planned experiments, and park three deferred options | | |
+| `docs/index.md` — list the experiment reports and update two descriptions | | |

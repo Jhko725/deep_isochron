@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-12-05
+updated: 2026-12-15
 ---
 
 # Document conventions
@@ -192,9 +192,14 @@ phrased so that "yes" accepts the recommendation. Once taken, a decision lives i
 ADR or the change document, and the section is deleted: the ADR's History is the
 record, and a reader of the current design does not meet questions that are closed.
 
-Every claim carries a provenance label, in square brackets: **[cited]** from a named
-source, **[cited via X]** read in X rather than in the source it credits, **[code]**
-verified in the tree at the moment of writing, **[deduced]** Claude's inference. The
+A provenance label, in square brackets, says where a claim comes from: **[cited]** from
+a named source, **[cited via X]** read in X rather than in the source it credits,
+**[code]** verified in the tree at the moment of writing, **[deduced]** Claude's
+inference. A method document labels every claim, because its claims mix what the
+literature says with what we infer. A derivation or a note states once, before its
+first section, that its claims are our own derivation unless labeled, and it labels
+only the exceptions, `[cited]` and `[code]`; it marks a decision of Joon's with
+**[decided]** and its date. The
 labels stay when the text is edited, and a `[code]` claim is re-read rather than
 recalled: ADR-0004's *Consequences* once described a `# ty: ignore` three branches
 after it was removed. The italic forms `*cited*`, `*deduced*` and `*secondary*` were
