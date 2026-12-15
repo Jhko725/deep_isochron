@@ -43,7 +43,7 @@ round makes a comparison repeatable on a saved model. With that in place, we can
 where the observations are collected and measure which parts of the reference
 isochrons the model recovers.
 
-The division into the three rounds below remains **[unconfirmed]**. Each round needs
+Due to the increased scope following the interview, implementation will be split into three rounds. Each round needs
 its own handoff after the review, and Stage A leaves the training code unchanged.
 
 | Round | Scope | Evidence of completion |

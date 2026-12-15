@@ -100,16 +100,16 @@ revision.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/changes/2026-12-05-test-scope.md` — close the merged predecessor | | |
-| `docs/changes/2026-12-13-evaluation.md` — open the evaluation branch review; rewrite *Summary* and *Design* in full sentences with links to the drafts | | |
-| `docs/design/0021-scientific-evaluation.md` — propose the boundaries between analysis, validation and selection; open with the decision, state *Motivation* as evidenced points and define observation loss and monitor; add from the interview the evaluation populations, the kinds of computation, the compatibility levels and the validity conventions | | |
+| `docs/changes/2026-12-05-test-scope.md` — close the merged predecessor | Confirmed | None |
+| `docs/changes/2026-12-13-evaluation.md` — open the evaluation branch review; rewrite *Summary* and *Design* in full sentences with links to the drafts | Confirmed | None |
+| `docs/design/0021-scientific-evaluation.md` — propose the boundaries between analysis, validation and selection; open with the decision, state *Motivation* as evidenced points and define observation loss and monitor; add from the interview the evaluation populations, the kinds of computation, the compatibility levels and the validity conventions | Confirmed | None |
 | `docs/design/phase-comparison.md` — define sign, offset, coverage and transects; open with the definition, call the fit an alignment and its sign an orientation throughout, and say why one offset serves the whole basin; write the phases as $\Theta$ and $\widehat\Theta$, and add the two section alignments, the dependence of the error on the alignment, the four validity cases and the link between phase error and curve displacement | | |
 | `docs/design/conjugacy-residuals.md` — derive the two defects, transport checks and source controls; open with the definition, and use residual, elapsed time and unstable equilibrium as the only terms for those concepts; add the table of four residuals, the projection identity, the period drift, the frequency and two-interval arguments, the winding of the isochrons at the equilibrium and the reading of the four ablation runs | | |
 | `docs/design/isochron-comparison.md` — survey distances and bound the error from sampling a polyline; open each stage with what it does, and name the two curves the sampled curve and the target; add the failure modes of a hairpin, the two discretizations of an AUTO isochron, the accuracy already measured in `isochrons.md` and the consistency check under the flow | | |
 | `docs/design/observation-measures.md` — derive the window objective and controlled sampling contrasts; open with the three choices that the loss separates, and use initial condition, window start and prediction as the only terms for those concepts; add the two measures of the loss, the reasons window sampling comes first, the constraints of short and long horizons, the sampler's definition of an early window and the figures for FitzHugh–Nagumo | | |
-| `docs/references.bib` — add three sources on curve comparison | | |
-| `docs/references.md` — regenerate the bibliography | | |
-| `docs/roadmap.md` — place the design review before implementation and revise S1–S4, M, E8 and T4; restate the added passages and cells in full sentences | | |
-| `docs/glossary.md` — add the row for the unstable equilibrium | | |
-| `docs/design/isochrons.md` — write "unstable equilibrium" where the document wrote "the source" | | |
-| `docs/index.md` — link the drafts and the branch review; describe the drafts in the terms that they now use | | |
+| `docs/references.bib` — add three sources on curve comparison | Confirmed | None |
+| `docs/references.md` — regenerate the bibliography | Confirmed | None |
+| `docs/roadmap.md` — place the design review before implementation and revise S1–S4, M, E8 and T4; restate the added passages and cells in full sentences | Confirmed | None |
+| `docs/glossary.md` — add the row for the unstable equilibrium | Confirmed the glossary. | Removed unconfirmed marker, short edit mentioning the phaseless set. |
+| `docs/design/isochrons.md` — write "unstable equilibrium" where the document wrote "the source" | Confirmed | None |
+| `docs/index.md` — link the drafts and the branch review; describe the drafts in the terms that they now use | Confirmed | None |
