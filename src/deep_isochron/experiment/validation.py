@@ -37,6 +37,7 @@ def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
         fit,
         weights=jnp.asarray(settings["weights"]),
         region=jnp.asarray(settings["region"], dtype=bool),
+        reference_membership=reference.membership,
         converged=reference.converged,
     )
     return {

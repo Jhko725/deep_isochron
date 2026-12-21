@@ -98,6 +98,7 @@ def replay(root: Path, system: str) -> None:
         fit,
         weights=jnp.asarray(settings["weights"]),
         region=jnp.asarray(settings["region"]),
+        reference_membership=ref.membership,
         converged=ref.converged,
         batch_size=7,
     )
@@ -133,7 +134,12 @@ def replay(root: Path, system: str) -> None:
     np.testing.assert_array_equal(fine.calibration, ref.calibration)
     save_reference(fine, directory / "references")
     refined = compare_phase(
-        state.model, points, fine.phase, fit, converged=fine.converged
+        state.model,
+        points,
+        fine.phase,
+        fit,
+        reference_membership=fine.membership,
+        converged=fine.converged,
     )
     print(
         "refined",

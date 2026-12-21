@@ -96,6 +96,7 @@ field = compare_phase(
     ref.points,
     ref.phase,
     alignment,
+    reference_membership=ref.membership,
     converged=ref.converged,
     weights=jnp.asarray(settings["weights"]),
     region=jnp.asarray(settings["region"]),
@@ -109,7 +110,9 @@ print(step, field.score.count, field.reference_coverage, field.prediction_covera
 `field.error` is the signed shortest arc in turns. A positive half turn wins
 the tie. The reference coverage uses the entire prescribed region. Prediction
 coverage uses its valid reference subset. The score uses their overlap.
-At zero valid mass the score is undefined. A vanishing calibration resultant
+The analytic mask records known basin membership. Numerical convergence
+and phase finiteness are separate checks. A missing membership mask leaves
+the domain unknown. At zero valid mass the score is undefined. A vanishing calibration resultant
 leaves the offset undefined even though the minimized chordal loss is two.
 A weak fit still gives an offset. Report the weak flag and both coverages.
 Pass `alignment=alignment` to `plot_phase_comparison` to use this same convention.
@@ -135,7 +138,12 @@ assert fine.identity != ref.identity
 np.testing.assert_array_equal(fine.calibration, ref.calibration)
 save_reference(fine, directory / "references")
 result = compare_phase(
-    model, fine.points, fine.phase, alignment, converged=fine.converged
+    model,
+    fine.points,
+    fine.phase,
+    alignment,
+    reference_membership=fine.membership,
+    converged=fine.converged,
 )
 print(step, fine.identity, result.mean_squared_error)
 ```
@@ -164,15 +172,18 @@ Use `deformation(model, points)` from `deep_isochron.analysis` without a referen
 A custom callable returns two mappings. The first contains all required
 observation losses. The second may contain undefined diagnostics. The trainer
 propagates exceptions from either calculation. Here the closure reuses the
-resolved validation inputs and adds a separate diagnostic.
+resolved validation inputs and adds a separate diagnostic. Continue a copy
+so that later winners cannot displace the original replay checkpoint.
 
 ```python
-from deep_isochron.experiment import Experiment, train
+from shutil import copytree
+from deep_isochron.experiment import Experiment
 from deep_isochron.training import ListLogger
 
 cfg.num_steps = 8
 cfg.validation.phase.size = 8
-exp = Experiment.from_config(cfg, directory, resume=True)
+continued_dir = copytree(directory, directory.parent / "continued")
+exp = Experiment.from_config(cfg, continued_dir, resume=True)
 
 
 def validate(model):

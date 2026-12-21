@@ -6,6 +6,7 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array
 
+from ...systems import AbstractODE
 from ...utils.numerics import phase_difference
 from ..domains import map_points, reduce_region, Reduction, spatial_weights
 from ..model import PhaseAlignment, require
@@ -136,7 +137,7 @@ def compare_phase(
     raw = map_points(model.phase, points, batch_size)
     basin = (
         map_points(model.in_basin, points, batch_size)
-        if hasattr(model, "in_basin")
+        if getattr(type(model), "in_basin", None) not in (None, AbstractODE.in_basin)
         else None
     )
     return phase_errors(

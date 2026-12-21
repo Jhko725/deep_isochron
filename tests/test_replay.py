@@ -19,7 +19,10 @@ def test_reference_identity(tmp_path: Path) -> None:
     other = compute_reference(SYSTEM, x[:1])
     path = save_reference(ref, tmp_path)
     assert path != save_reference(other, tmp_path)
-    np.testing.assert_allclose(load_reference(path).phase, [0.0, 0.25])
+    saved = load_reference(path)
+    assert saved.converged is None
+    np.testing.assert_array_equal(saved.membership, [True, True])
+    np.testing.assert_allclose(saved.phase, [0.0, 0.25])
     with pytest.raises(ValueError, match="Stale"):
         load_reference(path, expected=other.inputs)
     with pytest.raises(FileNotFoundError):

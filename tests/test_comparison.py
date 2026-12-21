@@ -3,6 +3,7 @@
 import jax
 import jax.numpy as jnp
 import numpy as np
+import pytest
 from deep_isochron.analysis import fit_phase_alignment
 from deep_isochron.analysis.comparison import (
     compare_fields,
@@ -272,3 +273,32 @@ def test_optional_flow_under_jit() -> None:
     result = compare(jnp.array([0.2, -0.1]))
     assert result.latent_reference is None and result.latent_residual is None
     np.testing.assert_allclose(result.error[:, 0], [0.2, -0.1])
+
+
+@pytest.mark.protects("a permissive sampling default does not establish a phase domain")
+def test_phase_only_capabilities():
+    """An unknown basin stays unknown and latent comparison needs a map."""
+    from deep_isochron.systems import AbstractODE
+
+    class PhaseOnly(AbstractODE):
+        """A phase without a known domain."""
+
+        dim: int = 2
+
+        def rhs(self, t, u, args=None):
+            """A uniform translation."""
+            return jnp.ones_like(u)
+
+        def phase(self, x):
+            """Use the first coordinate as the clock."""
+            return x[0]
+
+    points = jnp.array([[0.25, 0.0], [0.5, 0.0]])
+    labels = points[:, 0]
+    model = PhaseOnly()
+    fit = fit_phase_alignment(labels, labels)
+    result = compare_phase(model, points, labels, fit)
+    assert result.predicted_membership is None
+    assert result.mean_squared_error == 0
+    with pytest.raises(TypeError, match="PhaseOnly.*latent conjugacy.*bijection"):
+        compare_flow(model, points[0], jnp.array([0.1, 0.2]), points, latent=True)

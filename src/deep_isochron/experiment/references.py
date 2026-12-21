@@ -13,6 +13,7 @@ from jaxtyping import Array
 from ..analysis.domains import map_points
 from ..analysis.ode import find_limit_cycle
 from ..analysis.ode.phase import asymptotic_phase
+from ..systems import AbstractODE
 from .instantiate import instantiate
 
 
@@ -29,11 +30,12 @@ class PhaseReference(eqx.Module):
     inputs: dict = eqx.field(static=True)
     points: Array
     phase: Array
-    converged: Array
     calibration: Array
     labels: Array
     distance: Array
     discrepancy: Array
+    membership: Array | None = None
+    converged: Array | None = None
 
     @property
     def identity(self) -> str:
@@ -44,13 +46,22 @@ class PhaseReference(eqx.Module):
         """Reject mismatched arrays and incompatible phase conventions."""
         if self.inputs["coordinates"] != "physical" or self.inputs["units"] != "turns":
             raise ValueError("Convert coordinates and phase units before comparing")
-        if self.inputs["version"] != 1 or not np.array_equal(
+        if self.inputs["version"] != 2 or not np.array_equal(
             self.points, self.inputs["points"]
         ):
             raise ValueError("Inconsistent reference inputs")
+        if self.inputs["numerical"] != (self.converged is not None):
+            raise ValueError("Inconsistent convergence evidence")
         if any(
             a.shape != self.points.shape[:-1]
-            for a in (self.phase, self.converged, self.distance, self.discrepancy)
+            for a in (
+                self.phase,
+                self.membership,
+                self.converged,
+                self.distance,
+                self.discrepancy,
+            )
+            if a is not None
         ):
             raise ValueError("Inconsistent field shape")
         if self.calibration.shape != (
@@ -81,6 +92,11 @@ def compute_reference(
     system = instantiate(system_config)
     points = jnp.asarray(points, dtype=jnp.float64)
     labels = jnp.arange(samples, dtype=float) / samples
+    membership = (
+        None
+        if getattr(type(system), "in_basin", None) in (None, AbstractODE.in_basin)
+        else map_points(system.in_basin, points, batch_size)
+    )
     if numerical:
         cycle = find_limit_cycle(system, jnp.asarray(start), t_settle=settle, m=mesh)
         _, orbit = cycle.sample(samples)
@@ -91,7 +107,7 @@ def compute_reference(
 
         data = eqx.filter_jit(map_points)(read, points, batch_size)
         phase, distance, discrepancy = data.phase, data.distance, data.discrepancy
-        valid = (distance < tolerance) & (discrepancy < tolerance) & jnp.isfinite(phase)
+        converged = (distance < tolerance) & (discrepancy < tolerance)
         settings = dict(
             start=list(start),
             settle=settle,
@@ -104,11 +120,11 @@ def compute_reference(
     else:
         orbit = jax.vmap(system.limit_cycle)(labels)
         phase = map_points(system.phase, points, batch_size)
-        valid = map_points(system.in_basin, points, batch_size) & jnp.isfinite(phase)
+        converged = None
         distance = discrepancy = jnp.full_like(phase, jnp.nan)
         settings = {}
     inputs = dict(
-        version=1,
+        version=2,
         system=system_config,
         points=points.tolist(),
         origin=orbit[0].tolist(),
@@ -119,7 +135,15 @@ def compute_reference(
         settings=settings,
     )
     ref = PhaseReference(
-        inputs, points, phase, valid, orbit, labels, distance, discrepancy
+        inputs,
+        points,
+        phase,
+        orbit,
+        labels,
+        distance,
+        discrepancy,
+        membership,
+        converged,
     )
     ref.check()
     return ref
@@ -140,7 +164,9 @@ def save_reference(reference: PhaseReference, directory: Path) -> Path:
     reference.check()
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{reference.identity}.npz"
-    arrays = {k: v for k, v in vars(reference).items() if k != "inputs"}
+    arrays = {
+        k: v for k, v in vars(reference).items() if k != "inputs" and v is not None
+    }
     np.savez(
         path, inputs=json.dumps(reference.inputs), checksum=_checksum(arrays), **arrays
     )

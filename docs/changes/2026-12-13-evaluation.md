@@ -209,19 +209,20 @@ Paths are relative to `tests/`.
 | `test_analysis_ode.py::test_invariants_at_distinct_rates` | keep | | `test_analysis_ode.py:729` Hopf rates 1 and 1.5 fix separate spectra, periods and decay. |
 | `test_baseline.py::test_phase_autoencoder_learns_the_hopf_phase` | keep | | `test_baseline.py:187` Learning is checked against the analytic Hopf phase and intrinsic frequency. |
 | `test_check_changes.py::test_review_commits_are_those_agents_did_not_write` | keep | | `test_check_changes.py:40` A disposable Git history isolates human review rows from both agent identities. |
-| `test_comparison.py::test_prediction_targets` | keep | | `test_comparison.py:24` The known errors 1 and 4 exclude the input from prediction. |
-| `test_comparison.py::test_domain_reduction` | keep | | `test_comparison.py:34` Direct enumeration gives five supported points and a weighted mean of six. |
-| `test_comparison.py::test_orientation_and_coverage` | keep | | `test_comparison.py:47` A reversed clock with missing points fixes both coverage denominators. |
-| `test_comparison.py::test_offset_identifiability` | keep | | `test_comparison.py:59` Antipodal samples distinguish cancellation from a supplied offset. |
-| `test_comparison.py::test_transect_and_batches` | keep | | `test_comparison.py:82` Known crossing positions separate chunk boundaries from missing data. |
-| `test_comparison.py::test_deformation` | keep | | `test_comparison.py:99` A diagonal map has stretches 3 and 2 and determinant −6. |
-| `test_comparison.py::test_hopf_routes` | keep | | `test_comparison.py:117` Exact rotation and linearization at the origin check three propagation routes. |
-| `test_comparison.py::test_affine_field_and_small_time` | keep | | `test_comparison.py:145` A prescribed affine drift fixes the sign of both residuals. |
-| `test_comparison.py::test_sampled_rotation` | keep | | `test_comparison.py:178` Integer samples agree even though the derivative at zero differs. |
-| `test_comparison.py::test_signed_amplitude_scale` | keep | | `test_comparison.py:205` Symmetric points give scale −3 with a remaining constant bias. |
-| `test_comparison.py::test_perturbed_cycle_calibration` | keep | | `test_comparison.py:216` A cosine has variance one half over a period. |
-| `test_comparison.py::test_transport_projection_and_cycle_mean` | keep | | `test_comparison.py:230` The projected drift agrees with the measured velocity defect. |
-| `test_comparison.py::test_optional_flow_under_jit` | keep | | `test_comparison.py:257` Linear motion checks signed dynamic lags without a latent map. |
+| `test_comparison.py::test_prediction_targets` | keep | | `test_comparison.py:25` The known errors 1 and 4 exclude the input from prediction. |
+| `test_comparison.py::test_domain_reduction` | keep | | `test_comparison.py:35` Direct enumeration gives five supported points and a weighted mean of six. |
+| `test_comparison.py::test_orientation_and_coverage` | keep | | `test_comparison.py:48` A reversed clock with missing points fixes both coverage denominators. |
+| `test_comparison.py::test_offset_identifiability` | keep | | `test_comparison.py:60` Antipodal samples distinguish cancellation from a supplied offset. |
+| `test_comparison.py::test_transect_and_batches` | keep | | `test_comparison.py:83` Known crossing positions separate chunk boundaries from missing data. |
+| `test_comparison.py::test_deformation` | keep | | `test_comparison.py:100` A diagonal map has stretches 3 and 2 and determinant −6. |
+| `test_comparison.py::test_hopf_routes` | keep | | `test_comparison.py:118` Exact rotation and linearization at the origin check three propagation routes. |
+| `test_comparison.py::test_affine_field_and_small_time` | keep | | `test_comparison.py:146` A prescribed affine drift fixes the sign of both residuals. |
+| `test_comparison.py::test_sampled_rotation` | keep | | `test_comparison.py:179` Integer samples agree even though the derivative at zero differs. |
+| `test_comparison.py::test_signed_amplitude_scale` | keep | | `test_comparison.py:206` Symmetric points give scale −3 with a remaining constant bias. |
+| `test_comparison.py::test_perturbed_cycle_calibration` | keep | | `test_comparison.py:217` A cosine has variance one half over a period. |
+| `test_comparison.py::test_transport_projection_and_cycle_mean` | keep | | `test_comparison.py:231` The projected drift agrees with the measured velocity defect. |
+| `test_comparison.py::test_optional_flow_under_jit` | keep | | `test_comparison.py:258` Linear motion checks signed dynamic lags without a latent map. |
+| `test_comparison.py::test_phase_only_capabilities` | keep | | `test_comparison.py:279` An unknown domain stays unknown and a missing map cannot supply latent predictions. |
 | `test_experiment.py::test_validation_split_follows_the_mixed_sampler` | keep | | `test_experiment.py:173` The sampler configuration fixes the split used in the logged buckets. |
 | `test_experiment.py::test_from_config_then_manual_training_loop_reopens_with_load_run` | keep | | `test_experiment.py:211` Restoring the hand-driven loop reproduces its final step. |
 | `test_experiment.py::test_hand_built_model_reopens_through_a_template` | keep | | `test_experiment.py:235` A bare directory resolves a custom winner without a run config. |
@@ -230,7 +231,7 @@ Paths are relative to `tests/`.
 | `test_experiment.py::test_resume_preserves_monitor_events_and_updates` | keep | | `test_experiment.py:343` An uninterrupted control checks the resumed state and prior reference. |
 | `test_plotting.py::test_supplied_phase_calibration` | keep | | `test_plotting.py:599` An imposed eighth turn fixes both the isochron gap and squared grid error. |
 | `test_replay.py::test_reference_identity` | keep | | `test_replay.py:15` Quarter-turn labels and a stale grid check reference isolation. |
-| `test_replay.py::test_reference_conventions_and_system` | keep | | `test_replay.py:32` Incompatible units and orbit lengths cannot silently change the score and disabled monitors make no calls. |
+| `test_replay.py::test_reference_conventions_and_system` | keep | | `test_replay.py:35` Incompatible units and orbit lengths cannot silently change the score and disabled monitors make no calls. |
 | `test_training.py::test_trainer_stops_on_exhausted_loader_and_evaluates_on_schedule` | keep | | `test_training.py:289` Seven batches impose evaluation steps 3, 6 and 7. |
 | `test_training.py::test_evaluation_on_exact_models_is_exact` | keep | | `test_training.py:352` Exact charts and a shifted frequency distinguish numerical error from mismatch. |
 | `test_training.py::test_non_finite_validation_metric_stops_the_run_before_checkpointing` | keep | | `test_training.py:383` A rejected loss protects the previous good state while empty buckets remain legal. |
@@ -302,13 +303,13 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/analysis/comparison/prediction.py` — isolate later-time errors from reconstruction | | |
 | `src/deep_isochron/analysis/domains.py` — map independent points and combine weighted reductions with their actual support | | |
 | `src/deep_isochron/training/losses.py` — use subsequent predictions in the observation objective | | |
-| `tests/test_comparison.py` — check analytic calibrations, signed scales, flow routes and projected residuals | | |
+| `tests/test_comparison.py` — check calibrations, signed scales, flow routes and missing capabilities | | |
 | `tests/test_training.py` — check finite losses, probe errors, independent updates and durable winners | | |
 | `scripts/checks/check_changes.py` — recognize agent authors and trailers while preserving human review rows | | |
 | `docs/design/phase-comparison.md` — document ambiguity, orientation and masks in the public API | | |
 | `docs/design/conjugacy-residuals.md` — document signed residuals, optional quantities and integration routes | | |
 | `src/deep_isochron/analysis/__init__.py` — expose alignment and deformation without loading training | | |
-| `src/deep_isochron/analysis/comparison/phase.py` — compute shortest arcs, coverage, connected lifts and crossing positions | | |
+| `src/deep_isochron/analysis/comparison/phase.py` — compute shortest arcs, coverage and connected lifts while preserving unknown domains | | |
 | `src/deep_isochron/analysis/model.py` — fit a shared phase calibration and report local deformation | | |
 | `docs/experiments/2026-12-15-equilibrium-ablation.md` — record verified reference values without claiming experimental outcomes | | |
 | `docs/verification.md` — report numerical oracles, refinement and fresh-process replay | | |
@@ -321,19 +322,19 @@ replication remain future work. Joon reviews the implementation and merges.
 | `configs/train.yaml` — configure two winners and optional independent reference monitoring | | |
 | `src/deep_isochron/experiment/__init__.py` — export reference construction, persistence and validation assembly | | |
 | `src/deep_isochron/experiment/data.py` — keep validation observations independent of reference generation | | |
-| `src/deep_isochron/experiment/references.py` — identify analytic and numerical inputs and verify archived fields | | |
+| `src/deep_isochron/experiment/references.py` — store separate domain and convergence evidence in verified reference archives | | |
 | `src/deep_isochron/experiment/run.py` — validate resumes, preserve prior settings and resolve named winners | | |
-| `src/deep_isochron/experiment/validation.py` — assemble optional monitors and log their inputs with each event | | |
+| `src/deep_isochron/experiment/validation.py` — log reference evidence and resolved settings for each optional monitor | | |
 | `src/deep_isochron/training/__init__.py` — replace the combined evaluator export with validation | | |
 | `src/deep_isochron/training/validation.py` — separate required observation losses and optional diagnostics | | |
 | `scripts/diagnostics/find_nan.py` — adapt the nonfinite diagnostic to separate mappings | | |
 | `src/deep_isochron/training/trainer.py` — check training and required losses and submit every eligible state once | | |
 | `tests/test_baseline.py` — score the learned chart through the split validation interface | | |
 | `tests/test_experiment.py` — verify unchanged runs on rejection, custom template restoration and stream continuity | | |
-| `tests/test_replay.py` — check conventions, disabled references and cross-system warnings | | |
+| `tests/test_replay.py` — check archived masks, disabled references and cross-system warnings | | |
 | `justfile` — exercise periodic saves alongside observation winners in smoke training | | |
 | `src/deep_isochron/training/checkpoint.py` — persist criteria and retain the union of snapshots, winners and latest state | | |
-| `scripts/evaluation_replay.py` — train matching controls and replay analytic and numerical grids | | |
+| `scripts/evaluation_replay.py` — train matching controls and replay grids with the original masks | | |
 | `docs/design/observation-measures.md` — distinguish start-time buckets from the mixed sampling boundary | | |
 | `prototype.ipynb` — use the new validation callable | | |
 | `src/deep_isochron/analysis/comparison/amplitude.py` — fit one signed amplitude scale without translation | | |
@@ -341,7 +342,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `docs/decisions/0011-experiment-layer.md` — specify reference identity and resume restrictions | | |
 | `docs/decisions/0012-analysis-layout.md` — place array comparisons and model adapters in analysis | | |
 | `docs/decisions/0021-scientific-evaluation.md` — adopt the scientific evaluation decision and retain its history | | |
-| `docs/guides/evaluation.md` — show executable training, replay, refinement and continuation | | |
+| `docs/guides/evaluation.md` — show training, replay, refinement and continuation on a separate copy | | |
 | `docs/guides/experiments.md` — update experiment creation and checkpoint restoration examples | | |
 | `tests/test_check_changes.py` — distinguish agent commits from human review commits in a fresh repository | | |
 | `tests/test_plotting.py` — verify that plotting and grid scoring preserve an imposed eighth-turn bias | | |
