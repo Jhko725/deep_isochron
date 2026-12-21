@@ -1,5 +1,6 @@
 """Bind a fixed scientific monitor to a validation schedule."""
 
+import json
 import warnings
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from omegaconf import DictConfig, OmegaConf
 from ..analysis import fit_phase_alignment
 from ..analysis.comparison import compare_phase
 from ..analysis.domains import map_points
+from ..training import Logger
 from ..training.validation import Validation
 from .references import (
     compute_reference,
@@ -96,3 +98,24 @@ def build_validation(
         conditioning=cfg.conditioning,
         monitor=monitor if cfg.phase.enabled else None,
     )
+
+
+class EvaluationLog(Logger):
+    """Record the resolved comparison settings and scores at each validation."""
+
+    def __init__(self, directory: Path, metadata: dict) -> None:
+        self.path = directory / "evaluation.jsonl"
+        self.settings = metadata["config"]["validation"]
+        self.reference = metadata.get("reference")
+
+    def log(self, metrics, step: int) -> None:
+        """Keep replay evidence independent of logger thinning."""
+        if "val/mse" in metrics:
+            event = dict(
+                step=step,
+                validation=self.settings,
+                reference=self.reference,
+                metrics={k: float(v) for k, v in metrics.items()},
+            )
+            with self.path.open("a") as stream:
+                stream.write(json.dumps(event) + "\n")

@@ -57,7 +57,7 @@ TINY_RUN = [
     "num_steps=3",
     "eval_every=2",
     "log_every=1",
-    "checkpoint.every=2",
+    "checkpoint.save_every=2",
 ]
 
 
@@ -222,7 +222,7 @@ def test_from_config_then_manual_training_loop_reopens_with_load_run(
         exp.loaders.train,
         num_steps=3,
         logger=logger,
-        checkpointer=exp.run.checkpointer(save_every=1, metric="val/mse"),
+        checkpointer=exp.run.checkpointer(save_every=1),
         evaluate=exp.evaluator,
         eval_every=2,
     )
@@ -244,7 +244,7 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
         build_model(cfg.model, jax.random.key(7)), key=jax.random.key(8)
     )
     ckpt_dir = tmp_path / "bare-ckpt"
-    with OrbaxCheckpointer(ckpt_dir, save_every=1, metric="val/mse") as ckpt:
+    with OrbaxCheckpointer(ckpt_dir, save_every=1) as ckpt:
         state = trainer.train(
             state0,
             exp.loaders.train,
@@ -264,22 +264,22 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
 def test_run_create_refuses_an_existing_run_and_resume_is_explicit(data_dir, tmp_path):
     """`Experiment.from_config` raises `FileExistsError` on an existing run directory;
     ``resume=True`` continues it in place to step 5 and records the changed
-    `num_steps` and learning rate; ``resume=True`` with ``cfg.resume`` is rejected."""
+    `num_steps` and logging. ``resume=True`` with ``cfg.resume`` is rejected."""
     cfg = tiny(data_dir)
     run_dir = tmp_path / "run"
     (run_dir / ".hydra").mkdir(parents=True)  # Hydra makes the directory first: fine
     train(cfg, run_dir)
     with pytest.raises(FileExistsError, match="resume"):
         Experiment.from_config(cfg, run_dir)
-    # continuing in place: more steps, a changed learning rate, both on record
-    cfg_more = tiny(data_dir, "num_steps=5", "optimizer.learning_rate=2e-3")
+    # continuing in place: more steps, a changed logging interval, both on record
+    cfg_more = tiny(data_dir, "num_steps=5", "log_every=2")
     state = train(cfg_more, run_dir, resume=True)
     assert int(state.step) == 5
     run = Run.open(run_dir)
     assert run.cfg.num_steps == 5
     changes = run.metadata["resumed"]["config_changes"]
     assert changes["num_steps"] == [3, 5]
-    assert changes["optimizer.learning_rate"][1] == 2e-3
+    assert changes["log_every"][1] == 2
     assert run.metadata["resumed"]["from_step"] == 3
     assert len(run.metadata["resumed"]["history"]) == 1
     # resume=True and cfg.resume together is a contradiction
@@ -289,20 +289,17 @@ def test_run_create_refuses_an_existing_run_and_resume_is_explicit(data_dir, tmp
         )
 
 
-def test_warm_start_from_another_run_is_recorded(data_dir, tmp_path):
-    """A run with ``resume=<other run>`` warm-starts from that run's step 3 and records
-    the source run and step under ``metadata["resumed_from"]``."""
-    cfg = tiny(data_dir)
-    train(cfg, tmp_path / "first")
-    state = train(
-        tiny(data_dir, f"resume={tmp_path / 'first'}", "num_steps=5"),
-        tmp_path / "second",
-    )
-    assert int(state.step) == 5
-    meta = Run.open(tmp_path / "second").metadata
-    assert meta["resumed_from"]["step"] == 3 and meta["resumed_from"]["run"].endswith(
-        "first"
-    )
+@pytest.mark.protects("changing selection history would invalidate retained winners")
+def test_criteria_fixed_on_resume(data_dir, tmp_path):
+    """A rejected resume leaves the run unchanged and reopenable."""
+    directory = tmp_path / "first"
+    train(tiny(data_dir), directory)
+    before = (directory / "metadata.json").read_bytes()
+    cfg = tiny(data_dir, "num_steps=5", "checkpoint.criteria.mean.enabled=false")
+    with pytest.raises(ValueError, match="criteria"):
+        train(cfg, directory, resume=True)
+    assert (directory / "metadata.json").read_bytes() == before
+    assert int(load_run(directory)[1].step) == 3
 
 
 def test_load_or_generate_source_generates_once(tmp_path):
@@ -337,3 +334,47 @@ def test_build_logger_takes_an_existing_wandb_run(data_dir, tmp_path):
         logger.log({"loss": 0.7}, 1)  # thinned by wandb.every = 50
         logger.log({"loss": 0.5}, 50)
     assert [s for s, _ in fake.logged] == [0, 50] and "epoch" in fake.logged[0][1]
+
+
+def test_resume_preserves_monitor_events_and_updates(data_dir, tmp_path):
+    """Changing grid and snapshot cadence keeps earlier replay inputs and updates."""
+    import json
+
+    import equinox as eqx
+    import numpy as np
+    from deep_isochron.experiment import load_reference
+    from deep_isochron.experiment.validation import phase_monitor
+
+    directory = tmp_path / "continued"
+    cfg = tiny(data_dir, "validation.phase.enabled=true", "validation.phase.size=4")
+    train(cfg, directory)
+    extended = tiny(
+        data_dir,
+        "validation.phase.enabled=true",
+        "validation.phase.size=6",
+        "checkpoint.save_every=1",
+        "num_steps=5",
+    )
+    continued = train(extended, directory, resume=True)
+    control = train(
+        tiny(data_dir, "num_steps=5", "checkpoint.save_every=null"),
+        tmp_path / "control",
+    )
+    assert eqx.tree_equal(
+        jax.tree.leaves(eqx.filter(continued, eqx.is_array)),
+        jax.tree.leaves(eqx.filter(control, eqx.is_array)),
+    )
+    events = [
+        json.loads(line)
+        for line in (directory / "evaluation.jsonl").read_text().splitlines()
+    ]
+    assert events[0]["reference"] != events[-1]["reference"]
+    first = events[0]
+    ref = load_reference(directory / "references" / (first["reference"] + ".npz"))
+    _, state = load_run(directory, step=first["step"])
+    scores = phase_monitor(state.model, ref, first["validation"]["phase"])
+    np.testing.assert_allclose(scores["phase/mse"], first["metrics"]["phase/mse"])
+    _, winner = load_run(directory, best="mean")
+    assert (
+        int(winner.step) == min(events, key=lambda e: e["metrics"]["val/mse"])["step"]
+    )

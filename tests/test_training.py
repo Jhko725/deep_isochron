@@ -549,7 +549,9 @@ def test_orbax_checkpointer_round_trip(tmp_path):
     `KeyError`."""
     sw = ThresholdSwitch((1.0,), (5.0,), {"mse": 1e-3})
     trainer = Trainer(optax.adam(0.05), LinearLoss(), sw)
-    ck = OrbaxCheckpointer(tmp_path / "ckpt", save_every=5, metric="val/mse")
+    ck = OrbaxCheckpointer(
+        tmp_path / "ckpt", save_every=5, criteria={"mean": ("val/mse", "min")}
+    )
     val = iter([3.0, 1.0, 2.0, 2.5])  # best at the second save
 
     def evaluate(model):
@@ -564,7 +566,7 @@ def test_orbax_checkpointer_round_trip(tmp_path):
         evaluate=evaluate,
         eval_every=5,
     )
-    assert ck.steps == [10, 20]  # best (10) and latest (20)
+    assert ck.steps == [5, 10, 15, 20]  # best (10) and latest (20)
     template = trainer.init(linear_model(jax.random.key(9)), key=jax.random.key(9))
     restored = ck.restore(template)  # latest
     assert int(restored.step) == 20
@@ -587,7 +589,9 @@ def test_final_step_is_checkpointed_regardless_of_the_save_policy(tmp_path):
     ``restore()`` (latest) returns. A run whose last step the loop already saved is not
     saved twice."""
     trainer = Trainer(optax.adam(0.05), LinearLoss())
-    ck = OrbaxCheckpointer(tmp_path / "a", save_every=2, metric="val/mse")
+    ck = OrbaxCheckpointer(
+        tmp_path / "a", save_every=2, criteria={"mean": ("val/mse", "min")}
+    )
     evaluate = lambda model: ({"val/mse": jnp.asarray(1.0)}, {})
     trainer.train(
         linear_model(),
@@ -600,11 +604,11 @@ def test_final_step_is_checkpointed_regardless_of_the_save_policy(tmp_path):
     template = trainer.init(linear_model(), key=jax.random.key(1))
     assert int(ck.restore(template).step) == 3
     ck.close()
-    ck2 = OrbaxCheckpointer(tmp_path / "b", save_every=2, metric=None)
+    ck2 = OrbaxCheckpointer(tmp_path / "b", save_every=2, criteria={})
     trainer.train(
         linear_model(), linear_batches(4), key=jax.random.key(0), checkpointer=ck2
     )
-    assert ck2.steps == [4]  # no evaluate: the final step only
+    assert ck2.steps == [2, 4]
     ck2.close()
 
 
@@ -662,3 +666,31 @@ def test_bad_parameters_stop_before_saving() -> None:
     trainer = Trainer(optax.sgd(float("nan")), LinearLoss())
     with pytest.raises(FloatingPointError, match="step 1"):
         trainer.train(linear_model(), linear_batches(1), key=jax.random.key(0))
+
+
+@pytest.mark.parametrize("names", [("mean", "final"), ("mean",), ("final",), ()])
+def test_retention_union_after_reopen(tmp_path, names) -> None:
+    """The first shared winner survives a tie as the other criterion improves."""
+    criteria = {k: (k, "min") for k in names}
+    trainer = Trainer(optax.adam(0.05), LinearLoss())
+    template = trainer.init(linear_model(), key=jax.random.key(0))
+    import copy
+
+    def state(step):
+        """Give each state a distinct, verifiable step."""
+        return copy.replace(template, step=jnp.asarray(step))
+
+    with OrbaxCheckpointer(tmp_path / "run", criteria=criteria, save_every=3) as ck:
+        ck.save(2, state(2), {"mean": 1.0, "final": 1.0})
+        ck.save(3, state(3), {})
+        ck.save(4, state(4), {"mean": 2.0, "final": 0.5})
+    with OrbaxCheckpointer(tmp_path / "run", criteria=criteria) as ck:
+        ck.save(6, state(6), {"mean": 1.0, "final": 2.0})
+    expected = {k: {"mean": 2, "final": 4}[k] for k in names}
+    with OrbaxCheckpointer(tmp_path / "run", criteria=criteria) as ck:
+        assert ck.winners == expected
+        assert set(ck.steps) == {3, 6, *expected.values()}
+        for name, step in expected.items():
+            assert int(ck.restore(template, best=name).step) == step
+        assert int(ck.restore(template, 3).step) == 3
+        assert int(ck.restore(template).step) == 6

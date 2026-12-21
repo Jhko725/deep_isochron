@@ -72,7 +72,7 @@ smoke:
     uv run python scripts/train.py \
         data.n_trajectories=16 data.time.n=81 data.time.t1=16.0 data.out_dir=ci-data \
         model.inn.blocks=2 windows.length=20 windows.batch=32 validation.fraction=0.25 \
-        validation.batch=16 num_steps=20 eval_every=10 log_every=5 checkpoint.every=10 \
+        validation.batch=16 num_steps=20 eval_every=10 log_every=5 checkpoint.save_every=10 \
         hydra.run.dir=ci-run
     uv run python -c "from deep_isochron.experiment import load_run; cfg, state = load_run('ci-run'); assert int(state.step) == 20, int(state.step); print('reopened run at step', int(state.step))"
 

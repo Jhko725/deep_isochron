@@ -51,7 +51,7 @@ def nonfinite_leaves(tree) -> list[str]:
 
 def available_steps(run_dir: Path) -> list[int]:
     """The checkpointed steps of the run in `run_dir`."""
-    ckpt = OrbaxCheckpointer(Run.open(run_dir).checkpoint_dir, metric=None)
+    ckpt = OrbaxCheckpointer(Run.open(run_dir).checkpoint_dir)
     try:
         return ckpt.steps
     finally:

@@ -47,14 +47,15 @@ validation:
   stride: null     # validation_windows stride; null = non-overlapping
   t_split: null    # time: val/mse_early for windows starting before it, val/mse_late after;
                    # null = ts[windows.sampling.split_idx] when sampling is mixed, else no split
-                   # (docs/design/validation-split.md); select on it with checkpoint.metric
+                   # (docs/design/validation-split.md)
 
 eval_every: 500
 log_every: 50
 checkpoint:
-  every: 500
-  metric: val/mse
-  keep_best: 1
+  save_every: null
+  criteria:
+    mean: {enabled: true, loss: val/mse, direction: min}
+    final: {enabled: true, loss: val/final_mse, direction: min}
 
 resume: null       # a run directory: restore its latest checkpoint and continue the stream
 

@@ -14,12 +14,8 @@ notebook can instead call ``trainer.train`` itself. ``train(cfg, run_dir)`` is w
 the stored config and restores a checkpoint, or restores into a template the caller
 built, for a model that never had a config.
 
-There are two ways to continue training, both explicit. ``cfg.resume = <other run
-dir>`` warm-starts a new run from that run's latest checkpoint, in a new directory with
-the same data stream from ``state.step``. ``Experiment.from_config(cfg, run_dir,
-resume=True)`` continues this run in place: ``config.yaml`` is rewritten to ``cfg`` and
-the differences from the stored config are recorded in ``metadata.json``, so a changed
-learning rate or a raised ``num_steps`` is on record. The order of operations matters
+A resume continues the same data stream and selection history. Initialization
+from a different experiment is deferred. The order of operations matters
 for JAX: ``configure_jax`` sets ``x64`` and the default device before the first array
 exists. ADR-0011 §6 has the decisions.
 """
@@ -39,6 +35,7 @@ from ..model import AbstractPhaseAmplitudeModel
 from ..training import (
     Checkpointer,
     Logger,
+    MultiLogger,
     OrbaxCheckpointer,
     Trainer,
     TrainerState,
@@ -50,7 +47,7 @@ from .logging import build_logger
 from .model import build_model
 from .references import save_reference
 from .training import build_trainer, resolved
-from .validation import build_validation, prepare_reference
+from .validation import build_validation, EvaluationLog, prepare_reference
 
 
 def configure_jax(cfg: DictConfig) -> jax.Device:
@@ -63,11 +60,42 @@ def configure_jax(cfg: DictConfig) -> jax.Device:
 
 
 # ------------------------------------------------------------------ the directory --
-class _Default:
-    """The sentinel for a `Run.checkpointer` metric not given, meaning the config's."""
+def _criteria(cfg: DictConfig) -> dict[str, tuple[str, str]]:
+    """Resolve retention independently for each observation loss."""
+    return {
+        name: (item.loss, item.direction)
+        for name, item in cfg.checkpoint.criteria.items()
+        if item.enabled
+    }
 
 
-_DEFAULT = _Default()
+def _validate_policy(cfg: DictConfig) -> None:
+    """Validate names and directions before any run files change."""
+    for name, (loss, direction) in _criteria(cfg).items():
+        if (
+            not name
+            or loss not in ("val/mse", "val/final_mse")
+            or direction not in ("min", "max")
+        ):
+            raise ValueError(f"Invalid observation criterion {name}")
+    if cfg.checkpoint.save_every is not None and cfg.checkpoint.save_every < 1:
+        raise ValueError("save_every must be positive")
+
+
+def _check_resume(changes: dict, cfg: DictConfig, step: int) -> None:
+    """Only run duration, reporting and scientific monitors may change."""
+    allowed = {
+        "num_steps",
+        "log_every",
+        "checkpoint.save_every",
+        "validation.conditioning",
+        "resume",
+    }
+    for key in changes:
+        if key not in allowed and not key.startswith(("validation.phase.", "wandb.")):
+            raise ValueError(f"{key} requires a separate run")
+    if cfg.num_steps <= step or cfg.num_steps < changes.get("num_steps", [0])[0]:
+        raise ValueError("Extend num_steps beyond the last checkpoint")
 
 
 @dataclass(frozen=True)
@@ -148,13 +176,23 @@ class Run:
         if step is None:
             raise FileNotFoundError(f"no checkpoint to resume under {previous.dir}")
         changes = _config_changes(resolved(previous.cfg), resolved(cfg))
+        _check_resume(changes, cfg, step)
+        if previous.metadata.get("dataset") != metadata.get("dataset"):
+            raise ValueError("Changed dataset requires a separate run")
         meta = {
             **dict(metadata),
             "resumed": {
                 "from_step": step,
                 "config_changes": changes,
                 "history": [*previous.metadata.get("resumed", {}).get("history", [])]
-                + [{"from_step": step, "config_changes": changes}],
+                + [
+                    {
+                        "from_step": step,
+                        "config_changes": changes,
+                        "config": resolved(previous.cfg),
+                        "reference": previous.metadata.get("reference"),
+                    }
+                ],
             },
         }
         run = cls(previous.dir, cfg, meta)
@@ -183,7 +221,7 @@ class Run:
         if (d / cls.CONFIG_FILE).exists():
             cfg = OmegaConf.load(d / cls.CONFIG_FILE)
         else:
-            ckpt = OrbaxCheckpointer(d / cls.CHECKPOINT_DIR, metric=None)
+            ckpt = OrbaxCheckpointer(d / cls.CHECKPOINT_DIR)
             try:
                 stored = ckpt.custom_metadata
             finally:
@@ -207,22 +245,14 @@ class Run:
             json.dumps(self.metadata, indent=2, default=str)
         )
 
-    def checkpointer(
-        self,
-        *,
-        save_every: int | None = None,
-        metric: str | None | _Default = _DEFAULT,
-        keep_best: int | None = None,
-    ) -> OrbaxCheckpointer:
-        """An ``OrbaxCheckpointer`` in ``checkpoints/`` carrying this run's metadata.
-        The policy defaults to ``cfg.checkpoint``; pass ``metric=None`` explicitly to
-        select no best checkpoint."""
-        c = self.cfg.checkpoint
+    def checkpointer(self, *, save_every: int | None = None) -> OrbaxCheckpointer:
+        """Use fixed criteria with an optional snapshot interval."""
         return OrbaxCheckpointer(
             self.checkpoint_dir,
-            save_every=c.every if save_every is None else save_every,
-            metric=c.metric if isinstance(metric, _Default) else metric,
-            keep_best=c.keep_best if keep_best is None else keep_best,
+            criteria=_criteria(self.cfg),
+            save_every=self.cfg.checkpoint.save_every
+            if save_every is None
+            else save_every,
             custom_metadata=self.metadata,
         )
 
@@ -230,18 +260,24 @@ class Run:
         """The most recent checkpointed step, or ``None`` if there is none yet."""
         if not self.checkpoint_dir.exists():
             return None
-        ckpt = OrbaxCheckpointer(self.checkpoint_dir, metric=None)
+        ckpt = OrbaxCheckpointer(self.checkpoint_dir)
         try:
             return ckpt.latest_step
         finally:
             ckpt.close()
 
-    def restore(self, template: TrainerState, step: int | None = None) -> TrainerState:
+    def restore(
+        self,
+        template: TrainerState,
+        step: int | None = None,
+        *,
+        best: str | None = None,
+    ) -> TrainerState:
         """The checkpointed state at `step`, the latest when ``None``, in the
         structure of `template`."""
-        ckpt = OrbaxCheckpointer(self.checkpoint_dir, metric=None)
+        ckpt = self.checkpointer()
         try:
-            return ckpt.restore(template, step)
+            return ckpt.restore(template, step, best=best)
         finally:
             ckpt.close()
 
@@ -346,7 +382,10 @@ class Experiment:
                 self.loaders.train,
                 # the loader covers whole epochs (>= num_steps batches); run num_steps
                 num_steps=cfg.num_steps - self.start_step,
-                logger=logger,
+                logger=MultiLogger(
+                    logger, EvaluationLog(self.run.dir, self.run.metadata)
+                ),
+                required_losses=("val/mse", "val/final_mse"),
                 checkpointer=checkpointer,
                 evaluate=self.evaluator,
                 eval_every=cfg.eval_every,
@@ -361,7 +400,7 @@ class Experiment:
     ) -> Experiment:
         """Build a run's objects from its config, creating the run directory, or with
         `resume` continuing the run already there from its latest checkpoint;
-        ``cfg.resume``, another run's directory, warm-starts a new run from that run's
+        ``cfg.resume`` also continues the named directory from its
         latest checkpoint instead.
 
         **Raises:**
@@ -372,6 +411,7 @@ class Experiment:
         run_dir = Path(run_dir)
         device = configure_jax(cfg)
         config = resolved(cfg)
+        _validate_policy(cfg)
         source = build_source(cfg.data)
         trainer = build_trainer(cfg)
         reference = prepare_reference(cfg)
@@ -386,25 +426,13 @@ class Experiment:
             "git": dict(zip(("sha", "dirty"), git_state())),
         }
 
-        if resume:
-            if cfg.resume:
-                raise ValueError(
-                    "resume=True continues run_dir; cfg.resume names another run; "
-                    "not both."
-                )
-            run = Run.from_config(cfg, run_dir, metadata, resume=True)
-            state = run.restore(_template(cfg, trainer))
-        elif cfg.resume:
-            previous = Run.open(cfg.resume)
-            step = previous.latest_step()
-            if step is None:
-                raise FileNotFoundError(f"no checkpoint to resume under {previous.dir}")
-            metadata["resumed_from"] = {"run": str(previous.dir), "step": step}
-            run = Run.from_config(cfg, run_dir, metadata)
-            state = previous.restore(_template(cfg, trainer), step)
-        else:
-            run = Run.from_config(cfg, run_dir, metadata)
-            state = _template(cfg, trainer)
+        if resume and cfg.resume:
+            raise ValueError("Specify resume=True or cfg.resume, not both")
+        continuing = resume or bool(cfg.resume)
+        run = Run.from_config(cfg, cfg.resume or run_dir, metadata, resume=continuing)
+        state = _template(cfg, trainer)
+        if continuing:
+            state = run.restore(state)
         start_step = int(state.step)
 
         loaders = Loaders.from_config(cfg, source, device, start_step=start_step)
@@ -459,6 +487,7 @@ def load_run(
     step: int | None = None,
     *,
     template: TrainerState | None = None,
+    best: str | None = None,
 ) -> tuple[DictConfig | None, TrainerState]:
     """``(cfg, state)`` of a run directory at `step`, the latest when ``None``.
 
@@ -472,7 +501,9 @@ def load_run(
     if template is None:
         run = Run.open(run_dir)
         configure_jax(run.cfg)
-        return run.cfg, run.restore(_template(run.cfg, build_trainer(run.cfg)), step)
+        return run.cfg, run.restore(
+            _template(run.cfg, build_trainer(run.cfg)), step, best=best
+        )
     cfg = None
     ckpt_dir = run_dir / Run.CHECKPOINT_DIR
     if Run.exists(run_dir):
@@ -482,9 +513,9 @@ def load_run(
             cfg = None
     if not ckpt_dir.exists():
         ckpt_dir = run_dir  # a bare OrbaxCheckpointer directory
-    ckpt = OrbaxCheckpointer(ckpt_dir, metric=None)
+    ckpt = OrbaxCheckpointer(ckpt_dir)
     try:
-        return cfg, ckpt.restore(template, step)
+        return cfg, ckpt.restore(template, step, best=best)
     finally:
         ckpt.close()
 
@@ -494,8 +525,9 @@ def load_model(
     step: int | None = None,
     *,
     template: TrainerState | None = None,
+    best: str | None = None,
 ) -> AbstractPhaseAmplitudeModel:
     """The trained model of a run directory at `step`, the latest when ``None``; the
     arguments are those of `load_run`."""
-    _, state = load_run(run_dir, step, template=template)
+    _, state = load_run(run_dir, step, template=template, best=best)
     return state.model

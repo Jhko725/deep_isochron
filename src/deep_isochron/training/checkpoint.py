@@ -1,18 +1,7 @@
-"""Checkpointing of the whole ``TrainerState`` with Orbax (roadmap C4, ADR-0009).
-
-``OrbaxCheckpointer`` saves the array leaves of a ``TrainerState`` (model, optimizer
-state, step, key, schedule state) so a run can resume, and restores them into a
-template state with ``eqx.combine``. Which steps are saved is Orbax's
-``save_decision_policy``, every ``save_every`` steps by default, and which are kept is
-its ``preservation_policy``, the best by ``metric`` plus the latest. The directory and
-the ``custom_metadata`` are the caller's, since the experiment layer owns run
-directories (ADR-0011); nothing here invents paths or metadata. ``NullCheckpointer``
-is for tests and notebooks.
-"""
-
-from __future__ import annotations
+"""Durable observation winners, snapshots and latest resumable state."""
 
 import abc
+import math
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast, TypeVar
@@ -33,6 +22,8 @@ class Checkpointer(abc.ABC):
     checkpointer is a context manager whose exit calls `close`, a no-op unless
     overridden, also when the loop raised.
     """
+
+    save_every: int | None = None
 
     @abc.abstractmethod
     def save(
@@ -80,58 +71,72 @@ class NullCheckpointer(Checkpointer):
         return False
 
 
+DEFAULT_CRITERIA = {"mean": ("val/mse", "min"), "final": ("val/final_mse", "min")}
+
+
+class Retention:
+    """Preserve the union of latest, snapshots and strict observation winners."""
+
+    def __init__(self, criteria: Mapping[str, tuple[str, str]]) -> None:
+        self.criteria = dict(criteria)
+        for name, (key, direction) in criteria.items():
+            if not name or not key or direction not in ("min", "max"):
+                raise ValueError(f"Invalid criterion {name}: {key} {direction}")
+
+    def winners(self, checkpoints) -> dict[str, int]:
+        """Break ties by increasing step even after reopening the directory."""
+        winners = {}
+        for name, (key, direction) in self.criteria.items():
+            sign = 1 if direction == "min" else -1
+            candidates = [
+                (sign * c.metrics[key], c.step)
+                for c in checkpoints
+                if c.metrics and key in c.metrics
+            ]
+            if candidates:
+                winners[name] = min(candidates)[1]
+        return winners
+
+    def should_preserve(self, checkpoints, *, context) -> list[bool]:
+        """Orbax calls this after each save, including on resumed runs."""
+        keep = set(self.winners(checkpoints).values())
+        if checkpoints:
+            keep.add(max(c.step for c in checkpoints))
+        return [
+            c.step in keep or bool((c.metrics or {}).get("_snapshot"))
+            for c in checkpoints
+        ]
+
+
 class OrbaxCheckpointer(Checkpointer):
-    """A checkpointer writing the array leaves of a state to `directory` with Orbax.
-
-    **Arguments:**
-
-    - `directory`: Where the checkpoints go; made absolute, as Orbax requires.
-    - `save_every`: The save policy: a checkpoint every this many offered steps.
-    - `metric`: The key of `metrics` the best checkpoint is chosen by, smaller being
-        better unless `maximize`; ``None`` keeps only the latest.
-    - `maximize`: Whether larger is better for `metric`.
-    - `keep_best`: How many best checkpoints to keep, besides the latest.
-    - `custom_metadata`: Recorded with the directory, such as the run's resolved
-        config; read back by `custom_metadata`.
-    """
+    """Persist resumable states with named criteria and independent snapshots."""
 
     def __init__(
         self,
         directory: str | Path,
         *,
-        save_every: int = 1,
-        metric: str | None = "val/mse",
-        maximize: bool = False,
-        keep_best: int = 1,
+        save_every: int | None = None,
+        criteria: Mapping[str, tuple[str, str]] = DEFAULT_CRITERIA,
         custom_metadata: Mapping[str, Any] | None = None,
     ) -> None:
-        policies: list[Any] = [ocp.training.preservation_policies.LatestN(1)]
-        if metric is not None:
-            policies.append(
-                ocp.training.preservation_policies.BestN(
-                    # BestN keeps the *last* n of the sorted metrics, so ascending
-                    # order (reverse=False) keeps the largest; invert for minimization
-                    get_metric_fn=lambda m: m[metric],
-                    reverse=not maximize,
-                    n=keep_best,
-                )
-            )
-        self.directory = Path(directory).resolve()  # orbax wants absolute paths
-        self.metric = metric
+        if save_every is not None and save_every < 1:
+            raise ValueError("save_every must be positive")
+        self.directory = Path(directory).resolve()
+        self.save_every = save_every
+        self.policy = Retention(criteria)
         self._ckptr = ocp.training.Checkpointer(
             str(self.directory),
-            # orbax's own policies do not satisfy its protocols as typed (their
-            # ``should_save``/``should_preserve`` signatures differ); type-level casts.
-            save_decision_policy=cast(
-                ocp.training.save_decision_policies.SaveDecisionPolicy,
-                ocp.training.save_decision_policies.FixedIntervalPolicy(save_every),
-            ),
             preservation_policy=cast(
-                ocp.training.preservation_policies.PreservationPolicy,
-                ocp.training.preservation_policies.AnyPreservationPolicy(policies),
+                ocp.training.preservation_policies.PreservationPolicy, self.policy
             ),
             custom_metadata=dict(custom_metadata) if custom_metadata else None,
         )
+
+    @property
+    def winners(self) -> dict[str, int]:
+        """Resolve retained steps directly from durable scores."""
+        self._ckptr.wait()
+        return self.policy.winners(self._ckptr.checkpoints)
 
     def save(
         self,
@@ -141,33 +146,31 @@ class OrbaxCheckpointer(Checkpointer):
         *,
         force: bool = False,
     ) -> bool:
-        """Offer `state` at `step`: written when `step` is a multiple of `save_every`,
-        Orbax's ``FixedIntervalPolicy``, or unconditionally with `force`. Which
-        checkpoints are kept afterwards is the preservation policy: the latest, plus
-        the best `keep_best` by `metric`.
-
-        **Returns:**
-
-        Whether a checkpoint was written.
-
-        **Raises:**
-
-        `KeyError` when `metrics` lacks `metric`."""
-        if self.metric is not None and self.metric not in metrics:
-            raise KeyError(
-                f"checkpoint metric {self.metric!r} missing from metrics "
-                f"{sorted(metrics)}"
-            )
-        arrays = eqx.filter(state, eqx.is_array)
-        json_metrics = cast(dict[str, Any], {k: float(v) for k, v in metrics.items()})
-        response = self._ckptr.save_async(
-            step, arrays, metrics=json_metrics, force=force
+        """Write every validation event, and snapshots without any stale scores."""
+        periodic = self.save_every is not None and step % self.save_every == 0
+        if not (metrics or periodic or force):
+            return False
+        if metrics:
+            for key, _ in self.policy.criteria.values():
+                if key not in metrics:
+                    raise KeyError(f"Missing observation loss {key}")
+        if not all(math.isfinite(v) for v in metrics.values()):
+            raise FloatingPointError("Nonfinite observation loss")
+        payload: dict[str, Any] = {**dict(metrics), "_snapshot": int(periodic)}
+        self._ckptr.save_async(
+            step, eqx.filter(state, eqx.is_array), metrics=payload, force=True
         )
-        return response is not None
+        self._ckptr.wait()
+        return True
 
-    def restore(self, template: S, step: int | None = None) -> S:
-        """The state at `step`, the latest when ``None``, with the static parts of
-        `template`."""
+    def restore(
+        self, template: S, step: int | None = None, *, best: str | None = None
+    ) -> S:
+        """Load the latest state, a retained step or a named observation winner."""
+        if best is not None:
+            if step is not None:
+                raise ValueError("Select either step or best")
+            step = self.winners[best]
         arrays, static = eqx.partition(template, eqx.is_array)
         abstract = jax.tree.map(
             lambda a: jax.ShapeDtypeStruct(
