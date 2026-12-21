@@ -158,11 +158,21 @@ class ClosedFormIntegration(AbstractFlowIntegration):
         Jitted as ``diffeqsolve`` is for the other integrations: run op by op, the
         root solve's ``fori_loop``s compiled their closure on every call."""
         del args, config
-        Theta0, Psi0 = normal_form.to_phase_amplitude(u0)
+        origin = jnp.all(u0 == 0)
+        safe = jnp.where(origin, jnp.array([1.0, 0.0]), u0)
+        Theta0, Psi0 = normal_form.to_phase_amplitude(safe)
         dt = ts - ts[0]
         Theta = Theta0 + dt / normal_form.period()
         Psi = Psi0 * jnp.exp(normal_form.floquet_exponent() * dt)
         ys = jax.vmap(normal_form.from_phase_amplitude)(jnp.stack((Theta, Psi), -1))
+        # At the fixed point the first variation is exp(t DG(0)) u0.
+        zero = jnp.asarray(0.0)
+        angle = dt * normal_form.angular_rate(zero)
+        tangent = jnp.stack((-u0[1], u0[0]))
+        linear = jnp.exp(dt * normal_form.log_growth_rate(zero))[:, None] * (
+            jnp.cos(angle)[:, None] * u0 + jnp.sin(angle)[:, None] * tangent
+        )
+        ys = jnp.where(origin, linear, ys)
         return dfx.Solution(
             t0=ts[0],
             t1=ts[-1],

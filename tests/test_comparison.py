@@ -1,16 +1,23 @@
 """Independent checks of evaluation on arrays and spatial domains."""
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 from deep_isochron.analysis import fit_phase_alignment
 from deep_isochron.analysis.comparison import (
+    compare_fields,
+    compare_flow,
     compare_phase,
+    compare_transport,
     phase_errors,
     phase_transect,
     prediction_errors,
     transect_crossings,
 )
 from deep_isochron.analysis.domains import map_points, reduce_region
+from deep_isochron.model import ConjugateLatentDynamics
+from deep_isochron.model.invertible import BiLipschitzLinear
+from deep_isochron.systems import HopfNormalForm
 from deep_isochron.training.losses import trajectory_mse
 
 
@@ -105,3 +112,91 @@ def test_deformation() -> None:
     np.testing.assert_allclose(result.determinant, [-6.0])
     np.testing.assert_allclose(result.condition, [1.5])
     np.testing.assert_allclose(result.latent_radius, [np.sqrt(13.0)])
+
+
+def test_hopf_routes() -> None:
+    """Positive and backward queries recover the unit circle and origin variation."""
+    nf = HopfNormalForm(a=1.0, w=2.0)
+    model = ConjugateLatentDynamics(
+        nf, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
+    )
+    t = jnp.array([0.2, 0.0, -0.1, 0.2])
+    x = jnp.array([[1.0, 0.0], [0.0, 0.0]])
+    ref = jnp.stack(
+        (jnp.stack((jnp.cos(2 * t), jnp.sin(2 * t)), axis=-1), jnp.zeros((4, 2)))
+    )
+    for route in ("closed_form", "latent", "physical"):
+        result = compare_flow(model, x, t, ref, route=route)
+        np.testing.assert_allclose(result.error, 0.0, atol=1e-6)
+        np.testing.assert_allclose(result.latent_residual, 0.0, atol=1e-6)
+        np.testing.assert_array_equal(result.times, [0.2, -0.1, 0.2])
+    jac = jax.jacfwd(lambda y: nf.flow_to(0.2, y))(x[1])
+    np.testing.assert_allclose(jac[:, 0], jnp.exp(0.2) * ref[0, 0])
+    field = compare_fields(model, nf, x)
+    np.testing.assert_allclose(field.residual, 0.0, atol=1e-12)
+    assert jnp.isnan(field.angle[1])
+    p = jnp.zeros(1)
+    rates = compare_transport(model, nf, x, fit_phase_alignment(p, p))
+    assert jnp.isnan(rates.phase_velocity[1])
+    np.testing.assert_allclose(rates.phase_velocity[0], 1 / jnp.pi)
+    np.testing.assert_allclose(rates.phase_residual[0], 0.0, atol=1e-12)
+
+
+def test_affine_field_and_small_time() -> None:
+    """An added latent drift has opposite signs in prediction and field error."""
+    from deep_isochron.analysis.comparison import FieldComparison, FlowComparison
+
+    x = jnp.array([1.0, 2.0])
+    a = jnp.diag(jnp.array([2.0, 3.0]))
+    v = jnp.array([0.4, -0.6])
+    f = jnp.array([1.0, 1.0])
+    g = a @ f + v
+    field = FieldComparison(x, f, jnp.linalg.solve(a, g), a @ f, g)
+    np.testing.assert_allclose(field.residual, [-0.2, 0.2])
+    np.testing.assert_allclose(field.latent_residual, -v)
+    np.testing.assert_allclose(field.latent_residual, a @ field.residual)
+    t = jnp.array([0.01, 0.001])
+    z = a @ x + 1.0
+    ref = x + t[:, None] * f
+    pred = z + t[:, None] * g
+    flow = FlowComparison(
+        x,
+        t,
+        ref,
+        (pred - 1.0) @ jnp.linalg.inv(a),
+        ref @ a + 1.0,
+        pred,
+        jnp.ones_like(t, dtype=bool),
+        "affine",
+    )
+    np.testing.assert_allclose(flow.latent_residual / t[:, None], jnp.tile(-v, (2, 1)))
+    np.testing.assert_allclose(
+        flow.error / t[:, None], jnp.tile(-field.residual, (2, 1))
+    )
+
+
+def test_sampled_rotation() -> None:
+    """Integer samples miss a distortion that changes the derivative."""
+    from deep_isochron.analysis.comparison import FlowComparison
+
+    t = jnp.array([0.25, 1.0, 2.0])
+    eps = 0.1
+
+    def h(x):
+        """Lift of a degree-one circle map."""
+        return x + eps * jnp.sin(2 * jnp.pi * x) / (2 * jnp.pi)
+
+    flow = FlowComparison(
+        jnp.zeros(1),
+        t,
+        t[:, None],
+        t[:, None],
+        h(t)[:, None],
+        t[:, None],
+        jnp.ones(3, dtype=bool),
+        "rotation",
+    )
+    np.testing.assert_allclose(
+        flow.latent_residual[:, 0], [eps / (2 * jnp.pi), 0.0, 0.0], atol=1e-15
+    )
+    np.testing.assert_allclose(jax.grad(h)(0.0) - 1.0, eps)
