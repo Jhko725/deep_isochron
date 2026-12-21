@@ -8,7 +8,7 @@ from jaxtyping import Array
 
 from ...utils.numerics import phase_difference
 from ..domains import map_points, reduce_region, Reduction, spatial_weights
-from ..model import PhaseAlignment
+from ..model import PhaseAlignment, require
 
 
 class PhaseComparison(eqx.Module):
@@ -101,6 +101,8 @@ def phase_errors(
     converged: Array | None = None,
 ) -> PhaseComparison:
     """Compare already aligned arrays with a fixed measure."""
+    if points is not None and points.shape[:-1] != reference.shape:
+        raise ValueError("Physical points must match the phase grid")
     if aligned.shape != reference.shape:
         raise ValueError("Phase arrays must have matching shapes")
     mask = jnp.broadcast_to(True if region is None else region, reference.shape)
@@ -130,6 +132,7 @@ def compare_phase(
     converged: Array | None = None,
 ) -> PhaseComparison:
     """Apply the same calibration to every point regardless of batch size."""
+    require(model, "compare_phase", "phase")
     raw = map_points(model.phase, points, batch_size)
     basin = (
         map_points(model.in_basin, points, batch_size)

@@ -5,6 +5,7 @@ import copy
 import diffrax as dfx
 import equinox as eqx
 import jax
+import jax.core
 import jax.numpy as jnp
 from jaxtyping import Array
 
@@ -26,9 +27,20 @@ class FlowComparison(eqx.Module):
     route: str = eqx.field(static=True)
 
     @property
+    def valid(self) -> Array:
+        """Usable physical samples, independent of phase or latent chart failure."""
+        return (
+            self.success
+            & jnp.isfinite(self.reference).all(axis=-1)
+            & jnp.isfinite(self.predicted).all(axis=-1)
+        )
+
+    @property
     def error(self) -> Array:
         """Prediction minus observed state."""
-        return self.predicted - self.reference
+        return jnp.where(
+            self.valid[..., None], self.predicted - self.reference, jnp.nan
+        )
 
     @property
     def latent_residual(self) -> Array | None:
@@ -59,6 +71,17 @@ def _predict(model, x: Array, t: Array, route: str):
     return jnp.where(ok, y, jnp.nan), jnp.where(ok, z, jnp.nan), ok
 
 
+def _requested_lags(times: Array, reference: Array) -> tuple[Array, Array]:
+    """Filter a concrete time axis. Dynamic compiled axes must already omit zero."""
+    if isinstance(times, jax.core.Tracer):
+        return eqx.error_if(
+            times, jnp.any(times == 0), "Remove zero before tracing dynamic lags"
+        ), reference
+    with jax.ensure_compile_time_eval():
+        keep = times != 0
+    return times[keep], reference[..., keep, :]
+
+
 def compare_flow(
     model,
     initial: Array,
@@ -75,14 +98,15 @@ def compare_flow(
     if not hasattr(model, "bijection") and route == "closed_form":
         route = "model"
     if route != "model" or latent:
-        require(model, "latent conjugacy", "bijection")
+        require(
+            model, "latent conjugacy", "bijection", "latent_dynamics", "solver_config"
+        )
+        require(model.bijection, "latent conjugacy", "inverse")
     if route == "model" and latent:
         raise ValueError("Select a conjugacy route for latent predictions")
     if reference.shape != initial.shape[:-1] + (times.size, initial.shape[-1]):
         raise ValueError("Pair each time with its reference state")
-    keep = times != 0
-    times = times[keep]
-    reference = reference[..., keep, :]
+    times, reference = _requested_lags(times, reference)
 
     def predict(x):
         """Evaluate the requested lags in input order."""
@@ -123,6 +147,12 @@ class FieldComparison(eqx.Module):
         )
 
     @property
+    def direction_valid(self) -> Array:
+        """Direction and speed ratio require finite, nonzero speeds."""
+        a, b = self.speeds
+        return (a > 0) & (b > 0) & jnp.isfinite(a) & jnp.isfinite(b)
+
+    @property
     def angle(self) -> Array:
         """Unsigned angle in radians where both velocities are nonzero."""
         a, b = self.speeds
@@ -136,7 +166,9 @@ class FieldComparison(eqx.Module):
     def log_speed_ratio(self) -> Array:
         """Log learned speed relative to reference speed."""
         a, b = self.speeds
-        return jnp.log(jnp.where((a > 0) & (b > 0), b / a, jnp.nan))
+        return jnp.log(jnp.where(self.direction_valid, b, jnp.nan)) - jnp.log(
+            jnp.where(self.direction_valid, a, jnp.nan)
+        )
 
 
 def compare_fields(
@@ -164,6 +196,20 @@ class TransportComparison(eqx.Module):
     amplitude: Array | None
     period: Array | None
     floquet_exponent: Array | None
+
+    @property
+    def phase_valid(self) -> Array | None:
+        """Pointwise phase velocity availability."""
+        return (
+            None if self.phase_velocity is None else jnp.isfinite(self.phase_velocity)
+        )
+
+    @property
+    def amplitude_valid(self) -> Array | None:
+        """Pointwise amplitude rate availability."""
+        return (
+            None if self.amplitude_rate is None else jnp.isfinite(self.amplitude_rate)
+        )
 
     @property
     def phase_residual(self) -> Array | None:

@@ -52,6 +52,12 @@ def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
         "phase/offset": fit.offset,
         "phase/orientation": fit.orientation,
         "phase/calibration_mass": fit.valid_weight,
+        "phase/calibration_coverage": fit.coverage,
+        "phase/indeterminate": fit.indeterminate,
+        "phase/reference_count": field.prediction_support.count,
+        "phase/reference_weight": field.prediction_support.weight,
+        "phase/region_count": field.reference_support.count,
+        "phase/region_weight": field.reference_support.weight,
     }
 
 
@@ -83,6 +89,10 @@ def build_validation(
     """Bind held-out windows independently of the scientific reference."""
     settings = OmegaConf.to_container(cfg.phase, resolve=True)
     assert isinstance(settings, dict)
+    if hasattr(windows, "__len__") and len(windows) == 0:
+        raise ValueError("Empty held-out observation windows")
+    if references is not None:
+        references.check()
     if cfg.phase.enabled and references is None:
         raise ValueError("Missing requested phase reference")
 

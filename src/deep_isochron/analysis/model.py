@@ -65,9 +65,7 @@ def phase_offset(
     $[0, 1)$, and `phase_sense`. A reference phase $\vartheta$ is the model phase
     $\mathrm{sense}\cdot\vartheta + \mathrm{offset}$.
 
-    **Raises:**
-
-    `ValueError` when the learned cycle does not cross the section forward.
+    A missing forward crossing or a failed polish returns an undefined offset.
     """
     sense = phase_sense(model, cycle)
 
@@ -80,7 +78,7 @@ def phase_offset(
     following = jnp.roll(values, -1)
     forward = (values * following <= 0) & (sense * (following - values) > 0)
     if not bool(forward.any()):
-        raise ValueError("the learned cycle does not cross the reference section.")
+        return jnp.asarray(jnp.nan), sense
     points = jax.vmap(model.cycle_point)(thetas)
     gap = jnp.linalg.norm(points - cycle.x0s[0], axis=1)
     seed = thetas[jnp.argmin(jnp.where(forward, gap, jnp.inf))]
@@ -91,7 +89,9 @@ def phase_offset(
         max_steps=newton_steps,
         throw=False,
     )
-    return wrap_phase(sol.value), sense
+    return jnp.where(
+        sol.result == optx.RESULTS.successful, wrap_phase(sol.value), jnp.nan
+    ), sense
 
 
 class PhaseAlignment(eqx.Module):
@@ -110,6 +110,21 @@ class PhaseAlignment(eqx.Module):
     tolerance: Array
     weak_threshold: Array
     method: str = eqx.field(static=True)
+
+    @property
+    def coverage(self) -> Array:
+        """Fraction of calibration mass available, independent of fit success."""
+        total = jnp.sum(self.weights)
+        return self.valid_weight / jnp.where(total > 0, total, jnp.nan)
+
+    @property
+    def indeterminate(self) -> Array:
+        """Positive mass with a vanishing resultant and no supplied offset."""
+        return (
+            (self.valid_weight > 0)
+            & (self.resultant <= self.tolerance)
+            & ~jnp.isfinite(self.offset)
+        )
 
     @property
     def ambiguous(self) -> Array:
@@ -193,13 +208,15 @@ def align_phase(
     n_samples: int = 256,
 ) -> PhaseAlignment:
     """Calibrate on one period or on the learned cycle's directed crossing."""
+    require(model, "phase calibration", "phase")
     if method == "section_crossing":
-        offset, sense = phase_offset(model, cycle)
+        require(model, "section crossing", "cycle_point", "__call__")
+        offset, sense = phase_offset(model, cycle, n_samples=n_samples)
         point = model.cycle_point(offset)
         return fit_phase_alignment(
             offset[None],
             jnp.zeros(1),
-            orientation=int(sense),
+            orientation=-1 if sense < 0 else 1,
             offset=offset,
             points=point[None],
             method=method,

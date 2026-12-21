@@ -211,3 +211,64 @@ def test_signed_amplitude_scale() -> None:
     assert fit.scale == -3.0
     np.testing.assert_allclose(fit.residual[:3], -5.0)
     assert jnp.isnan(fit.residual[3])
+
+
+def test_perturbed_cycle_calibration() -> None:
+    """The biased crossing and the period average have different RMS errors."""
+    p = jnp.arange(64.0) / 64
+    epsilon = 0.05
+    raw = p + 0.2 + epsilon * jnp.cos(2 * jnp.pi * p)
+    average = fit_phase_alignment(raw, p)
+    crossing = fit_phase_alignment(raw[:1], p[:1])
+    for fit, expected in [(average, 0.5), (crossing, 1.5)]:
+        score = phase_errors(fit.to_reference(raw), p)
+        np.testing.assert_allclose(score.mean_squared_error, expected * epsilon**2)
+    duplicated = fit_phase_alignment(jnp.append(raw, raw[0]), jnp.append(p, p[0]))
+    assert average.offset < duplicated.offset < crossing.offset
+
+
+def test_transport_projection_and_cycle_mean() -> None:
+    """A frequency perturbation projects to a constant phase-transport residual."""
+    nf = HopfNormalForm(a=1.0, w=2.0)
+    model = ConjugateLatentDynamics(
+        HopfNormalForm(a=1.0, w=3.0),
+        BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0)),
+    )
+    p = jnp.arange(16.0) / 16.0
+    x = nf.limit_cycle(p)
+    fit = fit_phase_alignment(p, p)
+    field = compare_fields(model, nf, x, batch_size=5)
+    rates = compare_transport(model, nf, x, fit, amplitude=False, batch_size=5)
+    gradient = jax.vmap(jax.grad(model.phase))(x)
+    projected = jnp.sum(gradient * field.residual, axis=-1)
+    np.testing.assert_allclose(rates.phase_residual, projected)
+    np.testing.assert_allclose(rates.phase_velocity.mean(), 1 / jnp.pi)
+    assert rates.amplitude_rate is None
+    times = jnp.array([0.01, 0.001, 0.0001])
+    data = nf.limit_cycle(times / jnp.pi)
+    flow = compare_flow(model, x[0], times, data)
+    e = flow.error / times[:, None] + field.residual[0]
+    r = flow.latent_residual / times[:, None] - field.latent_residual[0]
+    for defect in (e, r):
+        assert jnp.all(jnp.diff(jnp.linalg.norm(defect, axis=1)) < 0)
+        assert jnp.linalg.norm(defect[-1]) < 0.001
+
+
+def test_optional_flow_under_jit() -> None:
+    """Physical prediction at dynamic lags works with no coordinate map."""
+
+    class Drift:
+        """A constant velocity."""
+
+        def __call__(self, t, x):
+            """Integrate from the supplied initial time."""
+            return x + (t - t[0])[:, None], None
+
+    @jax.jit
+    def compare(t):
+        """Reference points are stationary."""
+        return compare_flow(Drift(), jnp.zeros(1), t, jnp.zeros((2, 1)))
+
+    result = compare(jnp.array([0.2, -0.1]))
+    assert result.latent_reference is None and result.latent_residual is None
+    np.testing.assert_allclose(result.error[:, 0], [0.2, -0.1])

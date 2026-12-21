@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import cast
 
 import equinox as eqx
 import grain
@@ -204,17 +204,16 @@ def learned_physics(model: AbstractPhaseAmplitudeModel) -> dict[str, Array]:
     ``PhaseAmplitudeLatentDynamics`` for the autoencoder; empty otherwise."""
     out: dict[str, Array] = {}
     if isinstance(model, ConjugateLatentDynamics):
-        nf = model.latent_dynamics
-        out["period"] = nf.period()
-        out["kappa"] = nf.floquet_exponent()
-        for name, value in nf.params().items():
+        for name, value in model.latent_dynamics.params().items():
             out[f"nf/{name}"] = jnp.asarray(value)
-    elif isinstance(model, PhaseAmplitudeAutoencoder) and isinstance(
+    if isinstance(model, PhaseAmplitudeAutoencoder) and not isinstance(
         model.latent_dynamics, PhaseAmplitudeLatentDynamics
     ):
-        dyn = model.latent_dynamics
-        out["period"] = 2 * math.pi / jnp.abs(dyn.omega)
-        out["kappa"] = dyn.kappa
+        return out
+    if hasattr(model, "period") and callable(model.period):
+        out["period"] = cast(Array, model.period())
+    if hasattr(model, "floquet_exponent") and callable(model.floquet_exponent):
+        out["kappa"] = cast(Array, model.floquet_exponent())
     return out
 
 
