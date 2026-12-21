@@ -136,6 +136,7 @@ No ADR is superseded.
 |---|---|
 | `conventions-sync` | [`2026-11-25-conventions-sync.md`](plans/2026-11-25-conventions-sync.md) |
 | `test-scope` | [`2026-12-05-test-scope.md`](plans/2026-12-05-test-scope.md) |
+| `evaluation` | [`2026-12-21-evaluation.md`](plans/2026-12-21-evaluation.md) |
 
 ## Test reviews (`reviews/`) — the verdicts of the `test-reviewer` agent, one document per run
 

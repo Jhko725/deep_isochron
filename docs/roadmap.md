@@ -30,26 +30,22 @@ Joon set this order on 2026-12-05. The design review of `evaluation` was inserte
 |---|---|---|---|
 | 1 | `sandbox-sync` | The conventions of the `sandbox` repository, this rewrite of the roadmap, the basin of `BautinNormalForm` for $-1 < b < 0$, and the `just paper` recipe | merged on 2026-12-05 |
 | 2 | `test-scope` | A rule for what a test is for, settled on 2026-12-05 and planned in [`plans/2026-12-05-test-scope.md`](plans/2026-12-05-test-scope.md), and the whole suite slimmed against it. The plotting rows of theme T1 below are resolved here | merged at `afa63ad` |
-| 3 | `evaluation` | [Scientific evaluation](design/0021-scientific-evaluation.md), the proposed decision that one implementation of each comparison serves training and later analysis, and the four mathematical designs listed below | Stage A, the design review, is under way; nothing is implemented yet |
+| 3 | `evaluation` | [The first implementation round](plans/2026-12-21-evaluation.md) brings phase and conjugacy comparisons into validation and offline analysis. | implementation in progress |
 | 4 | `plotting-shared` | The plotting functions that the manuscript figures will use, one function for each job (theme T2) | reassessed after the design review |
 | 5 | The manuscript plan | S1 to S7 below. S1 runs once the comparison that it needs is available | pending |
 
-### Evaluation work proposed for review
+### Evaluation in three rounds
 
-Stage A is the design review that precedes the evaluation work. Its question is how
-we can tell whether a model has learned the phase field near a hairpin of a
-FitzHugh–Nagumo isochron, when few observations reach the fold. The first proposed
-round makes a comparison repeatable on a saved model. With that in place, we can vary
-where the observations are collected and measure which parts of the reference
-isochrons the model recovers.
+A model can miss the fold of a FitzHugh–Nagumo isochron even when it predicts
+held-out observations well. We first measure the learned field independently
+of the observations. We can then vary where those observations are collected
+and compare the geometry that the model recovers. Each round has its own handoff.
 
-Due to the increased scope following the interview, implementation will be split into three rounds. Each round needs
-its own handoff after the review, and Stage A leaves the training code unchanged.
 
 | Round | Scope | Evidence of completion |
 |---|---|---|
-| `evaluation` | [Phase comparisons](design/phase-comparison.md), [conjugacy residuals](design/conjugacy-residuals.md), checkpoint selection and offline replay | A restored run reproduces the value that its monitor logged, and a run with the monitor disabled makes the same updates and selects the same checkpoints. |
-| `observation-sampling` | [Observation measures](design/observation-measures.md), independent pools, nested subsets, timestamps, windowing and coverage | The selected trajectories and windows are reproduced from configuration, the partitions are disjoint, and the physical-time weights reduce to equal weights on a regular grid. |
+| `evaluation` | [Phase comparison](design/phase-comparison.md), [conjugacy comparisons](design/conjugacy-residuals.md), deformation, observation losses, checkpoint selection and offline replay | A restored run reproduces its monitor on analytic and stored numerical references. Disabling monitoring preserves updates and selected steps. |
+| `observation-sampling` | [Observation measures](design/observation-measures.md), disjoint pools, nested subsets, timestamps, window starts, weights and coverage | Reproduce trajectories and windows, verify that sampling and validation classify starts alike and test explicit prediction weights. Automatic elapsed-time weights wait for irregular observations. |
 | `evaluation-experiments` | [Isochron comparisons](design/isochron-comparison.md), reference refinement, configuration and ablations | The curve distances match the analytic cases, a truncated curve keeps its flag, and the four ablation setups are reproduced from configuration. |
 
 Two items follow the `observation-sampling` round, and two planned experiments use
@@ -73,9 +69,6 @@ Held, each with its reason:
 - The second pass over docstrings and documents with the `clear-prose` skill waits
   until `plotting-shared` has merged, since that branch rewrites many of the
   docstrings. It is then limited to what `plotting-shared` did not touch.
-- The changes to the training loop (theme T4) wait for the review of the evaluation
-  designs and for a handoff that accounts for Joon's ongoing experiments, since they
-  change the code that those experiments run.
 
 ## The manuscript plan (agreed 2026-12-03)
 
@@ -171,7 +164,7 @@ the rows, and the branch that takes it.
 | T1 | The scope of tests | Plotting tests check matplotlib, `copy.replace`, the bijections and `system.isochron` a second time. A test of `AffineCoupling` belongs in its own suite. Two tests of animation frames can be one shared test. Joon wants a rule, and an agent that evaluates a suite against it | [`2026-11-02-ksiam-animations`](changes/2026-11-02-ksiam-animations.md), [`2026-11-04-conjugacy-schematic`](changes/2026-11-04-conjugacy-schematic.md), [`2026-11-04-inn-schematics`](changes/2026-11-04-inn-schematics.md) | `test-scope`, done |
 | T2 | One plotting function for each job | One function that draws a limit cycle, closing it only there (`cycle_curve` against `cycle.sample`). One function that draws trajectories, with line style and markers as arguments (`_curves` of `schematic.py`, `draw_trajectories`). One figure of a bijection written against `AbstractBijection`, in place of `coupling_warp.py`. One routine for panel limits. `resolve_colors` as a `match` statement | [`2026-11-04-conjugacy-schematic`](changes/2026-11-04-conjugacy-schematic.md), [`2026-11-04-inn-schematics`](changes/2026-11-04-inn-schematics.md) | `plotting-shared` |
 | T3 | The design of `phase_portrait/` | Module globals become configuration, the fixed bottom margin among them. `_KickScene` and `_SyncScene` hold numerical results, so they get other names and absorb `_kick_scene` and `_sync_scene`. `PortraitStyle` is grouped into smaller dataclasses, and figure creation may become its method. The repeated box arithmetic of `labels.py` moves to `BBox`. `_square_figure` is renamed. The animation functions return the figure, and a helper saves an animation with the current codec as its default | [`2026-11-02-ksiam-animations`](changes/2026-11-02-ksiam-animations.md) | held |
-| T4 | The training modules | `trainer.py` has a trivial wrapper (`_initial_state`) and a function that does several things (`_evaluate_and_save`). `evaluation.py` mixes the metrics with the `Evaluator`. `_run_epochs` of `data/windows/batched.py` is not windowing logic | [`2026-11-25-conventions-sync`](changes/2026-11-25-conventions-sync.md) | the separation of evaluation from the trainer is in design review on `evaluation`; the epoch helper remains open |
+| T4 | The training modules | Separate numerical comparisons from validation and checkpoint selection. The epoch iterator in `data/windows/batched.py` remains a separate question. | [Evaluation](changes/2026-12-13-evaluation.md) | training changes in progress on `evaluation` |
 | T5 | Questions owed an answer | Whether `relaxed` in `test_kick_phase_shift_matches_relaxed_angles` is a phase difference. Why `test_animate_kick_raises` tests a phase outside $[0, 1)$. Whether the minus sign of `kick.py` needs to be configurable. Whether the equinox problem noted in `coupling_warp.py` is known and fixed upstream. Why `check_references.py` skips `plans/` | [`2026-11-02-ksiam-animations`](changes/2026-11-02-ksiam-animations.md), [`2026-11-04-inn-schematics`](changes/2026-11-04-inn-schematics.md), [`2026-11-25-conventions-sync`](changes/2026-11-25-conventions-sync.md) | answered on `sandbox-sync` (2026-12-05). The test of a kick phase outside $[0, 1)$ goes in `test-scope` |
 | T6 | Handoffs carry the roadmap text | A grilling round writes the updated roadmap into its handoff, and the implementing session applies that text | [`2026-11-25-conventions-sync`](changes/2026-11-25-conventions-sync.md) | `sandbox-sync` |
 | T7 | The polar template checks its own convention | "Maybe later improve the class so that the r convention is also explicitly checked at class construction as well?" Evaluating $\rho$ at 0 should do it, so that the convention no longer rests on a test of a raise | [`reviews/2026-12-05-test-scope`](reviews/2026-12-05-test-scope.md) | not assigned |

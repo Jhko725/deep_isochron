@@ -3,6 +3,7 @@ type: change
 status: in-progress
 updated: 2026-12-21
 sources:
+  - "[Evaluation handoff](../plans/2026-12-21-evaluation.md)"
   - "Evaluation design interview, Q1–Q33"
   - "[Proposed ADR-0021](../design/0021-scientific-evaluation.md)"
 ---
@@ -180,6 +181,12 @@ The same five checks and `codespell` were run after the restructure of
 `phase-comparison.md` and the proposed ADR-0021 on 2026-12-21 and reported no
 problem, with 84 documents checked. `just check` and the test suite were not run.
 
+Baseline at `0c99e907d712970afe8df155f4202f8f5d184595` on CPU, Python 3.13.5.
+The three dev groups in the handoff passed 46, 71 and 52 tests. The handoff
+checker flagged zero mentions. The first whole-tree check reformatted two
+Markdown examples in the phase and conjugacy designs. Their formatting will
+land with the corresponding API changes. AUTO built with local GNU Fortran 14.
+
 ## Open issues
 
 - The proposed ADR-0021 is a design note until the `evaluation` round implements it.
@@ -237,3 +244,12 @@ problem, with 84 documents checked. `just check` and the test suite were not run
 | `docs/document-conventions.md` — a derivation or a note states its provenance once and labels only the exceptions. On 2026-12-21: a derivation opens with its question, a section carries the noun of the API type that implements it, and material that defines no quantity follows the quantities | Confirmed | None |
 | `docs/roadmap.md` — add the two follow-up items and the two planned experiments, and park three deferred options | Confirmed | None |
 | `docs/index.md` — list the experiment reports and update two descriptions. On 2026-12-21: describe `conjugacy-residuals.md` by its four comparisons, and update the descriptions of `phase-comparison.md` and the proposed ADR-0021 | Confirmed | None |
+
+### Round 3: from `0c99e90`
+
+| Change | Thoughts | Modifications |
+|---|---|---|
+| `docs/changes/2026-12-13-evaluation.md` — open the approved implementation plan and third review round | | |
+| `docs/index.md` — open the approved implementation plan and third review round | | |
+| `docs/plans/2026-12-21-evaluation.md` — open the approved implementation plan and third review round | | |
+| `docs/roadmap.md` — open the approved implementation plan and third review round | | |
