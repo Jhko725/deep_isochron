@@ -34,6 +34,9 @@ thread that holds the GIL next to the launching thread slows every step.
 
 ## Decision
 
+Prediction includes only subsequent observations. Reconstruction includes the input.
+Historical window means included the input, so the denominators differ.
+
 ### 1. The step is pure; the loop injects its side effects
 
 `Trainer(optimizer, loss, schedule)` defines a step; `TrainerState` (model, optimizer

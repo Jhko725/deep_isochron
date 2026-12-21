@@ -538,46 +538,51 @@ properties.
 ```python
 # analysis/comparison/conjugacy.py (new)
 
+
 class FlowComparison(eqx.Module):
-    initial: Array            # (..., dim)
-    times: Array              # (time,), elapsed, time zero excluded
-    reference: Array          # (..., time, dim)   X_t(x)
-    predicted: Array          # (..., time, dim)   learned flow of x
-    latent_reference: Array   # (..., time, dim)   H(X_t(x))
-    latent_predicted: Array   # (..., time, dim)   Y_t(H(x))
-    route: str                # "closed_form", "latent" or "physical"
+    initial: Array  # (..., dim)
+    times: Array  # (time,), elapsed, time zero excluded
+    reference: Array  # (..., time, dim)   X_t(x)
+    predicted: Array  # (..., time, dim)   learned flow of x
+    latent_reference: Array  # (..., time, dim)   H(X_t(x))
+    latent_predicted: Array  # (..., time, dim)   Y_t(H(x))
+    route: str  # "closed_form", "latent" or "physical"
     # properties: error (e_t), latent_residual (R_t)
 
+
 class FieldComparison(eqx.Module):
-    points: Array             # (..., dim)
-    field: Array              # F(x)
-    learned_field: Array      # the learned physical field at x
-    pushed_field: Array       # DH F(x)
-    latent_field: Array       # G(H(x))
+    points: Array  # (..., dim)
+    field: Array  # F(x)
+    learned_field: Array  # the learned physical field at x
+    pushed_field: Array  # DH F(x)
+    latent_field: Array  # G(H(x))
     # properties: residual (r_x), latent_residual (r_z), angle, log_speed_ratio
+
 
 class TransportComparison(eqx.Module):
     points: Array
-    phase_velocity: Array     # v_Theta, turns per unit time
-    amplitude_rate: Array     # v_Psi
-    amplitude: Array          # learned amplitude at the points
-    period: Array             # of the model
-    floquet_exponent: Array   # of the model, signed
+    phase_velocity: Array  # v_Theta, turns per unit time
+    amplitude_rate: Array  # v_Psi
+    amplitude: Array  # learned amplitude at the points
+    period: Array  # of the model
+    floquet_exponent: Array  # of the model, signed
     # properties: phase_residual (r_Theta), amplitude_residual (r_Psi)
 
+
 class InvariantComparison(eqx.Module):
-    equilibrium: Array                # c
-    learned_equilibrium: Array        # the learned equilibrium
-    field_at_learned: Array           # F at the learned equilibrium
-    learned_field_at_reference: Array # the learned physical field at c
-    latent_of_reference: Array        # H(c)
-    eigenvalues: Array                # of DF at c
-    learned_eigenvalues: Array        # of the normal form at its origin
-    period: Array                     # T, of the reference cycle
-    learned_period: Array             # of the model
-    floquet_exponent: Array           # kappa, of the reference cycle, signed
-    learned_floquet_exponent: Array   # of the model, signed
+    equilibrium: Array  # c
+    learned_equilibrium: Array  # the learned equilibrium
+    field_at_learned: Array  # F at the learned equilibrium
+    learned_field_at_reference: Array  # the learned physical field at c
+    latent_of_reference: Array  # H(c)
+    eigenvalues: Array  # of DF at c
+    learned_eigenvalues: Array  # of the normal form at its origin
+    period: Array  # T, of the reference cycle
+    learned_period: Array  # of the model
+    floquet_exponent: Array  # kappa, of the reference cycle, signed
+    learned_floquet_exponent: Array  # of the model, signed
     # properties: displacement, winding (both systems)
+
 
 def compare_flow(model, initial, times, reference, *, route="closed_form"): ...
 def compare_fields(model, system, points, *, batch_size=None): ...

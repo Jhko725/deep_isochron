@@ -20,6 +20,7 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array, Float, PyTree
 
+from ..analysis.comparison import prediction_errors
 from ..model.autoencoder import PhaseAmplitudeAutoencoder
 from ..model.conjugacy import ConjugateLatentDynamics
 from ..model.latent_dynamics import PhaseAmplitudeLatentDynamics
@@ -182,8 +183,12 @@ class ConjugacyTrajectoryLoss(AbstractLoss):
         t, x = batch["t"], batch["u"]
         x_pred, y_pred = eqx.filter_vmap(model)(t, x[:, 0])
         y = jax.vmap(jax.vmap(model.bijection))(x)
-        terms = {"data": trajectory_mse(x_pred, x), "latent": trajectory_mse(y_pred, y)}
-        return terms, {"final": final_mse(x_pred, x)}
+        data = prediction_errors(x_pred, x, window=True)
+        terms = {
+            "data": data.mean,
+            "latent": prediction_errors(y_pred, y, window=True).mean,
+        }
+        return terms, {"final": data.final}
 
 
 class PhaseAutoencoderLoss(AbstractLoss):
@@ -215,6 +220,8 @@ class PhaseAutoencoderLoss(AbstractLoss):
         y = encode(x)
         y_pred = jax.vmap(model.latent_dynamics)(t, y[:, 0])
         num_steps = x.shape[1] - 1
+        if num_steps < 1:
+            raise ValueError("Expected at least one prediction")
         # α_k needs the unweighted phase error first (Eq. 24)
         pha_raw = jnp.sum(
             step_weighted_consistency(y, y_pred, jnp.ones(num_steps, x.dtype))[:2]

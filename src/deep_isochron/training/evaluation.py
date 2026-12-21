@@ -34,6 +34,7 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array, Float
 
+from ..analysis.comparison import prediction_errors as errors
 from ..data.device import single_threaded
 from ..model.autoencoder import PhaseAmplitudeAutoencoder
 from ..model.base import AbstractPhaseAmplitudeModel
@@ -42,7 +43,7 @@ from ..model.invertible import AbstractBijection, SequentialINN
 from ..model.latent_dynamics import PhaseAmplitudeLatentDynamics
 from ..systems.normal_forms import AbstractNormalForm
 from ..utils.numerics import phase_difference, wrap_phase
-from .losses import Batch, final_mse, trajectory_mse
+from .losses import Batch
 
 
 def bounding_box_grid(
@@ -136,7 +137,8 @@ def prediction_errors(model, batch: Batch) -> tuple[Float[Array, ""], Float[Arra
     """The trajectory MSE and the final error of `model` on one `batch`."""
     t, x = jnp.asarray(batch["t"]), jnp.asarray(batch["u"])
     x_pred, _ = eqx.filter_vmap(model)(t, x[:, 0])
-    return trajectory_mse(x_pred, x), final_mse(x_pred, x)
+    score = errors(x_pred, x, window=True)
+    return score.mean, score.final
 
 
 @eqx.filter_jit
@@ -150,8 +152,9 @@ def prediction_sums(
     batches."""
     t, x = jnp.asarray(batch["t"]), jnp.asarray(batch["u"])
     x_pred, _ = eqx.filter_vmap(model)(t, x[:, 0])
-    per_window = eqx.filter_vmap(trajectory_mse)(x_pred, x)
-    per_window_final = eqx.filter_vmap(final_mse)(x_pred, x)
+    squared = errors(x_pred, x, window=True).squared
+    per_window = jnp.mean(squared, axis=-1)
+    per_window_final = squared[:, -1]
     early = t[:, 0] < t_split
     return {
         "n": jnp.asarray(x.shape[0], dtype=per_window.dtype),

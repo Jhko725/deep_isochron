@@ -495,7 +495,7 @@ def test_evaluator_splits_the_prediction_error_by_window_start():
         part = prediction_sums(oracle, batch, jnp.asarray(0.75))
         total = part if total is None else {k: total[k] + part[k] for k in part}
     assert total is not None and total["n"] == 15 and total["n_early"] == 10
-    mean_sq = lambda sel: float(np.mean(np.sum(sel**2, -1)))  # noqa: E731
+    mean_sq = lambda sel: float(np.mean(np.sum(sel[:, 1:] ** 2, -1)))  # noqa: E731
     early = np.stack([ys[:, s : s + L] for s in (0, 4)], 1).reshape(-1, L, 2)
     late = ys[:, 8 : 8 + L]
     assert_close(total["mse_early"] / total["n_early"], mean_sq(early), rtol=1e-9)

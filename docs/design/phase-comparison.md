@@ -355,40 +355,50 @@ has an array-level primitive and a convenience function that takes a model, as t
 ```python
 # analysis/model.py: replaces PhaseAlignment and align_phases of training/evaluation.py
 
+
 class PhaseAlignment(eqx.Module):
-    orientation: Array        # s, +1 or -1
-    offset: Array             # b, turns in [0, 1)
-    points: Array             # (n, dim), the alignment points
-    weights: Array            # (n,)
-    resultant: Array          # |R_s|, the magnitude of the complex average
-    valid_weight: Array       # W
-    method: str               # "cycle_average", "section_crossing" or "paired"
+    orientation: Array  # s, +1 or -1
+    offset: Array  # b, turns in [0, 1)
+    points: Array  # (n, dim), the alignment points
+    weights: Array  # (n,)
+    resultant: Array  # |R_s|, the magnitude of the complex average
+    valid_weight: Array  # W
+    method: str  # "cycle_average", "section_crossing" or "paired"
     # methods: to_reference(raw) -> aligned phase, to_model(reference) -> target phase
 
-def fit_phase_alignment(raw, reference, *, orientation=1, weights=None, offset=None): ...
+
+def fit_phase_alignment(
+    raw, reference, *, orientation=1, weights=None, offset=None
+): ...
 def align_phase(model, cycle, *, method="cycle_average", orientation=1): ...
+
 
 # analysis/comparison/phase.py (new)
 
+
 class PhaseComparison(eqx.Module):
-    points: Array             # (..., dim)
-    reference: Array          # (...,)   Theta, NaN where undefined
-    aligned: Array            # (...,)   the aligned phase, NaN where undefined
-    reference_valid: Array    # (...,)   bool
-    predicted_valid: Array    # (...,)   bool
-    weights: Array            # (...,)
+    points: Array  # (..., dim)
+    reference: Array  # (...,)   Theta, NaN where undefined
+    aligned: Array  # (...,)   the aligned phase, NaN where undefined
+    reference_valid: Array  # (...,)   bool
+    predicted_valid: Array  # (...,)   bool
+    weights: Array  # (...,)
     # properties: error, reference_coverage, prediction_coverage, mean_squared_error
 
+
 class PhaseTransect(eqx.Module):
-    parameter: Array          # (n,)     u
-    points: Array             # (n, dim)
-    raw: Array                # (n,)
-    aligned: Array            # (n,)
-    valid: Array              # (n,)     bool
+    parameter: Array  # (n,)     u
+    points: Array  # (n, dim)
+    raw: Array  # (n,)
+    aligned: Array  # (n,)
+    valid: Array  # (n,)     bool
     # properties: lift
 
+
 def phase_errors(aligned, reference, *, weights=None): ...
-def compare_phase(model, points, reference, alignment, *, weights=None, batch_size=None): ...
+def compare_phase(
+    model, points, reference, alignment, *, weights=None, batch_size=None
+): ...
 def phase_transect(model, start, end, alignment, *, num_points): ...
 def transect_crossings(transect, phase): ...
 ```

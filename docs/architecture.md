@@ -95,6 +95,9 @@ deep_isochron
 │                            window once); window_batches(); mixed_window_batches() — the
 │                            training-run path
 ├── analysis/                the limit cycle and its neighborhood, numerically  ── ADR-0012
+│   ├── domains.py           spatial batching, weighted sums, counts and masses
+│   ├── comparison/          pointwise comparisons
+│   │   └── prediction.py    signed prediction errors by component and horizon
 │   ├── cycle.py             Cycle: planar closed curve as a Fourier series in a phase
 │   │                        uniform in time, + period; from_points, circle, distance,
 │   │                        nearest_phase (shared by both halves; design: cycle-estimation.md)

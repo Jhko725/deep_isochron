@@ -298,3 +298,4 @@ the rows, and the branch that takes it.
 | 2026-12-11 | `test-scope` | The suite slimmed against the rule: 305 tests in 8,326 lines, from 368 in 9,706, and the quick tier at `dev` in 345 s, where the suite of `3fc18c0` takes 576 s on the same machine (627 s in the plan's baseline). |
 | 2026-12-11 | `test-scope` | `check_tests.py`: the `protects` marker on every test of a raise, and no private import outside `PRIVATE_IMPORTS`. |
 | 2026-12-13 | `evaluation` | Drafted the evaluation decision and four mathematical designs for review. |
+| 2026-12-21 | `evaluation` | Training and evaluation share prediction errors over the subsequent observations. Reconstruction keeps the initial observation. |

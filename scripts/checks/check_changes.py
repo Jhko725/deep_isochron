@@ -255,14 +255,18 @@ def text_at(commit: str, path: Path) -> str:
 
 
 def reviewer_cells(text: str) -> list[tuple[str, str]]:
-    """Every pair of *Thoughts* and *Modifications* cells under the *Review notes*
+    """Populated pairs of *Thoughts* and *Modifications* cells under the *Review notes*
     heading, sorted; rows outside a round included, since a document from before the
     rounds existed has only those."""
     review = review_section(text)
     if review is None:
         return []
     tables = (table for part in review.walk() for table in part.tables)
-    return sorted((row.thoughts, row.modifications) for row in review_rows(tables))
+    return sorted(
+        (row.thoughts, row.modifications)
+        for row in review_rows(tables)
+        if row.thoughts or row.modifications
+    )
 
 
 def review_commits(base: str, path: Path) -> list[str]:
