@@ -710,3 +710,17 @@ def test_find_limit_cycle_compiles_nothing_for_new_values():
             config=CFG,
         )
     assert counter.count == 0
+
+
+@pytest.mark.slow
+def test_fhn_reference_invariants() -> None:
+    """Refined shooting, periodic Schur and independent divergence agree."""
+    ode = FitzhughNagumo()
+    for mesh in (8, 16, 32):
+        cycle = find_limit_cycle(ode, jnp.array([3.0, 3.0]), t_settle=10.0, m=mesh)
+        assert abs(cycle.period - 11.227886761) < TOL["fhn_invariants"]
+        for method in ("periodic_schur", "liouville"):
+            assert (
+                abs(floquet(cycle, method=method).exponents[1] + 2.414162514)
+                < TOL["fhn_invariants"]
+            )

@@ -215,3 +215,35 @@ def align_phase(
         points=points,
         method=method,
     )
+
+
+def require(model, operation: str, *names: str) -> None:
+    """Identify a missing capability before tracing a batched calculation."""
+    for name in names:
+        if not hasattr(model, name):
+            raise TypeError(
+                f"{type(model).__name__} cannot perform {operation}: missing {name}"
+            )
+
+
+class Deformation(eqx.Module):
+    """Local geometry of the learned change of coordinates."""
+
+    points: Array
+    jacobian: Array
+    singular_values: Array
+    determinant: Array
+    condition: Array
+    latent_radius: Array
+
+
+def deformation(model, points: Array, *, batch_size: int | None = None) -> Deformation:
+    """Evaluate the map alone, keeping singular and poorly conditioned points."""
+    require(model, "deformation", "bijection")
+    h = model.bijection
+    jac = map_points(jax.jacfwd(h), points, batch_size)
+    sv = jnp.linalg.svd(jac, compute_uv=False)
+    radius = jnp.linalg.norm(map_points(h, points, batch_size), axis=-1)
+    return Deformation(
+        points, jac, sv, jnp.linalg.det(jac), sv[..., 0] / sv[..., -1], radius
+    )

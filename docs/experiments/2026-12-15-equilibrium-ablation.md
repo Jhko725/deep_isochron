@@ -78,16 +78,14 @@ below. **[code]**
 | Quantity | Value | Source |
 |---|---|---|
 | Spectrum at the unstable equilibrium | $0.1339\pm 0.9163i$ | Langfield et al. 2014 **[cited]** |
-| Period $T$ | about 11.228 | computed on 2026-12-13 with a standalone integration, not yet verified in the repository |
-| Floquet exponent $\kappa$ | about $-2.414$ | the same computation, not yet verified |
-| Bautin $a$ | 0.1339 | the spectrum |
-| Bautin $b=-\kappa/(2a)-1$ | about 8.02 | from the two unverified values. It is positive, so the basin is the punctured plane |
-| $\vert\omega_0\vert$, $\vert\omega_1\vert$ | 0.9163, about 0.5596 | the spectrum and $2\pi/T$ |
+| Period $T$ | 11.227886761 | multiple shooting, 32 segments |
+| Floquet exponent $\kappa$ | $-2.414162514$ | periodic Schur and Liouville |
+| Bautin $a$ | 0.13387089 | the spectrum |
+| Bautin $b=-\kappa/(2a)-1$ | about 8.02 | from the measured rates. It is positive, so the basin is the punctured plane |
+| $\vert\omega_0\vert$, $\vert\omega_1\vert$ | 0.91628034, about 0.5596 | the spectrum and $2\pi/T$ |
 | Winding coefficient $\vert c_{\rm w}\vert$ | about 2.66 | from the values above |
 
-The period and the Floquet exponent get a test and a row in
-[verification.md](../verification.md) in the `evaluation` round, and this table is
-updated from the verified values before any run. These invariants alone do not
+[Verification](../verification.md) records the mesh refinement. These invariants alone do not
 guarantee a global smooth conjugacy.
 
 **Measurements.** Every run reports the invariant comparison, which holds the

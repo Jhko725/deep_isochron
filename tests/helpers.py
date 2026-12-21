@@ -38,6 +38,7 @@ from jaxtyping import Array, Float
 # Numbers that are *laws* (an asymptotic slope bound, a finite-difference step, a
 # magnitude range for a strategy) are not tolerances and stay where the law is stated.
 TOL = {
+    "fhn_invariants": 5e-9,  # Three shooting meshes differ by less than 2e-9.
     # the same algebra evaluated under jit and eagerly: equal up to summation order
     "jit_eager": 1e-14,
     # exact algebra, round-off only: identity at zero raw parameters, a product

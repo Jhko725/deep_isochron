@@ -300,3 +300,4 @@ the rows, and the branch that takes it.
 | 2026-12-13 | `evaluation` | Drafted the evaluation decision and four mathematical designs for review. |
 | 2026-12-21 | `evaluation` | Training and evaluation share prediction errors over the subsequent observations. Reconstruction keeps the initial observation. |
 | 2026-12-21 | `evaluation` | Phase alignment, phase comparison and transects share the same phase convention and report coverage. |
+| 2026-12-21 | `evaluation` | Model capabilities, deformation diagnostics and verification of the FitzHugh–Nagumo period and Floquet exponent. |

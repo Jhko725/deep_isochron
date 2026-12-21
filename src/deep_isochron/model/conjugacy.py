@@ -5,13 +5,13 @@ import jax
 import jax.numpy as jnp
 from jaxtyping import Array, Float
 
-from ..systems.base import DEFAULT_SOLVER_CONFIG, SolverConfig
+from ..systems.base import AbstractODE, DEFAULT_SOLVER_CONFIG, SolverConfig
 from ..systems.normal_forms import AbstractNormalForm
 from .base import AbstractPhaseAmplitudeModel
 from .invertible import AbstractBijection
 
 
-class ConjugateLatentDynamics(AbstractPhaseAmplitudeModel):
+class ConjugateLatentDynamics(AbstractPhaseAmplitudeModel, AbstractODE):
     """A bijection ``H`` and a normal form whose flow it conjugates,
     ``x(t) = H⁻¹(φ_t(H(x0)))``.
 
@@ -40,13 +40,11 @@ class ConjugateLatentDynamics(AbstractPhaseAmplitudeModel):
         solver_config: SolverConfig = DEFAULT_SOLVER_CONFIG,
     ):
         self.latent_dynamics = latent_dynamics
+        self.dim = latent_dynamics.dim
         self.bijection = bijection
         self.solver_config = solver_config
 
-    @property
-    def dim(self) -> int:
-        """The normal form's dimension."""
-        return self.latent_dynamics.dim
+    dim: int = eqx.field(static=True, init=False)
 
     def phase(self, x):
         """``Θ_NF(H(x))``, in turns in ``[0, 1)`` as the normal form's phase is."""
@@ -86,3 +84,27 @@ class ConjugateLatentDynamics(AbstractPhaseAmplitudeModel):
         yt: Float[Array, "time latent_dim"] = sol.ys
         xt: Float[Array, "time obs_dim"] = jax.vmap(self.bijection.inverse)(yt)
         return xt, yt
+
+    def period(self) -> Array:
+        """Time for one turn on the learned cycle."""
+        return self.latent_dynamics.period()
+
+    def floquet_exponent(self) -> Array:
+        """Signed transverse rate on the learned cycle."""
+        return self.latent_dynamics.floquet_exponent()
+
+    def latent_eigenvalues(self) -> Array:
+        """Spectrum of the latent equilibrium for a smooth normal form."""
+        return jnp.linalg.eigvals(
+            jax.jacfwd(lambda z: self.latent_dynamics.rhs(0.0, z))(jnp.zeros(self.dim))
+        )
+
+    def in_basin(self, u: Array) -> Array:
+        """Preimage of the normal form's open basin."""
+        return self.latent_dynamics.in_basin(self.bijection(u))
+
+    def rhs(self, t, u, args=None) -> Array:
+        """Push the latent field through the inverse differential."""
+        z = self.bijection(u)
+        velocity = self.latent_dynamics.rhs(t, z, args)
+        return jax.jvp(self.bijection.inverse, (z,), (velocity,))[1]

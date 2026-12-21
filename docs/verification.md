@@ -26,3 +26,18 @@ The table was seeded on 2026-11-25 from § 5 of the five `method` design documen
 | 12 | AUTO's orbit and adjoint bundle agree with the shooting cycle and its Floquet vectors | `tests/test_auto_stages.py::test_stages_one_to_three_agree_with_o1_and_o2` | `limit_cycle` and `floquet`, [`design/isochrons.md`](design/isochrons.md) § 5 | `auto_orbit`, `bundle_direction` and `bundle_scale`, 1e-8 each | auto | not run on `conventions-sync`: the session had no AUTO-07p tree |
 | 13 | a traced isochron of a normal form carries the requested phase | `tests/test_auto_stages.py::test_normal_form_isochrons_carry_the_closed_form_phase` | the closed form `nf.phase` | `isochron_phase`, 1e-8 turns | auto | not run on `conventions-sync`: the session had no AUTO-07p tree |
 | 14 | the traced FitzHugh–Nagumo isochrons lie on the stored ones | `tests/test_isochron.py::test_fitzhugh_nagumo_isochrons_lie_on_the_coworkers` | Andrus Giraldo's stored isochrons | `isochron_curve`, 2e-5 | auto | not run on `conventions-sync`: the session had no AUTO-07p tree |
+
+## Evaluation reference
+
+With Dopri8 (relative tolerance 1e-10, absolute 1e-12), the default FitzHugh–Nagumo
+system settles from (3, 3) for 10 units before shooting. Newton from zero gives
+(0.90656707, -0.25820883) with spectrum 0.13387089 ± 0.91628034i.
+The independent divergence integral avoids the small multiplier in the monodromy
+matrix. The spread below supports an absolute tolerance of 5e-9 for
+`tests/test_analysis_ode.py::test_fhn_reference_invariants` (slow).
+
+| Segments | Period | Periodic Schur | Liouville |
+|---|---|---|---|
+| 8 | 11.227886762149 | -2.414162512661 | -2.414162514102 |
+| 16 | 11.227886761634 | -2.414162512963 | -2.414162513929 |
+| 32 | 11.227886760897 | -2.414162514130 | -2.414162513723 |

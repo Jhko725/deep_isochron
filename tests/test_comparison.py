@@ -87,3 +87,21 @@ def test_transect_and_batches() -> None:
     gap = type(t)(t.parameter, t.points, t.raw, t.aligned, t.valid.at[10].set(False))
     np.testing.assert_allclose(transect_crossings(gap, 0.25), [0.1, 0.9])
     assert gap.lift[11] == gap.aligned[11]
+
+
+def test_deformation() -> None:
+    """Signed determinant and singular values expose orientation and stretch."""
+    from deep_isochron.analysis import deformation
+
+    class Linear:
+        """Unequal signed scales."""
+
+        def bijection(self, x):
+            """A reflection and a stretch."""
+            return x * jnp.array([-2.0, 3.0])
+
+    result = deformation(Linear(), jnp.array([[1.0, 1.0]]))
+    np.testing.assert_allclose(result.singular_values, [[3.0, 2.0]])
+    np.testing.assert_allclose(result.determinant, [-6.0])
+    np.testing.assert_allclose(result.condition, [1.5])
+    np.testing.assert_allclose(result.latent_radius, [np.sqrt(13.0)])

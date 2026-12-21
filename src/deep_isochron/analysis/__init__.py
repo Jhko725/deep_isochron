@@ -16,6 +16,8 @@ from .cycle import Cycle as Cycle
 from .errors import NotConvergedError as NotConvergedError
 from .model import (
     align_phase as align_phase,
+    Deformation as Deformation,
+    deformation as deformation,
     fit_phase_alignment as fit_phase_alignment,
     phase_offset as phase_offset,
     phase_sense as phase_sense,
