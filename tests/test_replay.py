@@ -24,3 +24,35 @@ def test_reference_identity(tmp_path: Path) -> None:
         load_reference(path, expected=other.inputs)
     with pytest.raises(FileNotFoundError):
         load_reference(tmp_path / "absent.npz")
+
+
+@pytest.mark.protects(
+    "incompatible coordinates or a mismatched orbit corrupt phase error"
+)
+def test_reference_conventions_and_system(tmp_path, monkeypatch):
+    """A coherent different system warns while incompatible fields cannot be scored."""
+    from copy import replace
+
+    from deep_isochron.experiment import compose, validation
+
+    cfg = compose("data=bautin")
+    ref = compute_reference(SYSTEM, jnp.array([[1.0, 0.0]]))
+    for key, value in (("units", "radians"), ("coordinates", "latent"), ("samples", 3)):
+        with pytest.raises(ValueError, match="Convert|Inconsistent"):
+            replace(ref, inputs={**ref.inputs, key: value}).check()
+    cfg.validation.phase.path = str(save_reference(ref, tmp_path))
+    cfg.validation.phase.enabled = True
+    with pytest.warns(UserWarning, match="differs"):
+        restored = validation.prepare_reference(cfg)
+    assert restored.identity == ref.identity
+
+    def unexpected(*args, **kwargs):
+        """Any access with monitoring disabled would be a regression."""
+        pytest.fail("disabled reference accessed")
+
+    monkeypatch.setattr(validation, "compute_reference", unexpected)
+    monkeypatch.setattr(validation, "load_reference", unexpected)
+    cfg = compose("data=bautin")
+    assert validation.prepare_reference(cfg) is None
+    cfg.validation.phase.path = "missing.npz"
+    assert validation.prepare_reference(cfg) is None

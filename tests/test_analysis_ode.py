@@ -724,3 +724,26 @@ def test_fhn_reference_invariants() -> None:
                 abs(floquet(cycle, method=method).exponents[1] + 2.414162514)
                 < TOL["fhn_invariants"]
             )
+
+
+def test_invariants_at_distinct_rates(hopf_cycle):
+    """The reference and model each supply their own frequency and radial rate."""
+    from deep_isochron.analysis.comparison import compare_invariants
+    from deep_isochron.model import ConjugateLatentDynamics
+    from deep_isochron.model.invertible import BiLipschitzLinear
+
+    model = ConjugateLatentDynamics(
+        HopfNormalForm(a=1.5, w=3.0),
+        BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0)),
+    )
+    result = compare_invariants(model, HOPF, hopf_cycle)
+    np.testing.assert_allclose(
+        [result.period, result.learned_period], [np.pi, 2 * np.pi / 3]
+    )
+    np.testing.assert_allclose(
+        [result.floquet_exponent, result.learned_floquet_exponent], [-2.0, -3.0]
+    )
+    np.testing.assert_allclose(result.winding, 0.0, atol=1e-8)
+    np.testing.assert_allclose(result.displacement, 0.0, atol=1e-8)
+    np.testing.assert_allclose(result.learned_eigenvalues.real, 1.5)
+    np.testing.assert_allclose(result.eigenvalues.real, 1.0)

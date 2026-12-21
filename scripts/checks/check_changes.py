@@ -21,7 +21,7 @@ The stages, in the order of this module:
    *Review notes* before its first subsection stands outside every round, and
    `outside_rows` finds it.
 2. **The review commits**: `review_commits` finds the commits that review a round. A
-   review commit is a commit to the change document that Claude did not author and
+   review commit is a commit to the change document that an agent did not author and
    that changes a *Thoughts* or *Modifications* cell. The history alone knows them: a
    round after the first starts from one, and the latest one ends a reviewed last
    round.
@@ -44,7 +44,7 @@ The stages, in the order of this module:
    not written yet, such a file needs no row: the row comes with the next commit, which
    opens that round.
 
-   The commit being made can itself be a review: its author is not Claude, and the
+   The commit being made can itself be a review: its author is not an agent, and the
    index changes a *Thoughts* or *Modifications* cell. The last round then runs to the
    index, a reviewed last round needs no review commit in the history yet, and the
    other files that the index changes need no row.
@@ -53,9 +53,9 @@ The stages, in the order of this module:
    and for an open last round the latest one; a round before the last
    that is not reviewed; a reviewed last round with changes beyond it. A round's rows
    must cover exactly the files that ``git diff --name-only --find-renames`` lists for
-   its range, and a *Change* cell must have the form above. When Claude is the author
+   its range, and a *Change* cell must have the form above. When an agent is the author
    of the commit being made, a row of a round that is reviewed in ``HEAD`` must be as
-   it is there: Claude appends rows and never edits a reviewed one.
+   it is there: an agent appends rows and never edits a reviewed one.
 
 A document whose status is ``merged`` is skipped, since its branch is no longer the one
 checked out. The documents in `OLD_FORMAT` are skipped before their frontmatter is read:
@@ -87,7 +87,8 @@ BASE_REF = "origin/master"
 """The base of a document without a ``base`` field, and the ref whose merge base with
 ``HEAD`` tells whether a branch is under review at all."""
 CLAUDE_EMAIL = "noreply@anthropic.com"
-"""The email that marks a commit as Claude's, as its author or in a trailer."""
+AGENT_EMAILS = (CLAUDE_EMAIL, "codex@openai.com")
+"""Author and co-author emails for implementation agents."""
 CHANGE_CELL = re.compile(r"`(?P<path>[^`]+)` — \S")
 """A *Change* cell: one backticked path, a dash, and the start of what changed."""
 ROUND_HEADING = re.compile(r"Round (?P<number>\d+): from `(?P<commit>[0-9a-f]{7,40})`")
@@ -255,28 +256,24 @@ def text_at(commit: str, path: Path) -> str:
 
 
 def reviewer_cells(text: str) -> list[tuple[str, str]]:
-    """Populated pairs of *Thoughts* and *Modifications* cells under the *Review notes*
+    """Every pair of *Thoughts* and *Modifications* cells under the *Review notes*
     heading, sorted; rows outside a round included, since a document from before the
     rounds existed has only those."""
     review = review_section(text)
     if review is None:
         return []
     tables = (table for part in review.walk() for table in part.tables)
-    return sorted(
-        (row.thoughts, row.modifications)
-        for row in review_rows(tables)
-        if row.thoughts or row.modifications
-    )
+    return sorted((row.thoughts, row.modifications) for row in review_rows(tables))
 
 
 def review_commits(base: str, path: Path) -> list[str]:
     """The commits since `base` that review a round of `path`, oldest first.
 
-    A commit reviews a round when Claude did not write it and it changes a *Thoughts*
+    A commit reviews a round when an agent did not write it and it changes a *Thoughts*
     or *Modifications* cell. An edit by Joon elsewhere in the document reviews nothing.
-    Claude wrote a commit when its author email, or the email of a ``Co-Authored-By``
-    trailer, is `CLAUDE_EMAIL`: a session in Joon's local clone commits under his
-    identity, and only the trailer then names Claude.
+    An agent wrote a commit when its author email, or the email of a ``Co-Authored-By``
+    trailer, is in `AGENT_EMAILS`: a session in Joon's local clone commits under his
+    identity, and only the trailer then names the agent.
     """
     log = git(
         "log",
@@ -289,7 +286,7 @@ def review_commits(base: str, path: Path) -> list[str]:
     closing: list[str] = []
     for line in log.splitlines():
         commit, writers = line.split(" ", 1)
-        if CLAUDE_EMAIL in writers:
+        if any(email in writers for email in AGENT_EMAILS):
             continue
         before = reviewer_cells(text_at(f"{commit}^", path))
         if reviewer_cells(text_at(commit, path)) != before:
@@ -312,15 +309,15 @@ def changed_files(start: str, end: str | None) -> list[str]:
 
 
 def staged_review(path: Path) -> bool:
-    """Whether the commit being made reviews a round of `path`: Claude is not its
+    """Whether the commit being made reviews a round of `path`: an agent is not its
     author, and the index changes a *Thoughts* or *Modifications* cell of ``HEAD``."""
-    if claude_is_committing():
+    if agent_is_committing():
         return False
     return reviewer_cells(text_at("", path)) != reviewer_cells(text_at("HEAD", path))
 
 
-def claude_is_committing() -> bool:
-    """Whether the commit being made, or checked, would carry Claude as its author.
+def agent_is_committing() -> bool:
+    """Whether the commit being made, or checked, would carry an agent as its author.
 
     A clone with no author identity, such as a CI checkout, makes no commit, so the
     answer there is no.
@@ -328,7 +325,9 @@ def claude_is_committing() -> bool:
     identity = subprocess.run(
         ["git", "var", "GIT_AUTHOR_IDENT"], capture_output=True, text=True, check=False
     )
-    return identity.returncode == 0 and CLAUDE_EMAIL in identity.stdout
+    return identity.returncode == 0 and any(
+        email in identity.stdout for email in AGENT_EMAILS
+    )
 
 
 # ------------------------------------------------------------------- the problems --
@@ -526,7 +525,7 @@ def problems(path: Path) -> Iterator[str]:
         *review_problems(path, written, reviews, reviewing),
     ]
     yield from found
-    if claude_is_committing():
+    if agent_is_committing():
         yield from frozen_problems(path, written)
     if found:
         return

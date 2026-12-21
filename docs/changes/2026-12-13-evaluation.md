@@ -160,8 +160,8 @@ longer control training. Bare checkpoint directories also retain the
 criterion names and directions needed to restore a winner from a template.
 
 The review checker counted new empty cells as reviewer edits for authors
-outside its original author list. It now looks for reviewer content before
-treating a row as reviewed.
+outside its original author list. It now recognizes both Codex and Claude
+as authors and co-authors while preserving the rule for human reviewers.
 
 ## Tests
 
@@ -206,7 +206,9 @@ Paths are relative to `tests/`.
 | Test | Verdict | Condition | Evidence |
 |---|---|---|---|
 | `test_analysis_ode.py::test_fhn_reference_invariants` | keep | | `test_analysis_ode.py:716` The divergence integral and periodic Schur method agree across shooting meshes. |
+| `test_analysis_ode.py::test_invariants_at_distinct_rates` | keep | | `test_analysis_ode.py:729` Hopf rates 1 and 1.5 fix separate spectra, periods and decay. |
 | `test_baseline.py::test_phase_autoencoder_learns_the_hopf_phase` | keep | | `test_baseline.py:187` Learning is checked against the analytic Hopf phase and intrinsic frequency. |
+| `test_check_changes.py::test_review_commits_are_those_agents_did_not_write` | keep | | `test_check_changes.py:40` A disposable Git history isolates human review rows from both agent identities. |
 | `test_comparison.py::test_prediction_targets` | keep | | `test_comparison.py:24` The known errors 1 and 4 exclude the input from prediction. |
 | `test_comparison.py::test_domain_reduction` | keep | | `test_comparison.py:34` Direct enumeration gives five supported points and a weighted mean of six. |
 | `test_comparison.py::test_orientation_and_coverage` | keep | | `test_comparison.py:47` A reversed clock with missing points fixes both coverage denominators. |
@@ -226,7 +228,9 @@ Paths are relative to `tests/`.
 | `test_experiment.py::test_run_create_refuses_an_existing_run_and_resume_is_explicit` | keep | | `test_experiment.py:268` Refusing accidental replacement protects the original three updates. |
 | `test_experiment.py::test_criteria_fixed_on_resume` | keep | | `test_experiment.py:297` Byte equality protects selection history after a rejected change. |
 | `test_experiment.py::test_resume_preserves_monitor_events_and_updates` | keep | | `test_experiment.py:343` An uninterrupted control checks the resumed state and prior reference. |
+| `test_plotting.py::test_supplied_phase_calibration` | keep | | `test_plotting.py:599` An imposed eighth turn fixes both the isochron gap and squared grid error. |
 | `test_replay.py::test_reference_identity` | keep | | `test_replay.py:15` Quarter-turn labels and a stale grid check reference isolation. |
+| `test_replay.py::test_reference_conventions_and_system` | keep | | `test_replay.py:32` Incompatible units and orbit lengths cannot silently change the score and disabled monitors make no calls. |
 | `test_training.py::test_trainer_stops_on_exhausted_loader_and_evaluates_on_schedule` | keep | | `test_training.py:289` Seven batches impose evaluation steps 3, 6 and 7. |
 | `test_training.py::test_evaluation_on_exact_models_is_exact` | keep | | `test_training.py:352` Exact charts and a shifted frequency distinguish numerical error from mismatch. |
 | `test_training.py::test_non_finite_validation_metric_stops_the_run_before_checkpointing` | keep | | `test_training.py:383` A rejected loss protects the previous good state while empty buckets remain legal. |
@@ -238,6 +242,7 @@ Paths are relative to `tests/`.
 | `test_training.py::test_monitor_independence` | keep | | `test_training.py:643` An unmonitored control fixes all training updates. |
 | `test_training.py::test_bad_parameters_stop_before_saving` | keep | | `test_training.py:661` A nonfinite optimizer update must stop before replacing a good state. |
 | `test_training.py::test_retention_union_after_reopen` | keep | | `test_training.py:670` A literal score sequence fixes the retained set and protects the first winner across reopening. |
+| `test_training.py::test_validation_failure_propagation` | keep | | `test_training.py:702` The required set is checked before a broken diagnostic can mask the error. |
 
 ## Open issues
 
@@ -298,8 +303,8 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/analysis/domains.py` — map independent points and combine weighted reductions with their actual support | | |
 | `src/deep_isochron/training/losses.py` — use subsequent predictions in the observation objective | | |
 | `tests/test_comparison.py` — check analytic calibrations, signed scales, flow routes and projected residuals | | |
-| `tests/test_training.py` — exercise finite checks, monitor independence and persistent winner selection | | |
-| `scripts/checks/check_changes.py` — ignore blank reviewer cells when detecting reviewed rows | | |
+| `tests/test_training.py` — check finite losses, probe errors, independent updates and durable winners | | |
+| `scripts/checks/check_changes.py` — recognize agent authors and trailers while preserving human review rows | | |
 | `docs/design/phase-comparison.md` — document ambiguity, orientation and masks in the public API | | |
 | `docs/design/conjugacy-residuals.md` — document signed residuals, optional quantities and integration routes | | |
 | `src/deep_isochron/analysis/__init__.py` — expose alignment and deformation without loading training | | |
@@ -310,7 +315,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/model/autoencoder.py` — expose intrinsic period and decay | | |
 | `src/deep_isochron/model/conjugacy.py` — expose the induced physical vector field and model rates | | |
 | `tests/helpers.py` — set the tolerance from shooting and divergence refinement | | |
-| `tests/test_analysis_ode.py` — check the period and nontrivial exponent by independent methods | | |
+| `tests/test_analysis_ode.py` — check refinement and distinguish rates on separate systems | | |
 | `src/deep_isochron/analysis/comparison/conjugacy.py` — compare flow, velocity, transport and equilibrium invariants | | |
 | `src/deep_isochron/systems/normal_forms/integration.py` — preserve the derivative of the flow at the latent origin | | |
 | `configs/train.yaml` — configure two winners and optional independent reference monitoring | | |
@@ -325,7 +330,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/training/trainer.py` — check training and required losses and submit every eligible state once | | |
 | `tests/test_baseline.py` — score the learned chart through the split validation interface | | |
 | `tests/test_experiment.py` — verify unchanged runs on rejection, custom template restoration and stream continuity | | |
-| `tests/test_replay.py` — protect replay from stale or absent references | | |
+| `tests/test_replay.py` — check conventions, disabled references and cross-system warnings | | |
 | `justfile` — exercise periodic saves alongside observation winners in smoke training | | |
 | `src/deep_isochron/training/checkpoint.py` — persist criteria and retain the union of snapshots, winners and latest state | | |
 | `scripts/evaluation_replay.py` — train matching controls and replay analytic and numerical grids | | |
@@ -338,3 +343,5 @@ replication remain future work. Joon reviews the implementation and merges.
 | `docs/decisions/0021-scientific-evaluation.md` — adopt the scientific evaluation decision and retain its history | | |
 | `docs/guides/evaluation.md` — show executable training, replay, refinement and continuation | | |
 | `docs/guides/experiments.md` — update experiment creation and checkpoint restoration examples | | |
+| `tests/test_check_changes.py` — distinguish agent commits from human review commits in a fresh repository | | |
+| `tests/test_plotting.py` — verify that plotting and grid scoring preserve an imposed eighth-turn bias | | |

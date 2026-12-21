@@ -10,7 +10,6 @@ import pytest
 DOCUMENT = Path("docs/changes/2026-01-01-example.md")
 JOON = ("Joon", "joon@example.org")
 CLAUDE = ("Claude", check_changes.CLAUDE_EMAIL)
-TRAILER = f"Co-Authored-By: Claude <{check_changes.CLAUDE_EMAIL}>"
 
 
 def _document(*rows: str) -> str:
@@ -37,19 +36,24 @@ def _commit(text: str, author: tuple[str, str], message: str) -> str:
     return shown.stdout.strip()
 
 
-def test_review_commits_are_those_claude_did_not_write(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("agent", [CLAUDE, ("Codex", "codex@openai.com")])
+def test_review_commits_are_those_agents_did_not_write(
+    agent, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A commit that adds rows is a review only when neither its author nor a
-    ``Co-Authored-By`` trailer is Claude; a filled *Thoughts* cell by Joon is one."""
+    ``Co-Authored-By`` trailer names an agent. A human review counts."""
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "--quiet"], check=True)
     one = "| `a.py` — new. | | |"
     two = "| `b.py` — new. | | |"
     three = "| `c.py` — new. | | |"
     base = _commit(_document(), JOON, "Base")
-    _commit(_document(one), CLAUDE, "Rows by Claude as author")
-    _commit(_document(one, two), JOON, f"Rows by Claude under a trailer\n\n{TRAILER}")
+    _commit(_document(one), agent, "Rows by agent as author")
+    _commit(
+        _document(one, two),
+        JOON,
+        f"Rows by agent under a trailer\n\nCo-Authored-By: {agent[0]} <{agent[1]}>",
+    )
     rows_by_joon = _commit(_document(one, two, three), JOON, "Rows by Joon")
     reviewed = "| `a.py` — new. | Fine. | |"
     review = _commit(_document(reviewed, two, three), JOON, "Review")

@@ -694,3 +694,30 @@ def test_retention_union_after_reopen(tmp_path, names) -> None:
             assert int(ck.restore(template, best=name).step) == step
         assert int(ck.restore(template, 3).step) == 3
         assert int(ck.restore(template).step) == 6
+
+
+@pytest.mark.protects(
+    "an invalid observation contract or broken probe must not go unnoticed"
+)
+def test_validation_failure_propagation():
+    """Probe errors propagate and an empty required set fails before evaluation."""
+    trainer = Trainer(optax.adam(0.05), LinearLoss())
+
+    def broken(model):
+        """Simulate a bug in an optional diagnostic."""
+        raise RuntimeError("broken probe")
+
+    def run(required):
+        """Run once with a specified observation contract."""
+        trainer.train(
+            linear_model(),
+            linear_batches(1),
+            key=jax.random.key(0),
+            evaluate=broken,
+            required_losses=required,
+        )
+
+    with pytest.raises(ValueError, match="nonempty"):
+        run(())
+    with pytest.raises(RuntimeError, match="broken probe"):
+        run(("val/mse",))
