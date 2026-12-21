@@ -200,3 +200,14 @@ def test_sampled_rotation() -> None:
         flow.latent_residual[:, 0], [eps / (2 * jnp.pi), 0.0, 0.0], atol=1e-15
     )
     np.testing.assert_allclose(jax.grad(h)(0.0) - 1.0, eps)
+
+
+def test_signed_amplitude_scale() -> None:
+    """A sign reversal is allowed, but adding an intercept leaves residuals."""
+    from deep_isochron.analysis.comparison import compare_amplitude
+
+    x = jnp.array([-1.0, 0.0, 1.0, 2.0])
+    fit = compare_amplitude(x, -3 * x + 5, region=x < 2)
+    assert fit.scale == -3.0
+    np.testing.assert_allclose(fit.residual[:3], -5.0)
+    assert jnp.isnan(fit.residual[3])

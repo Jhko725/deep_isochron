@@ -12,10 +12,6 @@ from .checkpoint import (
     NullCheckpointer as NullCheckpointer,
     OrbaxCheckpointer as OrbaxCheckpointer,
 )
-from .evaluation import (
-    align_phases as align_phases,
-    PhaseAlignment as PhaseAlignment,
-)
 from .loggers import (
     DelayedLogger as DelayedLogger,
     EpochLogger as EpochLogger,

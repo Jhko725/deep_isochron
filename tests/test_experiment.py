@@ -223,7 +223,7 @@ def test_from_config_then_manual_training_loop_reopens_with_load_run(
         num_steps=3,
         logger=logger,
         checkpointer=exp.run.checkpointer(save_every=1),
-        evaluate=exp.evaluator,
+        evaluate=exp.validate,
         eval_every=2,
     )
     assert int(state.step) == 3 and logger.records
@@ -250,7 +250,7 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
             exp.loaders.train,
             num_steps=2,
             checkpointer=ckpt,
-            evaluate=exp.evaluator,
+            evaluate=exp.validate,
             eval_every=2,
         )
     cfg_found, loaded = load_run(ckpt_dir, template=state0)

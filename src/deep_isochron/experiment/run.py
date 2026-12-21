@@ -326,7 +326,7 @@ class Experiment:
     - `state`: The initial or restored state.
     - `start_step`: Its step.
     - `loaders`: The loaders, sliced at `start_step`.
-    - `evaluator`: The evaluator.
+    - `validate`: The observation losses and monitors.
     """
 
     run: Run
@@ -336,7 +336,7 @@ class Experiment:
     state: TrainerState
     start_step: int
     loaders: Loaders
-    evaluator: Validation
+    validate: Validation
 
     @property
     def cfg(self) -> DictConfig:
@@ -387,7 +387,7 @@ class Experiment:
                 ),
                 required_losses=("val/mse", "val/final_mse"),
                 checkpointer=checkpointer,
-                evaluate=self.evaluator,
+                evaluate=self.validate,
                 eval_every=cfg.eval_every,
             )
         finally:
@@ -465,7 +465,7 @@ class Experiment:
             state=state,
             start_step=start_step,
             loaders=loaders,
-            evaluator=evaluator,
+            validate=evaluator,
         )
 
 

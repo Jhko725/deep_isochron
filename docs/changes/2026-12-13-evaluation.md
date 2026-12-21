@@ -253,21 +253,20 @@ land with the corresponding API changes. AUTO built with local GNU Fortran 14.
 | `docs/index.md` — open the approved implementation plan and third review round | | |
 | `docs/plans/2026-12-21-evaluation.md` — open the approved implementation plan and third review round | | |
 | `docs/roadmap.md` — open the approved implementation plan and third review round. score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference. compare flows, fields, transport and equilibrium invariants. separate observation losses, reference monitors and nonfinite checks. verify analytic and numerical replay in fresh processes | | |
-| `docs/architecture.md` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. compare flows, fields, transport and equilibrium invariants. separate observation losses, reference monitors and nonfinite checks | | |
+| `docs/architecture.md` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. compare flows, fields, transport and equilibrium invariants. separate observation losses, reference monitors and nonfinite checks. migrate callers to shared calibration and retire the combined evaluator | | |
 | `docs/decisions/0009-trainer-losses-schedules-checkpoints.md` — score subsequent observations and preserve weighted spatial support | | |
-| `src/deep_isochron/analysis/comparison/__init__.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. compare flows, fields, transport and equilibrium invariants | | |
+| `src/deep_isochron/analysis/comparison/__init__.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. compare flows, fields, transport and equilibrium invariants. migrate callers to shared calibration and retire the combined evaluator | | |
 | `src/deep_isochron/analysis/comparison/prediction.py` — score subsequent observations and preserve weighted spatial support | | |
 | `src/deep_isochron/analysis/domains.py` — score subsequent observations and preserve weighted spatial support | | |
-| `src/deep_isochron/training/evaluation.py` — score subsequent observations and preserve weighted spatial support. separate observation losses, reference monitors and nonfinite checks | | |
 | `src/deep_isochron/training/losses.py` — score subsequent observations and preserve weighted spatial support | | |
-| `tests/test_comparison.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference. compare flows, fields, transport and equilibrium invariants | | |
-| `tests/test_training.py` — score subsequent observations and preserve weighted spatial support. separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
+| `tests/test_comparison.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference. compare flows, fields, transport and equilibrium invariants. migrate callers to shared calibration and retire the combined evaluator | | |
+| `tests/test_training.py` — score subsequent observations and preserve weighted spatial support. separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes. migrate callers to shared calibration and retire the combined evaluator | | |
 | `scripts/checks/check_changes.py` — ignore blank reviewer cells so adding rows under a Codex identity cannot close the round | | |
-| `docs/design/phase-comparison.md` — apply the pinned formatter to the design examples | | |
+| `docs/design/phase-comparison.md` — apply the pinned formatter to the design examples. migrate callers to shared calibration and retire the combined evaluator | | |
 | `docs/design/conjugacy-residuals.md` — apply the pinned formatter to the design examples | | |
 | `src/deep_isochron/analysis/__init__.py` — calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
 | `src/deep_isochron/analysis/comparison/phase.py` — calibrate once and compare phase on weighted grids and transects | | |
-| `src/deep_isochron/analysis/model.py` — calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
+| `src/deep_isochron/analysis/model.py` — calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference. migrate callers to shared calibration and retire the combined evaluator | | |
 | `docs/experiments/2026-12-15-equilibrium-ablation.md` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
 | `docs/verification.md` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
 | `src/deep_isochron/model/autoencoder.py` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
@@ -280,15 +279,20 @@ land with the corresponding API changes. AUTO built with local GNU Fortran 14.
 | `src/deep_isochron/experiment/__init__.py` — separate observation losses, reference monitors and nonfinite checks | | |
 | `src/deep_isochron/experiment/data.py` — separate observation losses, reference monitors and nonfinite checks | | |
 | `src/deep_isochron/experiment/references.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `src/deep_isochron/experiment/run.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
+| `src/deep_isochron/experiment/run.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes. migrate callers to shared calibration and retire the combined evaluator | | |
 | `src/deep_isochron/experiment/validation.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `src/deep_isochron/training/__init__.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `src/deep_isochron/training/validation.py` — separate observation losses, reference monitors and nonfinite checks | | |
+| `src/deep_isochron/training/__init__.py` — separate observation losses, reference monitors and nonfinite checks. migrate callers to shared calibration and retire the combined evaluator | | |
+| `src/deep_isochron/training/validation.py` — separate observation losses, reference monitors and nonfinite checks. migrate callers to shared calibration and retire the combined evaluator | | |
 | `scripts/diagnostics/find_nan.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
 | `src/deep_isochron/training/trainer.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
 | `tests/test_baseline.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `tests/test_experiment.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
+| `tests/test_experiment.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes. migrate callers to shared calibration and retire the combined evaluator | | |
 | `tests/test_replay.py` — separate observation losses, reference monitors and nonfinite checks | | |
 | `justfile` — retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
 | `src/deep_isochron/training/checkpoint.py` — retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
 | `scripts/evaluation_replay.py` — retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
+| `docs/design/0021-scientific-evaluation.md` — migrate callers to shared calibration and retire the combined evaluator | | |
+| `docs/design/observation-measures.md` — migrate callers to shared calibration and retire the combined evaluator | | |
+| `prototype.ipynb` — migrate callers to shared calibration and retire the combined evaluator | | |
+| `src/deep_isochron/analysis/comparison/amplitude.py` — migrate callers to shared calibration and retire the combined evaluator | | |
+| `src/deep_isochron/plotting/isochrons.py` — migrate callers to shared calibration and retire the combined evaluator | | |

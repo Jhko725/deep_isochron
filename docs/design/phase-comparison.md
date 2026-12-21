@@ -114,7 +114,7 @@ orientation of the reference. The sign of the Jacobian determinant of a spatial 
 cannot settle the orientation of a model's phase.
 
 The present [alignment
-routine](../../src/deep_isochron/training/evaluation.py#L85) tries both
+routine](../../src/deep_isochron/analysis/model.py#L128) tries both
 orientations. **[code]** That search stays as it is and runs by explicit request
 only, for a model whose convention is unknown, and no further method of matching
 orientations is built. **[decided 2026-12-15]** When a model is known to reverse the
@@ -218,7 +218,7 @@ The alignment is a result of its own, separate from any comparison. It holds the
 orientation, the offset, the fitting method, the alignment points and the magnitude
 of the average. The errors and their RMS belong to a particular comparison, because
 the same alignment is applied to many sets of points. The present
-[PhaseAlignment](../../src/deep_isochron/training/evaluation.py#L64) holds the
+[PhaseAlignment](../../src/deep_isochron/analysis/model.py#L96) holds the
 residual and its RMS beside the orientation and the offset, so the `evaluation`
 round separates them. **[code]**
 

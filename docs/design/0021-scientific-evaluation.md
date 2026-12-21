@@ -71,19 +71,9 @@ names a source, **[code]** marks a statement read in the tree on the date above,
   | A grid over a spatial region | Accuracy of the phase field as a whole | Primary |
   | Points chosen for their geometry, such as reference isochrons, transects and neighborhoods of the unstable equilibrium | Resolution of particular structures | Primary |
   | Points of the cycle with a perturbation added | Phase response, as an application | Application |
-- **The evaluator takes its reference from the data configuration.** At `afa63ad`,
-  [experiment/data.py](../../src/deep_isochron/experiment/data.py#L250) builds the
-  evaluator's reference from the configuration that generated the training data. To
-  study another oscillator, or to refine a reference independently of a run, we need
-  to specify the system and the evaluation points separately from the data. **[code]**
-- **A diagnostic value can stop a run.**
-  [evaluation.py](../../src/deep_isochron/training/evaluation.py#L404) returns window
-  predictions, comparisons with normal forms and deformation diagnostics in one
-  mapping. Before it saves a checkpoint,
-  [trainer.py](../../src/deep_isochron/training/trainer.py#L159) checks every value of
-  that mapping for finiteness and excuses only two named keys. An undefined diagnostic
-  can therefore interrupt a run in which the training loss and all parameters are
-  finite. **[code]**
+- Earlier runs coupled the scientific reference to the data configuration and
+  treated undefined diagnostics as failed validation. The present experiment layer
+  binds references separately and only observation losses enter selection.
 
 ### Forces
 
@@ -126,8 +116,8 @@ The design documents use the following terms in one sense each.
 | convenience function | the function of a comparison that takes a model and calls the primitive |
 | coverage | the weighted fraction of the evaluation points that a score describes |
 
-The `evaluation` round implements three groups of comparisons. Each design document
-derives the quantities of its group and names the result types.
+The first round implements phase and conjugacy comparisons. The third round
+will compare the isochron curves themselves.
 
 | group | design document | results |
 |---|---|---|

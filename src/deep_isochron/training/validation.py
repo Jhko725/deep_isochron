@@ -14,6 +14,7 @@ import numpy as np
 from jaxtyping import Array, Float
 
 from ..analysis.comparison import prediction_errors as errors
+from ..analysis.comparison.amplitude import amplitude_scale
 from ..data.device import single_threaded
 from ..model.autoencoder import PhaseAmplitudeAutoencoder
 from ..model.base import AbstractPhaseAmplitudeModel
@@ -163,9 +164,7 @@ def phase_amplitude_agreement(sums: dict[str, Array]) -> tuple[Array, Array]:
         circular_std_from_resultant(jnp.abs(sums["z_plus"]) / n),
         circular_std_from_resultant(jnp.abs(sums["z_minus"]) / n),
     ) / (2 * jnp.pi)
-    scale = jnp.where(
-        (sums["aa"] > 0) & (sums["ap"] != 0), sums["ap"] / sums["aa"], jnp.nan
-    )
+    scale = amplitude_scale(sums["ap"], sums["aa"])
     return spread, scale
 
 

@@ -6,7 +6,7 @@ Four figures, each the shape of the notebook cell it grew from
 phase field as a panel, with every $k$-th reference isochron over it as a thin white
 curve, so the curves read as its contour lines; `plot_phase_comparison` sets the
 reference field, a model's field and their aligned difference side by side, the model's
-phase aligned by `analysis.phase_offset` and `training.align_phases`;
+phase aligned by `analysis.align_phase`;
 `plot_isochron_match` draws the reference isochrons colored by phase on the cyclic map,
 and, when a model is given, the learned isochron of each phase dashed in the same
 color; `plot_isochron_hairpins` follows one reference isochron into the phaseless
@@ -29,11 +29,11 @@ from jaxtyping import Float
 from matplotlib.axes import Axes
 from matplotlib.colors import Colormap, Normalize
 
-from ..analysis.model import phase_offset
+from ..analysis.comparison import compare_phase
+from ..analysis.model import align_phase, PhaseAlignment
 from ..analysis.ode import find_equilibrium, Isochron, IsochronFoliation, LimitCycle
 from ..model.base import AbstractPhaseAmplitudeModel
 from ..model.conjugacy import ConjugateLatentDynamics
-from ..training.evaluation import align_phases, PhaseAlignment
 from ..utils.numerics import phase_difference, wrap_phase
 from .style import colored_curve, pale
 from .trajectories import cycle_curve
@@ -106,12 +106,19 @@ class PhaseComparison:
 
     - `alignment`: The model's phase aligned with the reference field.
     - `isochron_gaps`: Per reference isochron, the largest aligned difference between
-        the model's phase on its points and its phase, in radians: how far each AUTO
+        the model's phase on its points and its phase, in turns: how far each AUTO
         curve is from a level set of the model's phase. Empty without isochrons.
     """
 
     alignment: PhaseAlignment
     isochron_gaps: Float[np.ndarray, " k"]
+
+
+def _calibration(
+    model, cycle: LimitCycle, alignment: PhaseAlignment | None
+) -> PhaseAlignment:
+    """Only the reference orbit may supply a missing calibration."""
+    return align_phase(model, cycle) if alignment is None else alignment
 
 
 def plot_phase_comparison(
@@ -122,13 +129,13 @@ def plot_phase_comparison(
     model: AbstractPhaseAmplitudeModel,
     isochrons: tuple[Isochron, ...] = (),
     *,
+    alignment: PhaseAlignment | None = None,
     name: str = "",
 ) -> tuple[plt.Figure, PhaseComparison]:
     r"""The reference phase field, the model's phase field and their aligned difference,
     side by side.
 
-    The model's phase is aligned to the reference by `align_phases`, seeded with the
-    offset that `phase_offset` finds at the reference's phase 0, so the left panel
+    A supplied alignment takes precedence over cycle calibration. The left panel
     shows the reference field mapped into the model's phase, the middle one the
     model's own field over the reference's mask, and the right one the residual on a
     diverging map whose range is the 99.5th percentile of its magnitude; both cycles
@@ -146,16 +153,13 @@ def plot_phase_comparison(
 
     The figure and the `PhaseComparison`.
     """
-    offset, sense = phase_offset(model, cycle)
-    grid = np.stack(np.meshgrid(xs, ys), axis=-1).reshape(-1, 2)
-    model_field = np.asarray(jax.vmap(model.phase)(jnp.asarray(grid)))
-    model_field = model_field.reshape(field.shape)
-    mask = np.isfinite(field)
-    alignment = align_phases(
-        jnp.asarray(model_field), jnp.asarray(field), offset=float(offset)
-    )
-    residual = alignment.residual
-    sense, offset = alignment.sense, alignment.offset
+    alignment = _calibration(model, cycle, alignment)
+    grid = jnp.stack(jnp.meshgrid(jnp.asarray(xs), jnp.asarray(ys)), axis=-1)
+    result = compare_phase(model, grid, jnp.asarray(field), alignment)
+    model_field = np.asarray(result.raw)
+    mask = np.asarray(result.reference_valid & result.predicted_valid)
+    residual = np.asarray(result.error)
+    sense, offset = float(alignment.orientation), float(alignment.offset)
 
     fig, axes = plt.subplots(
         1, 3, figsize=(12, 4), constrained_layout=True, sharey=True
@@ -200,6 +204,7 @@ def plot_isochron_match(
     foliation: IsochronFoliation,
     model: AbstractPhaseAmplitudeModel | None = None,
     *,
+    alignment: PhaseAlignment | None = None,
     n_radii: int = 400,
     name: str = "",
     every: int = 1,
@@ -232,7 +237,7 @@ def plot_isochron_match(
     lo, hi = points.min(axis=0), points.max(axis=0)
     gaps: list[float] = []
     if model is not None:
-        offset, sense = phase_offset(model, cycle)
+        alignment = _calibration(model, cycle, alignment)
         ax.plot(*_learned_curve(model).T, color="0.5", lw=1.0, ls="--")
         corners = np.array([[x, y] for x in (lo[0], hi[0]) for y in (lo[1], hi[1])])
         r_max = 1.1 * float(
@@ -251,7 +256,8 @@ def plot_isochron_match(
         )
 
         if model is not None:
-            theta = wrap_phase(sense * iso.phase + offset)
+            assert alignment is not None
+            theta = alignment.to_model(jnp.asarray(iso.phase))
             learned = np.array(model.isochron(theta, radii))
             outside = ((learned < lo) | (learned > hi)).any(axis=1)
             learned[outside] = np.nan
@@ -306,6 +312,7 @@ def plot_isochron_hairpins(
     foliation: IsochronFoliation,
     model: ConjugateLatentDynamics,
     *,
+    alignment: PhaseAlignment | None = None,
     index: int | None = None,
     min_excursion: float = 0.05,
     zoom_half_width: float | None = None,
@@ -346,7 +353,7 @@ def plot_isochron_hairpins(
         raise ValueError(f"no equilibrium by Newton from the centroid {centroid}.")
     q = np.asarray(q_array)
     q_model = np.asarray(model.equilibrium())
-    offset, sense = phase_offset(model, cycle)
+    alignment = _calibration(model, cycle, alignment)
     isos = foliation.isochrons
     k = (
         int(np.argmin([np.linalg.norm(iso.points - q, axis=1).min() for iso in isos]))
@@ -354,7 +361,7 @@ def plot_isochron_hairpins(
         else index
     )
     iso = isos[k]
-    theta = wrap_phase(sense * iso.phase + offset)
+    theta = alignment.to_model(jnp.asarray(iso.phase))
     arclength = iso.arclength
     radii = jax.vmap(model.isochron_coordinate)(jnp.asarray(iso.points))
     matched = np.array(model.isochron(theta, radii))

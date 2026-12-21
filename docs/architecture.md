@@ -97,6 +97,7 @@ deep_isochron
 ├── analysis/                the limit cycle and its neighborhood, numerically  ── ADR-0012
 │   ├── domains.py           spatial batching, weighted sums, counts and masses
 │   ├── comparison/          pointwise comparisons
+│   │   ├── amplitude.py     signed amplitude scale and residuals
 │   │   ├── conjugacy.py     flows, fields, transport rates and invariants
 │   │   ├── phase.py         aligned phases, coverage, lifts and crossings
 │   │   └── prediction.py    signed prediction errors by component and horizon
@@ -174,18 +175,14 @@ deep_isochron
 │   ├── loggers.py           Logger base class; Null / List / Print / Wandb; DelayedLogger;
 │   │                        MultiLogger; EpochLogger
 │   ├── checkpoint.py        Checkpointer base class; OrbaxCheckpointer (whole state)
-│   ├── validation.py        observation losses and optional monitors
-│   └── evaluation.py        Evaluator(val_data, reference, t_split) on the model contract;
-│                            val/mse_early | late by window start (design: validation-split);
-│                            align_phases(model, reference, offset=) -> PhaseAlignment
-│                            (sense, offset, residual, rms): the aligned phase error (M)
+│   └── validation.py        observation losses and optional monitors
 ├── experiment/              configs -> a run (config parsing + instantiation only) ── ADR-0011
 │   ├── references.py        independent numerical and analytic phase references
 │   ├── validation.py        bind references to held-out evaluation
 │   ├── compose.py           compose(*overrides): the train config as train.py sees it
 │   ├── instantiate.py       `_target_` instantiation with YAML lists as tuples
 │   ├── data.py              dataset_file / build_source (never generates) / generate_dataset /
-│                            load_or_generate_source (notebooks); build_evaluator;
+│                            load_or_generate_source (notebooks);
 │   │                        build_window_source / Loaders.from_config (resume = slice);
 │   │                        validation_t_split
 │   ├── isochrons.py         IsochronConfig / CycleConfig / PhasesConfig, the schemas of

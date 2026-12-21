@@ -26,6 +26,8 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import pytest
+from deep_isochron.analysis import fit_phase_alignment
+from deep_isochron.analysis.comparison import phase_errors
 from deep_isochron.data import (
     generate,
     OnCycleGaussian,
@@ -50,7 +52,6 @@ from deep_isochron.training import (
     Trainer,
     Validation,
 )
-from deep_isochron.training.evaluation import align_phases
 from deep_isochron.training.losses import (
     alpha_schedule,
     batch_center_of_mass,
@@ -525,22 +526,18 @@ def test_bounding_box_grid_and_circular_std():
     assert circular_std(jnp.linspace(0, 1, 8, endpoint=False)) > 0.3
 
 
-def test_align_phases_recovers_sense_and_offset_and_ignores_nan():
-    """A model phase that is the reference reversed and shifted by 0.7 aligns with
-    sense −1, offset 0.7 and a residual at round-off, held as NumPy, with ``nan``
-    entries ignored; a given offset is kept and only the sense chosen."""
+def test_search_with_missing_phase() -> None:
+    """Search uses common support and respects a supplied offset."""
     reference = jnp.linspace(0.0, 1.0, 50, endpoint=False)
-    model = wrap_phase(-reference + 0.7).at[3].set(jnp.nan)
-    alignment = align_phases(model, reference)
-    assert alignment.sense == -1.0
-    assert abs(alignment.offset - 0.7) < 1e-9 and alignment.rms < 1e-9
-    assert isinstance(alignment.residual, np.ndarray)
-    assert bool(np.isnan(alignment.residual[3]))
-    seeded = align_phases(model, reference, offset=0.7)
-    assert seeded.sense == -1.0 and seeded.offset == 0.7
+    raw = wrap_phase(-reference + 0.7).at[3].set(jnp.nan)
+    for offset in (None, 0.7):
+        fit = fit_phase_alignment(raw, reference, orientation="search", offset=offset)
+        assert fit.orientation == -1.0 and fit.valid_weight == 49
+        assert abs(fit.offset - 0.7) < 1e-9
+        field = phase_errors(fit.to_reference(raw), reference)
+        assert field.mean_squared_error < 1e-18 and jnp.isnan(field.error[3])
 
 
-# -------------------------------------------------------------------- 6. checkpoint --
 @pytest.mark.protects("the best checkpoint would be chosen without its metric")
 def test_orbax_checkpointer_round_trip(tmp_path):
     """Over a 20-step run with ``save_every=5`` the checkpointer keeps the best (10)

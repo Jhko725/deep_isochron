@@ -200,7 +200,7 @@ both use this rule. **[decided 2026-12-15]**
 The sampler does not yet follow it. The [mixed
 sampler](../../src/deep_isochron/data/windows/batched.py#L244) draws its early
 windows from the starts for which the whole window ends before the boundary, while
-the [validation split](../../src/deep_isochron/training/evaluation.py#L155) calls a
+the [validation split](../../src/deep_isochron/training/validation.py#L61) calls a
 window early when it starts before the boundary. **[code]** With the defaults
 `length: 50` and `split_idx: 50` of
 [train.yaml](../../configs/train.yaml#L20), the sampler's early range is the single
