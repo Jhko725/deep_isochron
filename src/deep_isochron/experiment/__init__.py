@@ -24,7 +24,6 @@ from .compose import (
     CONFIG_DIR as CONFIG_DIR,
 )
 from .data import (
-    build_evaluator as build_evaluator,
     build_source as build_source,
     build_window_source as build_window_source,
     dataset_file as dataset_file,
@@ -46,6 +45,11 @@ from .isochrons import (
 )
 from .logging import build_logger as build_logger
 from .model import build_inn as build_inn, build_model as build_model
+from .references import (
+    compute_reference as compute_reference,
+    load_reference as load_reference,
+    save_reference as save_reference,
+)
 from .run import (
     configure_jax as configure_jax,
     Experiment as Experiment,
@@ -61,6 +65,7 @@ from .training import (
     build_trainer as build_trainer,
     resolved as resolved,
 )
+from .validation import build_validation as build_validation
 
 
 def _register_schemas() -> None:

@@ -6,7 +6,7 @@ solver exactly as the generation script does, computes the metadata hash with
 ``generation_metadata`` and loads ``<out_dir>/<name>-<hash>.nc``. It never generates;
 a missing file is an error naming the command to run, since generation is explicit
 (ADR-0011). ``Loaders.from_config`` builds the training stream and the validation
-dataset, and ``build_evaluator`` the ``Evaluator``.
+dataset.
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ from ..data import (
 )
 from ..data.windows import mixed_ranges, WindowBatchSource
 from ..systems.normal_forms import AbstractNormalForm
-from ..training import Evaluator
 from .instantiate import instantiate
 
 
@@ -117,7 +116,7 @@ def load_or_generate_source(data_cfg: DictConfig) -> TimeSeriesDataSource:
 
 
 def reference_normal_form(data_cfg: DictConfig) -> AbstractNormalForm | None:
-    """The normal form the data were generated from, the ``Evaluator``'s ground
+    """The normal form the data were generated from, the optional ground
     truth for phase and amplitude, or ``None`` for an observed system such as
     FitzHugh–Nagumo."""
     system = instantiate(data_cfg.system)
@@ -245,16 +244,3 @@ def build_window_source(
             range_weights=(float(s.weights[0]), float(s.weights[1])),
         )
     raise ValueError(f"unknown windows.sampling.kind {kind!r}.")
-
-
-def build_evaluator(
-    cfg: DictConfig, source: TimeSeriesDataSource, loaders: Loaders
-) -> Evaluator:
-    """The run's ``Evaluator``: the validation dataset of `loaders`, the generating
-    normal form as reference when there is one, and ``validation.t_split`` resolved
-    against the sampler."""
-    return Evaluator(
-        loaders.val,
-        reference=reference_normal_form(cfg.data),
-        t_split=validation_t_split(cfg, source),
-    )

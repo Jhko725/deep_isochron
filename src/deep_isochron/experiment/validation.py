@@ -1,0 +1,98 @@
+"""Bind a fixed scientific monitor to a validation schedule."""
+
+import warnings
+from pathlib import Path
+
+import jax.numpy as jnp
+from omegaconf import DictConfig, OmegaConf
+
+from ..analysis import fit_phase_alignment
+from ..analysis.comparison import compare_phase
+from ..analysis.domains import map_points
+from ..training.validation import Validation
+from .references import (
+    compute_reference,
+    load_reference,
+    PhaseReference,
+)
+
+
+def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
+    """Fit on the orbit once and report error and both coverage fractions."""
+    fit = fit_phase_alignment(
+        map_points(model.phase, reference.calibration),
+        reference.labels,
+        points=reference.calibration,
+        orientation=settings["orientation"],
+        method="cycle_average",
+        tolerance=settings["tolerance"],
+        weak_threshold=settings["weak_threshold"],
+    )
+    field = compare_phase(
+        model,
+        reference.points,
+        reference.phase,
+        fit,
+        weights=jnp.asarray(settings["weights"]),
+        region=jnp.asarray(settings["region"], dtype=bool),
+        converged=reference.converged,
+    )
+    return {
+        "phase/mse": field.mean_squared_error,
+        "phase/coverage": field.prediction_coverage,
+        "phase/reference_coverage": field.reference_coverage,
+        "phase/count": field.score.count,
+        "phase/weight": field.score.weight,
+        "phase/resultant": fit.resultant,
+        "phase/loss": fit.loss,
+        "phase/ambiguous": fit.ambiguous,
+        "phase/weak": fit.weak,
+        "phase/offset": fit.offset,
+        "phase/orientation": fit.orientation,
+        "phase/calibration_mass": fit.valid_weight,
+    }
+
+
+def prepare_reference(cfg: DictConfig) -> PhaseReference | None:
+    """Resolve an opt-in monitor before the run creates or rewrites any metadata."""
+    v = cfg.validation.phase
+    if not v.enabled:
+        return None
+    system = OmegaConf.to_container(cfg.data.system, resolve=True)
+    assert isinstance(system, dict)
+    if v.path:
+        ref = load_reference(Path(v.path))
+    else:
+        axis = jnp.linspace(v.lower, v.upper, v.size)
+        points = jnp.stack(jnp.meshgrid(axis, axis), axis=-1)
+        ref = compute_reference(system, points, samples=v.samples)
+    if ref.inputs["system"] != system:
+        warnings.warn("Reference system differs from the training system", stacklevel=2)
+    return ref
+
+
+def build_validation(
+    cfg: DictConfig,
+    *,
+    windows,
+    references: PhaseReference | None = None,
+    t_split: float | None = None,
+) -> Validation:
+    """Bind held-out windows independently of the scientific reference."""
+    settings = OmegaConf.to_container(cfg.phase, resolve=True)
+    assert isinstance(settings, dict)
+    if cfg.phase.enabled and references is None:
+        raise ValueError("Missing requested phase reference")
+
+    def monitor(model):
+        """Recompute the alignment for this model only."""
+        return (
+            phase_monitor(model, references, settings) if references is not None else {}
+        )
+
+    return Validation(
+        windows,
+        t_split=t_split,
+        conditioning=cfg.conditioning,
+        monitor=monitor if cfg.phase.enabled else None,
+    )

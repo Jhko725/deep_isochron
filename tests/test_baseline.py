@@ -24,11 +24,11 @@ from deep_isochron.model import (
 from deep_isochron.model.autoencoder import normalize_phase_plane
 from deep_isochron.systems import BautinNormalForm, HopfNormalForm
 from deep_isochron.training import (
-    Evaluator,
     ListLogger,
     PhaseAutoencoderLoss,
     ThresholdSwitch,
     Trainer,
+    Validation,
 )
 from deep_isochron.training.losses import (
     YAWATA_STAGE_1,
@@ -201,7 +201,7 @@ def test_phase_autoencoder_learns_the_hopf_phase():
         seed=0,
     )
     train_src, val_src = source.split_trajectories(0.125, seed=0)
-    evaluator = Evaluator(validation_windows(val_src, length).batch(128), reference=nf)
+    evaluator = Validation(validation_windows(val_src, length).batch(128), reference=nf)
     trainer = Trainer(
         optax.adam(1e-3),
         PhaseAutoencoderLoss(),
@@ -224,7 +224,7 @@ def test_phase_autoencoder_learns_the_hopf_phase():
     assert final["period"] == pytest.approx(period, rel=0.05)
     print(
         f"\nB12 Hopf: circular std of Θ error {final['phase/circ_std']:.3f}; "
-        f"corr(Y3, Ψ) = {final['amplitude/corr']:.2f}; learned period "
+        f"scale(Y3, Ψ) = {final['amplitude/scale']:.2f}; learned period "
         f"{final['period']:.3f} (exact {period:.3f}); learned κ = {final['kappa']:.3f} "
         f"(exact {float(nf.floquet_exponent()):.3f}); switched = "
         f"{bool(state.schedule_state)}"

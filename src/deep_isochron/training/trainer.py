@@ -8,8 +8,7 @@ loop: for each step, a batch from the loader, one ``train_step``, the metrics to
 logger, and every ``eval_every`` steps an evaluation whose metrics are logged and
 handed to the checkpointer.
 
-The loop never reads a device value itself: the logger decides when to sync
-(``loggers.DelayedLogger``), and evaluation syncs only every ``eval_every`` steps. The
+The loop checks one finite flag per step. The
 logger, the checkpointer and the evaluation function are injected, so tests run with
 ``NullLogger`` and ``NullCheckpointer`` and the experiment layer wires wandb, Orbax
 and the run directory.
@@ -115,11 +114,19 @@ class TrainerState(eqx.Module, Generic[M]):
         return eqx.filter(pytree, self.is_trainable)
 
 
-def _expected_nan(keys: list[str]) -> bool:
-    """Whether every key in `keys` is a metric that is ``nan`` by design when its
-    bucket is empty, ``val/mse_early`` or ``val/mse_late`` with no window on that side
-    of ``t_split``; such a ``nan`` must not stop a run."""
-    return all(k in ("val/mse_early", "val/mse_late") for k in keys)
+@eqx.filter_jit
+def _finite(model, loss):
+    """Transfer one flag, keeping the parameter tree on device."""
+    leaves = jax.tree.leaves(eqx.filter(model, eqx.is_inexact_array))
+    return jnp.all(
+        jnp.stack([jnp.isfinite(loss), *[jnp.all(jnp.isfinite(x)) for x in leaves]])
+    )
+
+
+def _check_finite(model, loss, step: int) -> None:
+    """Check a single device flag before exposing the state to a saver."""
+    if not bool(_finite(model, loss)):
+        raise FloatingPointError(f"Nonfinite loss or parameters at step {step}")
 
 
 def _check_run_lengths(num_steps: int | None, eval_every: int) -> None:
@@ -135,14 +142,13 @@ def _check_run_lengths(num_steps: int | None, eval_every: int) -> None:
 
 
 def _evaluate_and_save(
-    evaluate: Callable[[M], Mapping[str, Any]],
+    evaluate: Callable[[M], tuple[Mapping[str, Any], Mapping[str, Any]]],
     state: TrainerState[M],
     step: int,
     *,
     log: Logger,
     ckpt: Checkpointer,
     saved_step: int,
-    stop_on_nonfinite: bool,
     force: bool = False,
 ) -> int:
     """Evaluate `state.model` at `step`, log the metrics, and pass them with `state`
@@ -155,12 +161,14 @@ def _evaluate_and_save(
 
     **Raises:**
 
-    `FloatingPointError` before the save, when `stop_on_nonfinite` is set and a metric
-    is non-finite that is not ``nan`` by design (`_expected_nan`)."""
-    val_metrics = {k: float(v) for k, v in evaluate(state.model).items()}
-    log.log(val_metrics, step)
+    `FloatingPointError` for a nonfinite required observation loss."""
+    losses, monitors = evaluate(state.model)
+    if not losses or losses.keys() & monitors.keys():
+        raise ValueError("Expected nonempty observation losses and unique keys")
+    val_metrics = {k: float(v) for k, v in losses.items()}
+    log.log({**val_metrics, **monitors}, step)
     bad = sorted(k for k, v in val_metrics.items() if not math.isfinite(v))
-    if stop_on_nonfinite and bad and not _expected_nan(bad):
+    if bad:
         raise FloatingPointError(
             f"non-finite validation metrics at step {step}: {bad}; the state "
             f"was not checkpointed (last checkpoint: step {saved_step}). "
@@ -293,9 +301,9 @@ class Trainer(Generic[M]):
         key: PRNGKeyArray | None = None,
         logger: Logger | None = None,
         checkpointer: Checkpointer | None = None,
-        evaluate: Callable[[M], Mapping[str, Any]] | None = None,
+        evaluate: Callable[[M], tuple[Mapping[str, Any], Mapping[str, Any]]]
+        | None = None,
         eval_every: int = 1,
-        stop_on_nonfinite: bool = True,
     ) -> TrainerState[M]:
         """Run the loop until the loader ends, or for `num_steps` steps.
 
@@ -316,17 +324,8 @@ class Trainer(Generic[M]):
         - `key`: The PRNG key, required when starting from a model.
         - `logger`: The logger; `NullLogger` when ``None``.
         - `checkpointer`: The checkpointer; `NullCheckpointer` when ``None``.
-        - `evaluate`: ``model -> validation metrics`` (``training.evaluation``). They
-            are logged under their own keys and passed to ``checkpointer.save`` every
-            `eval_every` steps, and the final step is evaluated and checkpointed
-            regardless of the save policy; without `evaluate` there are no
-            intermediate checkpoints.
-        - `eval_every`: The evaluation interval in steps.
-        - `stop_on_nonfinite`: Whether a non-finite validation metric stops the run
-            with `FloatingPointError` before that state is checkpointed, so that the
-            last checkpoint on disk is a finite one, the starting point for
-            ``scripts/diagnostics/find_nan.py``. The check lives at the evaluations
-            because the loop itself never reads device values.
+        - `evaluate`: Return required losses and optional monitors separately.
+        - `eval_every`: Steps between evaluations.
 
         **Returns:**
 
@@ -356,6 +355,7 @@ class Trainer(Generic[M]):
                     check_batch_dtype(batch)
                 state, metrics = self.train_step(state, batch)
                 step += 1
+                _check_finite(state.model, metrics["loss"], step)
                 log.log(metrics, step)
                 if evaluate is not None and step % eval_every == 0:
                     saved_step = _evaluate_and_save(
@@ -365,7 +365,6 @@ class Trainer(Generic[M]):
                         log=log,
                         ckpt=ckpt,
                         saved_step=saved_step,
-                        stop_on_nonfinite=stop_on_nonfinite,
                     )
             # the final state is always evaluated and checkpointed (``force`` overrides
             # the save policy), unless the loop's last step already did both
@@ -378,7 +377,6 @@ class Trainer(Generic[M]):
                         log=log,
                         ckpt=ckpt,
                         saved_step=saved_step,
-                        stop_on_nonfinite=stop_on_nonfinite,
                         force=True,
                     )
                 else:

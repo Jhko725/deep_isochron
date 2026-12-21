@@ -38,17 +38,19 @@ from ..data import resolve_device, TimeSeriesDataSource
 from ..model import AbstractPhaseAmplitudeModel
 from ..training import (
     Checkpointer,
-    Evaluator,
     Logger,
     OrbaxCheckpointer,
     Trainer,
     TrainerState,
+    Validation,
 )
 from ..utils.provenance import git_state
-from .data import build_evaluator, build_source, Loaders
+from .data import build_source, Loaders, validation_t_split
 from .logging import build_logger
 from .model import build_model
+from .references import save_reference
 from .training import build_trainer, resolved
+from .validation import build_validation, prepare_reference
 
 
 def configure_jax(cfg: DictConfig) -> jax.Device:
@@ -298,7 +300,7 @@ class Experiment:
     state: TrainerState
     start_step: int
     loaders: Loaders
-    evaluator: Evaluator
+    evaluator: Validation
 
     @property
     def cfg(self) -> DictConfig:
@@ -372,6 +374,7 @@ class Experiment:
         config = resolved(cfg)
         source = build_source(cfg.data)
         trainer = build_trainer(cfg)
+        reference = prepare_reference(cfg)
         assert source.metadata is not None
         metadata: dict[str, Any] = {
             "config": config,
@@ -407,7 +410,16 @@ class Experiment:
         loaders = Loaders.from_config(cfg, source, device, start_step=start_step)
         run.metadata["batches_per_epoch"] = loaders.batches_per_epoch
         run._write()
-        evaluator = build_evaluator(cfg, source, loaders)
+        if reference is not None:
+            save_reference(reference, run.dir / "references")
+            run.metadata["reference"] = reference.identity
+            run._write()
+        evaluator = build_validation(
+            cfg.validation,
+            windows=loaders.val,
+            references=reference,
+            t_split=validation_t_split(cfg, source),
+        )
         print(
             f"run {run.dir}: {cfg.num_steps} steps from step {start_step}; "
             f"{loaders.num_windows} windows per epoch in {loaders.batches_per_epoch} "

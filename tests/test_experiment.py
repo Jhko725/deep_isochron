@@ -189,12 +189,15 @@ def test_validation_split_follows_the_mixed_sampler(data_dir, tmp_path):
         data_dir,
         "windows.sampling.kind=mixed",
         "windows.sampling.split_idx=30",
-        "checkpoint.metric=val/mse_early",
         "num_steps=2",
         "eval_every=2",
     )
-    state = train(log_run, tmp_path / "split")
-    assert int(state.step) == 2  # the checkpoint metric val/mse_early existed
+    from deep_isochron.training import ListLogger
+
+    log = ListLogger()
+    exp = Experiment.from_config(log_run, tmp_path / "split")
+    assert int(exp.train(logger=log).step) == 2
+    assert "val/mse_early" in log.records[-1][1]
 
 
 def test_autoencoder_run(data_dir, tmp_path):

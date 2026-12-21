@@ -43,19 +43,14 @@ from deep_isochron.training import (
     Constant,
     decay_mask,
     DelayedLogger,
-    Evaluator,
     ListLogger,
     OrbaxCheckpointer,
     PrintLogger,
     ThresholdSwitch,
     Trainer,
+    Validation,
 )
-from deep_isochron.training.evaluation import (
-    align_phases,
-    bounding_box_grid,
-    circular_std,
-    prediction_sums,
-)
+from deep_isochron.training.evaluation import align_phases
 from deep_isochron.training.losses import (
     alpha_schedule,
     batch_center_of_mass,
@@ -67,6 +62,11 @@ from deep_isochron.training.losses import (
     YAWATA_SWITCH_AT,
 )
 from deep_isochron.training.trainer import check_batch_dtype
+from deep_isochron.training.validation import (
+    bounding_box_grid,
+    circular_std,
+    prediction_sums,
+)
 from deep_isochron.utils.numerics import wrap_phase
 
 from tests.helpers import assert_close, exact_autoencoder, TOL
@@ -293,7 +293,7 @@ def test_trainer_stops_on_exhausted_loader_and_evaluates_on_schedule():
 
     def evaluate(model):
         calls.append(1)
-        return {"val/mse": jnp.asarray(0.5)}
+        return {"val/mse": jnp.asarray(0.5)}, {}
 
     log = ListLogger()
     with pytest.warns(UserWarning, match="ended after 7 of 100"):
@@ -343,26 +343,31 @@ def test_float64_guard():
 
 
 # -------------------------------------------------------------------- 5. evaluation --
+def merged(pair: tuple[dict, dict]) -> dict:
+    """View both sets of logged keys in assertions."""
+    return pair[0] | pair[1]
+
+
 def test_evaluation_on_exact_models_is_exact():
     """On the identity-bijection conjugacy and the exact-chart autoencoder the
-    `Evaluator`'s errors are at the integrator's floor, the autoencoder's period is the
+    `Validation`'s errors are at the integrator's floor, the autoencoder's period is the
     normal form's, and the conjugacy-only metrics are absent for the autoencoder; a
     wrong frequency is detected."""
     batches = _nf_batches()
-    evaluator = Evaluator(batches, reference=NF)
+    evaluator = Validation(batches, reference=NF, conditioning=True)
     identity = ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
     )
-    out = evaluator(identity)
+    out = merged(evaluator(identity))
     assert out["val/mse"] < TOL["flow"] and out["val/final_mse"] < TOL["flow"]
     assert out["roundtrip/max"] < TOL["vector_roundtrip"]
     assert out["jac/sv_min"] == pytest.approx(1.0) == out["jac/sv_max"]
-    assert out["phase/circ_std"] < 1e-6 and out["amplitude/corr"] > 1 - 1e-9
+    assert out["phase/circ_std"] < 1e-6 and out["amplitude/scale"] > 1 - 1e-9
 
-    out = evaluator(exact_autoencoder(NF))
+    out = merged(evaluator(exact_autoencoder(NF)))
     assert out["val/mse"] < TOL["vector_roundtrip"]
     assert out["period"] == pytest.approx(float(NF.period()))
-    assert out["phase/circ_std"] < 1e-6 and out["amplitude/corr"] > 1 - 1e-9
+    assert out["phase/circ_std"] < 1e-6 and out["amplitude/scale"] > 1 - 1e-9
     assert "roundtrip/max" not in out  # conjugacy-only metrics
 
     # a wrong model is not exact
@@ -370,7 +375,7 @@ def test_evaluation_on_exact_models_is_exact():
         BautinNormalForm(1.0, 0.5, 1.0, 0.7),  # ω₁ = 1 instead of 2
         BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0)),
     )
-    assert evaluator(wrong)["val/mse"] > 1e-2
+    assert merged(evaluator(wrong))["val/mse"] > 1e-2
 
 
 @pytest.mark.protects("a nan state would be checkpointed")
@@ -395,7 +400,7 @@ def test_non_finite_validation_metric_stops_the_run_before_checkpointing():
 
     def evaluate(m):
         calls["n"] += 1
-        return {"val/mse": float("nan") if calls["n"] >= 2 else 1.0}
+        return {"val/mse": float("nan") if calls["n"] >= 2 else 1.0}, {}
 
     with pytest.raises(FloatingPointError, match="step 4"):
         trainer.train(
@@ -411,7 +416,7 @@ def test_non_finite_validation_metric_stops_the_run_before_checkpointing():
         model,
         batches * 2,
         key=jax.random.key(0),
-        evaluate=lambda m: {"val/mse": 1.0, "val/mse_early": float("nan")},
+        evaluate=lambda m: ({"val/mse": 1.0}, {"val/mse_early": float("nan")}),
         eval_every=1,
     )
     assert int(state.step) == len(batches) * 2
@@ -428,7 +433,7 @@ def test_latent_extent_reports_where_the_data_are_sent():
     identity = ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
     )
-    out = Evaluator(batches)(identity)
+    out = merged(Validation(batches)(identity))
     assert out["latent/r_min"] == pytest.approx(radii.min(), rel=1e-6)
     assert out["latent/r_max"] == pytest.approx(radii.max(), rel=1e-6)
     assert out["latent/amp_min"] == pytest.approx(float(NF.isostable(radii.min())))
@@ -440,11 +445,11 @@ def test_latent_extent_reports_where_the_data_are_sent():
     scaled = eqx.tree_at(lambda m: m.bijection.raw_s, identity, -20.0 * jnp.ones(2))
     r_scaled = float(jnp.linalg.norm(scaled.bijection(jnp.asarray(starts[0]))))
     shrink = r_scaled / radii[0]
-    out2 = Evaluator(batches)(scaled)
+    out2 = merged(Validation(batches)(scaled))
     assert shrink < 0.6
     assert out2["latent/r_min"] == pytest.approx(radii.min() * shrink, rel=1e-6)
     assert out2["latent/amp_min"] < out["latent/amp_min"]
-    ae = Evaluator(batches)(exact_autoencoder(NF))
+    ae = merged(Validation(batches)(exact_autoencoder(NF)))
     assert "latent/r_min" not in ae and ae["latent/nonfinite"] == 0.0
 
     # the intended source: a finite, deterministic dataset, re-iterated each call
@@ -455,7 +460,7 @@ def test_latent_extent_reports_where_the_data_are_sent():
         6,
         seed=0,
     )
-    streamed = Evaluator(validation_windows(src, 5).batch(4), reference=NF)
+    streamed = Validation(validation_windows(src, 5).batch(4), reference=NF)
     first, second = streamed(identity), streamed(identity)
     assert first == second
 
@@ -478,13 +483,13 @@ def test_evaluator_splits_the_prediction_error_by_window_start():
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
     )
 
-    # the exact model through the Evaluator: counts, recombination, empty bucket
-    split = Evaluator(windows_ds, t_split=0.75)(identity)
+    # the exact model through the Validation: counts, recombination, empty bucket
+    split = merged(Validation(windows_ds, t_split=0.75)(identity))
     assert split["val/n_early"] == 10 and split["val/n_late"] == 5  # starts 0, 4 | 8
     assert split["val/mse_early"] < TOL["flow"] and split["val/mse_late"] < TOL["flow"]
-    none_early = Evaluator(windows_ds, t_split=-1.0)(identity)
+    none_early = merged(Validation(windows_ds, t_split=-1.0)(identity))
     assert np.isnan(none_early["val/mse_early"]) and none_early["val/n_early"] == 0
-    assert "val/mse_early" not in Evaluator(windows_ds)(identity)
+    assert "val/mse_early" not in merged(Validation(windows_ds)(identity))
 
     # the sums: a model that predicts zero on early windows and one on late ones
     def oracle(t, x0):
@@ -548,7 +553,7 @@ def test_orbax_checkpointer_round_trip(tmp_path):
     val = iter([3.0, 1.0, 2.0, 2.5])  # best at the second save
 
     def evaluate(model):
-        return {"val/mse": jnp.asarray(next(val))}
+        return {"val/mse": jnp.asarray(next(val))}, {}
 
     state = trainer.train(
         linear_model(),
@@ -583,7 +588,7 @@ def test_final_step_is_checkpointed_regardless_of_the_save_policy(tmp_path):
     saved twice."""
     trainer = Trainer(optax.adam(0.05), LinearLoss())
     ck = OrbaxCheckpointer(tmp_path / "a", save_every=2, metric="val/mse")
-    evaluate = lambda model: {"val/mse": jnp.asarray(1.0)}  # noqa: E731
+    evaluate = lambda model: ({"val/mse": jnp.asarray(1.0)}, {})
     trainer.train(
         linear_model(),
         linear_batches(3),
@@ -632,3 +637,28 @@ def test_decay_mask_keeps_weight_decay_off_the_latent_dynamics():
     m = decay_mask()(params)
     assert not any(jax.tree.leaves(m.latent_dynamics))
     assert all(jax.tree.leaves(m.bijection))
+
+
+def test_monitor_independence() -> None:
+    """Missing or nonfinite diagnostics leave the entire update stream unchanged."""
+    trainer = Trainer(
+        optax.adam(0.05), LinearLoss(), ThresholdSwitch((1.0,), (5.0,), {"mse": 0.1})
+    )
+    results = []
+    for diagnostics in ({}, {"probe": 1.0}, {"probe": float("nan")}):
+        state = trainer.train(
+            linear_model(),
+            linear_batches(4),
+            key=jax.random.key(0),
+            evaluate=lambda m: ({"val/mse": 1.0}, diagnostics),
+        )
+        results.append(eqx.filter(state, eqx.is_array))
+    assert eqx.tree_equal(*results)
+
+
+@pytest.mark.protects("a corrupt parameter could replace the last good checkpoint")
+def test_bad_parameters_stop_before_saving() -> None:
+    """No validation is needed to detect a nonfinite training update."""
+    trainer = Trainer(optax.sgd(float("nan")), LinearLoss())
+    with pytest.raises(FloatingPointError, match="step 1"):
+        trainer.train(linear_model(), linear_batches(1), key=jax.random.key(0))

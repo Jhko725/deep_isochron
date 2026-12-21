@@ -174,11 +174,14 @@ deep_isochron
 │   ├── loggers.py           Logger base class; Null / List / Print / Wandb; DelayedLogger;
 │   │                        MultiLogger; EpochLogger
 │   ├── checkpoint.py        Checkpointer base class; OrbaxCheckpointer (whole state)
+│   ├── validation.py        observation losses and optional monitors
 │   └── evaluation.py        Evaluator(val_data, reference, t_split) on the model contract;
 │                            val/mse_early | late by window start (design: validation-split);
 │                            align_phases(model, reference, offset=) -> PhaseAlignment
 │                            (sense, offset, residual, rms): the aligned phase error (M)
 ├── experiment/              configs -> a run (config parsing + instantiation only) ── ADR-0011
+│   ├── references.py        independent numerical and analytic phase references
+│   ├── validation.py        bind references to held-out evaluation
 │   ├── compose.py           compose(*overrides): the train config as train.py sees it
 │   ├── instantiate.py       `_target_` instantiation with YAML lists as tuples
 │   ├── data.py              dataset_file / build_source (never generates) / generate_dataset /

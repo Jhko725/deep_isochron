@@ -302,3 +302,4 @@ the rows, and the branch that takes it.
 | 2026-12-21 | `evaluation` | Phase alignment, phase comparison and transects share the same phase convention and report coverage. |
 | 2026-12-21 | `evaluation` | Model capabilities, deformation diagnostics and verification of the FitzHugh–Nagumo period and Floquet exponent. |
 | 2026-12-21 | `evaluation` | Flow, field, transport and invariant comparisons test the learned change of coordinates. |
+| 2026-12-21 | `evaluation` | Validation separates losses on observations from scientific monitors and records independent reference identities. |
