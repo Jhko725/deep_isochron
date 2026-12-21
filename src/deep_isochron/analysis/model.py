@@ -16,6 +16,7 @@ This module is the seam between ``model/``, which knows no reference, and
 
 from __future__ import annotations
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import optimistix as optx
@@ -23,6 +24,7 @@ from jaxtyping import Array, Float
 
 from ..model.base import AbstractPhaseAmplitudeModel
 from ..utils.numerics import phase_difference, wrap_phase
+from .domains import map_points, spatial_weights
 from .ode.limit_cycle import LimitCycle, TIME_TOL
 
 
@@ -93,4 +95,123 @@ def phase_offset(
     return wrap_phase(sol.value), sense
 
 
-__all__ = ["phase_offset", "phase_sense"]
+class PhaseAlignment(eqx.Module):
+    """One phase convention per calibration, including failed fits."""
+
+    orientation: Array
+    offset: Array
+    points: Array | None
+    weights: Array
+    valid_weight: Array
+    resultant: Array
+    loss: Array
+    candidates: Array | None
+    tie: Array
+    weak: Array
+    tolerance: Array
+    weak_threshold: Array
+    method: str = eqx.field(static=True)
+
+    @property
+    def ambiguous(self) -> Array:
+        """A missing offset or indistinguishable signs."""
+        return self.tie | ~jnp.isfinite(self.offset)
+
+    def to_reference(self, raw: Array) -> Array:
+        """Express model phases in reference turns."""
+        return wrap_phase(self.orientation * (raw - self.offset))
+
+    def to_model(self, reference: Array) -> Array:
+        """Request the model curve for a reference label."""
+        return wrap_phase(self.orientation * reference + self.offset)
+
+
+def fit_phase_alignment(
+    raw: Array,
+    reference: Array,
+    *,
+    orientation: int | str = 1,
+    weights: Array | None = None,
+    offset: float | Array | None = None,
+    points: Array | None = None,
+    tolerance: float = 1e-12,
+    weak_threshold: float = 1e-3,
+    method: str = "paired",
+) -> PhaseAlignment:
+    """Fit a circular mean on common support. Search scores use (+1, -1) order."""
+    if orientation not in (1, -1, "search"):
+        raise ValueError("Expected orientation +1, -1 or search")
+    if raw.shape != reference.shape or not 0 <= tolerance <= weak_threshold <= 1:
+        raise ValueError("Check calibration shapes and thresholds")
+    w = spatial_weights(raw.shape, weights)
+    valid = jnp.isfinite(raw) & jnp.isfinite(reference)
+    mass = jnp.sum(jnp.where(valid, w, 0.0))
+    signs = jnp.array([1.0, -1.0])
+
+    def moment(sign):
+        """Weighted complex mean of the model offset."""
+        delta = jnp.where(valid, raw, 0.0) - sign * jnp.where(valid, reference, 0.0)
+        return jnp.sum(
+            jnp.where(valid, w, 0.0) * jnp.exp(2j * jnp.pi * delta)
+        ) / jnp.where(mass > 0, mass, jnp.nan)
+
+    z = jax.vmap(moment)(signs)
+    r = jnp.minimum(jnp.abs(z), 1.0)
+    scores = 2 * (
+        1 - (r if offset is None else jnp.real(z * jnp.exp(-2j * jnp.pi * offset)))
+    )
+    search = orientation == "search"
+    tie = search & (jnp.abs(scores[0] - scores[1]) <= tolerance)
+    i = jnp.where(search, jnp.where(tie, 0, jnp.argmin(scores)), int(orientation == -1))
+    b = (
+        jnp.where(r[i] > tolerance, jnp.angle(z[i]) / (2 * jnp.pi), jnp.nan)
+        if offset is None
+        else jnp.asarray(offset, dtype=float)
+    )
+    return PhaseAlignment(
+        signs[i],
+        wrap_phase(b),
+        points,
+        w,
+        mass,
+        r[i],
+        scores[i],
+        scores if search else None,
+        tie,
+        (offset is None) & (r[i] > tolerance) & (r[i] < weak_threshold),
+        jnp.asarray(tolerance),
+        jnp.asarray(weak_threshold),
+        "supplied" if offset is not None and method == "paired" else method,
+    )
+
+
+def align_phase(
+    model,
+    cycle: LimitCycle,
+    *,
+    method: str = "cycle_average",
+    orientation: int | str = 1,
+    n_samples: int = 256,
+) -> PhaseAlignment:
+    """Calibrate on one period or on the learned cycle's directed crossing."""
+    if method == "section_crossing":
+        offset, sense = phase_offset(model, cycle)
+        point = model.cycle_point(offset)
+        return fit_phase_alignment(
+            offset[None],
+            jnp.zeros(1),
+            orientation=int(sense),
+            offset=offset,
+            points=point[None],
+            method=method,
+        )
+    if method != "cycle_average":
+        raise ValueError(f"Unknown calibration {method}")
+    times, points = cycle.sample(n_samples)
+    return fit_phase_alignment(
+        map_points(model.phase, points),
+        times / cycle.period,
+        orientation=orientation,
+        points=points,
+        method=method,
+    )

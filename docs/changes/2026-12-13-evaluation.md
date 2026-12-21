@@ -252,16 +252,19 @@ land with the corresponding API changes. AUTO built with local GNU Fortran 14.
 | `docs/changes/2026-12-13-evaluation.md` — open the approved implementation plan and third review round | | |
 | `docs/index.md` — open the approved implementation plan and third review round | | |
 | `docs/plans/2026-12-21-evaluation.md` — open the approved implementation plan and third review round | | |
-| `docs/roadmap.md` — open the approved implementation plan and third review round. score subsequent observations and preserve weighted spatial support | | |
-| `docs/architecture.md` — score subsequent observations and preserve weighted spatial support | | |
+| `docs/roadmap.md` — open the approved implementation plan and third review round. score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects | | |
+| `docs/architecture.md` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects | | |
 | `docs/decisions/0009-trainer-losses-schedules-checkpoints.md` — score subsequent observations and preserve weighted spatial support | | |
-| `src/deep_isochron/analysis/comparison/__init__.py` — score subsequent observations and preserve weighted spatial support | | |
+| `src/deep_isochron/analysis/comparison/__init__.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects | | |
 | `src/deep_isochron/analysis/comparison/prediction.py` — score subsequent observations and preserve weighted spatial support | | |
 | `src/deep_isochron/analysis/domains.py` — score subsequent observations and preserve weighted spatial support | | |
 | `src/deep_isochron/training/evaluation.py` — score subsequent observations and preserve weighted spatial support | | |
 | `src/deep_isochron/training/losses.py` — score subsequent observations and preserve weighted spatial support | | |
-| `tests/test_comparison.py` — score subsequent observations and preserve weighted spatial support | | |
+| `tests/test_comparison.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects | | |
 | `tests/test_training.py` — score subsequent observations and preserve weighted spatial support | | |
 | `scripts/checks/check_changes.py` — ignore blank reviewer cells so adding rows under a Codex identity cannot close the round | | |
 | `docs/design/phase-comparison.md` — apply the pinned formatter to the design examples | | |
 | `docs/design/conjugacy-residuals.md` — apply the pinned formatter to the design examples | | |
+| `src/deep_isochron/analysis/__init__.py` — calibrate once and compare phase on weighted grids and transects | | |
+| `src/deep_isochron/analysis/comparison/phase.py` — calibrate once and compare phase on weighted grids and transects | | |
+| `src/deep_isochron/analysis/model.py` — calibrate once and compare phase on weighted grids and transects | | |

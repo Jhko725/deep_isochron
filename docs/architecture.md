@@ -97,6 +97,7 @@ deep_isochron
 ├── analysis/                the limit cycle and its neighborhood, numerically  ── ADR-0012
 │   ├── domains.py           spatial batching, weighted sums, counts and masses
 │   ├── comparison/          pointwise comparisons
+│   │   ├── phase.py         aligned phases, coverage, lifts and crossings
 │   │   └── prediction.py    signed prediction errors by component and horizon
 │   ├── cycle.py             Cycle: planar closed curve as a Fourier series in a phase
 │   │                        uniform in time, + period; from_points, circle, distance,

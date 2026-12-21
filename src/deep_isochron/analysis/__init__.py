@@ -14,4 +14,10 @@ cycle's.
 
 from .cycle import Cycle as Cycle
 from .errors import NotConvergedError as NotConvergedError
-from .model import phase_offset as phase_offset, phase_sense as phase_sense
+from .model import (
+    align_phase as align_phase,
+    fit_phase_alignment as fit_phase_alignment,
+    phase_offset as phase_offset,
+    phase_sense as phase_sense,
+    PhaseAlignment as PhaseAlignment,
+)
