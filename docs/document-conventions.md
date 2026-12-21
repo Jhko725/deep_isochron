@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-12-15
+updated: 2026-12-21
 ---
 
 # Document conventions
@@ -166,6 +166,14 @@ the literature to tested code and follows the `numerical-method` skill; a **deri
 convention stated once, and ends with the API and the tests it implies; a **note**
 (`validation-split.md`, `training-step-performance.md`) states a problem, what was
 measured, and the rule adopted. One document covers one method, one roadmap item.
+
+A derivation opens with the question that its quantities answer, and each numbered
+section opens by saying which part of that question it answers. A section that one
+type of the implied API implements carries that type's noun in its heading
+(*Flow comparison* for `FlowComparison`), so that the prose and the code have one
+name for one thing. Material that defines no quantity, such as the limits of the
+quantities, follows them, and the construction of a model or the design of an
+experiment belongs in an experiment report.
 
 A method document has six sections, in this order and with these numbers, so that a
 section number means the same thing in every one; a section with nothing to say is one

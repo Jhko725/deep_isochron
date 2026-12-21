@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-12-15
+updated: 2026-12-21
 ---
 
 # `deep_isochron` documentation — index
@@ -50,7 +50,7 @@ document opens with and what its `status` means are in
 | [`training-step-performance.md`](design/training-step-performance.md) | tentative | where a JAX training step spends its time: asynchronous dispatch, committed/uncommitted placement, the GIL and grain's threads, what `bench_dataloader.py` measures, the bottleneck taxonomy, and the Phase C case history |
 | [Proposed ADR-0021](design/0021-scientific-evaluation.md) | draft for review | one implementation of each comparison for training and later analysis; observation losses, monitors and checkpoint selection |
 | [Phase comparison](design/phase-comparison.md) | draft for review | the alignment of a learned phase with a reference (orientation and offset), signed errors, coverage and transects |
-| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | finite-time and infinitesimal residuals of the conjugacy, phase and amplitude transport, the invariants at the unstable equilibrium, the implied API (§7) and tests (§8) |
+| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | the flow, field, transport and invariant comparisons that test a learned smooth conjugacy, the limits of sampled observations, the implied API (§7) and tests (§8) |
 | [Isochron comparison](design/isochron-comparison.md) | draft for review | directed point-to-polyline distances between a learned and a reference isochron: clipping, arc-length summaries, sampling bounds and oracles |
 | [Observation measures](design/observation-measures.md) | draft for review | the loss as one weighted sum over trajectories, window probabilities and weights inside a window; window duration, dataset identity and coverage |
 

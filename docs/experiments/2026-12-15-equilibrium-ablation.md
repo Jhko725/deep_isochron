@@ -1,7 +1,7 @@
 ---
 type: experiment
 status: planned
-updated: 2026-12-15
+updated: 2026-12-21
 sources:
   - "Evaluation design interview, Q27–Q28"
   - "design/conjugacy-residuals.md"
@@ -47,14 +47,29 @@ Only the baseline uses observations alone. The other three supply known properti
 of the physical system to the model, and their results are reported separately from
 the observation-only results.
 
-**Fixing the equilibrium.** The model composes a fixed translation with a trainable
-map that fixes the origin, as [conjugacy
-residuals](../design/conjugacy-residuals.md) §6.6 derives. The wrapper is built in
-the `evaluation-experiments` round.
+**Fixing the equilibrium.** The model fixes the learned equilibrium at the known
+point $c$ by composing a fixed translation with a trainable map that fixes the
+origin:
+
+$$
+H(x)=g(x-c),\qquad g(y)=h(y)-h(0),
+$$
+
+for a trainable bijection $h$. Then $H(c)=0$ for every value of the parameters, and
+the map keeps the invertibility, the orientation, the smoothness and the Jacobian of
+$h$. The factorization follows the rule for bijections. Every trainable bijection is
+the identity at zero raw parameters
+([ADR-0002](../decisions/0002-identity-at-zero.md)), and a bijection without
+trainable parameters is exempt from that rule. **[decided 2026-12-15]** Here $g$ is
+the identity at zero raw parameters, and the translation has no parameters. The
+existing [OffsetedBijection](../../src/deep_isochron/model/invertible/polar.py#L16)
+is the scalar case of $g$. **[code]** The translation is the first member of the
+model's bijection, so every diagnostic that uses the bijection sees it. The wrapper
+is built in the `evaluation-experiments` round.
 
 **Fixing the parameters.** The Bautin parameters are set from the invariants of the
 physical system by the relations of [conjugacy
-residuals](../design/conjugacy-residuals.md) §6.3 and are frozen through the existing
+residuals](../design/conjugacy-residuals.md) §5.3 and are frozen through the existing
 filter of trainable parameters. The target values for the default system
 ($a=0.7$, $b=0.8$, $c=3$, $z=-0.4$ in
 [fitzhugh_nagumo.py](../../src/deep_isochron/systems/fitzhugh_nagumo.py#L32)) are
@@ -75,9 +90,9 @@ The period and the Floquet exponent get a test and a row in
 updated from the verified values before any run. These invariants alone do not
 guarantee a global smooth conjugacy.
 
-**Measurements.** Every run reports the equilibrium comparison, the spectra, the
-period and the Floquet exponent ([conjugacy
-residuals](../design/conjugacy-residuals.md) §6.5), the phase error on a fixed
+**Measurements.** Every run reports the invariant comparison, which holds the
+equilibria, the spectra, the period and the Floquet exponent ([conjugacy
+residuals](../design/conjugacy-residuals.md) §5.5), the phase error on a fixed
 region with its coverage ([phase comparison](../design/phase-comparison.md)), and
 the curve distances by phase with overlays and transects ([isochron
 comparison](../design/isochron-comparison.md)).

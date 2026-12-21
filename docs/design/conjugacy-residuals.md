@@ -2,25 +2,43 @@
 type: design
 kind: derivation
 status: draft for review
-updated: 2026-12-15
+updated: 2026-12-21
 sources:
   - "Evaluation design interview, Q20–Q24, Q27–Q28 and Q32"
-  - "Joon's decisions of 2026-12-15"
+  - "Joon's decisions of 2026-12-15 and 2026-12-21"
   - "design/normal-forms.md and ADR-0020"
 ---
 
 # Conjugacy residuals — conventions, derivations, and the API they imply
 
-This document defines the residuals that measure how well a learned map conjugates
-the physical system to the latent normal form, and it derives the relations between
-them. It is the reference for the conjugacy comparisons of the `evaluation` round:
-§1 fixes the symbols and sign conventions, §2 to §6 derive the quantities, §7 lists
-the API that they imply and §8 the tests.
+This document defines the comparisons that test whether a model has learned a smooth
+conjugacy between the physical system and the latent normal form, and it derives the
+relations between their residuals. It is the reference for the conjugacy comparisons
+of the `evaluation` round: §1 fixes the symbols and sign conventions, §2 to §5 derive
+the quantities, §6 states what they establish on sampled data, §7 lists the API that
+they imply and §8 the tests.
 
-The residuals answer one question, whether the learned map preserves time. A model
-can predict every sampled point of a trajectory and still move at the wrong speed
-between observations (§5). All the residuals use the physical equations, so they
-assess a model and never train it.
+A smooth conjugacy is a diffeomorphism $H$ that satisfies the conjugacy equation
+$H(X_t(x))=Y_t(H(x))$ for every state $x$ and every elapsed time $t$, where $X_t$ and
+$Y_t$ are the flows of the two systems (§1). A conjugate model is invertible by
+construction, because its map is a
+[bijection](../../src/deep_isochron/model/conjugacy.py#L33). **[code]** What remains
+to test is the equation. A **residual** is a quantity that vanishes where the
+equation holds, and a **comparison** is the calculation that sets two objects side by
+side and returns their residuals. Each comparison tests the equation in one form.
+
+| section | comparison | form of the conjugacy equation |
+|---|---|---|
+| §2 | flow | integrated over an elapsed time |
+| §3 | field | differentiated at $t=0$ |
+| §4 | transport | projected onto the phase and the amplitude |
+| §5 | invariant | its consequences at the unstable equilibrium and on the cycle |
+
+A residual is nonzero when the map sends an orbit to the wrong orbit, and also when
+it sends the orbit to the right one at the wrong speed. §3.3 separates the two
+errors. A model can predict every sampled point of a trajectory and still violate
+the equation between observations (§6). All the comparisons use the physical
+equations, so they assess a model and never train it.
 
 The claims below are our own derivations unless a label says otherwise. **[cited]**
 names a source, **[code]** marks a statement read in the tree on the date above, and
@@ -72,16 +90,22 @@ $H$ and in the treatment of time.
 | topological conjugacy | $H(X_t(x))=Y_t(H(x))$ for every admissible $t$ | homeomorphism |
 | smooth conjugacy | the same equation | diffeomorphism |
 
-The smoothness of the map and the preservation of time are independent properties. A
-$C^0$ spline can preserve time exactly, and a smooth map can reproduce the orbits
-while getting their timing wrong. The residuals below measure the preservation of
-time, and they state where they need derivatives.
+The regularity of the map and the conjugacy equation are independent requirements. A
+$C^0$ spline can satisfy the equation exactly, and a smooth map can reproduce the
+orbits while getting their timing wrong. The comparisons below test the equation,
+and they state where they need derivatives. Regularity enters in two places: §3.4
+treats a map that is not smooth, and §5 compares the invariants that a conjugacy
+preserves only when it is differentiable.
 
-## 2. Finite-time residuals
+## 2. Flow comparison
+
+The flow comparison tests the conjugacy equation as it is written, over a finite
+elapsed time. It needs no derivative of the map, and its two quantities are the
+**finite-time residual** and the **prediction error**.
 
 ### 2.1 The two routes
 
-A time-preserving conjugacy makes two routes from a physical state end at the same
+A conjugacy makes two routes from a physical state end at the same
 latent point. The first advances the physical system and then applies $H$. The
 second applies $H$ and then advances the latent system for the same time. The
 finite-time residual is the difference of the two endpoints, and the prediction
@@ -92,7 +116,7 @@ R_t(x)=H(X_t(x))-Y_t(H(x)),\qquad
 e_t(x)=\widehat X_t(x)-X_t(x).
 $$
 
-Both vanish for every $t$ exactly when $H$ is a time-preserving conjugacy on the
+Both vanish for every $t$ exactly when $H$ is a conjugacy on the
 domain. A result keeps both, because a map that compresses one direction strongly
 can make a large $e_t$ correspond to a small $R_t$.
 
@@ -109,7 +133,7 @@ The elapsed times fall into four regimes relative to the training data.
 
 The errors are plotted against $t$ and, for a common sampling interval, against
 $t/\Delta t$. A model that has learned the sampled dynamics in preference to the
-flow may show minima of the error at the multiples of $\Delta t$. Whether the
+flow may show minima of the error at the multiples of $\Delta t$ (§6.1). Whether the
 current models do is an open question that this plot answers. A caller who wants
 times in units of the period multiplies by the period, and no separate interface
 exists for that. **[decided 2026-12-15]**
@@ -166,7 +190,12 @@ conjugacy up to numerical error.
 The disagreement between the routes grows where the map is poorly conditioned. A
 result records the route that produced it.
 
-## 3. Infinitesimal residuals
+## 3. Field comparison
+
+The field comparison tests the conjugacy equation in its differentiated form, which
+sets the two vector fields side by side at a point. It locates an error at a state,
+where the flow comparison accumulates the error along a trajectory. Its quantities
+are the two **infinitesimal residuals**.
 
 ### 3.1 Definition
 
@@ -238,7 +267,12 @@ the finite-time residuals are retained, since they describe the trajectories thr
 the knot. A small residual almost everywhere can also hide a jump of the derivative
 at the knots, so the spline study may measure those jumps directly.
 
-## 4. Transport of phase and amplitude
+## 4. Transport comparison
+
+The transport comparison tests the conjugacy equation after projection onto the
+phase and the amplitude. In these two coordinates a conjugate flow advances the
+phase at a constant rate and multiplies the amplitude by an exponential factor, so
+each projection has a scalar **transport residual**.
 
 ### 4.1 Phase velocity and the phase residual
 
@@ -333,50 +367,18 @@ sign and the scale, because rescaling the amplitude also rescales $r_\Psi$. The
 magnitudes of two amplitude residuals are compared under a declared normalization
 only.
 
-## 5. What sampled observations cannot determine
+## 5. Invariant comparison
 
-### 5.1 A distortion that is invisible at the observation times
+The invariant comparison tests consequences of the conjugacy equation that involve
+no state away from the equilibrium and the cycle: the spectrum at the unstable
+equilibrium, and the period and the Floquet exponent of the cycle. Any conjugacy
+preserves the period. A conjugacy that is only continuous need not preserve the
+spectrum or the Floquet exponent, so these two are the tests of differentiability
+in this document.
 
-A smooth change of coordinates can hide a timing error at every observation.
-Consider a circle that rotates by $1/n$ turns per sample for a positive integer $n$,
-and a distortion of the phase $u$ that repeats in each sampling interval. For
-$0<\vert\epsilon\vert<1$, one such distortion is
+### 5.1 Similar Jacobians
 
-$$
-h(u)=u+\frac{\epsilon}{2\pi n}\sin(2\pi n u).
-$$
-
-Its derivative stays positive, so the map preserves orientation. Because
-$h(u+1/n)=h(u)+1/n$, the finite-time residual is zero at every whole number of
-sampling intervals. At a quarter of a sampling interval from $u=0$ the residual is
-$\epsilon/(2\pi n)$, and the infinitesimal residual at unit speed is
-$\epsilon\cos(2\pi n u)$. A model of this kind has zero prediction error at the
-observation times, the correct period and a smooth invertible map, together with a
-wrong phase field. Agreement at finitely many times cannot prove an exact conjugacy.
-
-### 5.2 The frequency
-
-Sampling at one interval leaves a second ambiguity. Two rotations with the angular
-frequencies $\omega$ and $\omega+2\pi k/\Delta t$, for any integer $k$, give the same
-sampled dynamics on the circle. The learned period is compared with the true period
-independently of the prediction error at the observation times.
-
-### 5.3 Two sampling intervals
-
-Two intervals remove both ambiguities in the exact case. If an exact conjugacy holds
-at two intervals whose ratio is irrational, it holds at every integer combination of
-them, and these combinations are dense in the real line. By continuity it then holds
-at all times. An approximate fit on finite data carries no such guarantee. The
-argument motivates a control that compares uniform sampling, sampling at two
-intervals and jittered sampling at an equal number of observations. The
-[dataset](observation-measures.md) stores the times of each trajectory, so such an
-experiment needs no change of format.
-
-## 6. Invariants at the unstable equilibrium and on the cycle
-
-### 6.1 Similar Jacobians
-
-A differentiable time-preserving conjugacy with a differentiable inverse preserves
+A differentiable conjugacy with a differentiable inverse preserves
 the spectrum at an equilibrium. At a fixed point the derivative of the conjugacy
 intertwines the linearized flows, and differentiating that relation in time gives
 
@@ -389,7 +391,7 @@ argument makes the derivatives of the two return maps similar, so the Floquet
 exponents agree. Agreement of these local invariants is necessary for a smooth
 conjugacy, and the global geometry can still differ when they agree.
 
-### 6.2 The winding of the isochrons
+### 5.2 The winding of the isochrons
 
 The spectrum sets how the isochrons wind into the equilibrium. In the linear model
 of an unstable focus, with radial growth rate $\alpha$ and angular rate $\beta$, a
@@ -405,7 +407,7 @@ $(\omega-\beta)/\alpha$ is the angle through which an isochron turns per unit of
 $\log r$. A model with the right equilibrium and the wrong spectrum winds its
 isochrons at the wrong rate.
 
-### 6.3 The Bautin parameters
+### 5.3 The Bautin parameters
 
 The [Bautin](../../src/deep_isochron/systems/normal_forms/bautin.py#L99) normal form
 has the eigenvalues $a\pm i\omega_0$ at zero and the Floquet exponent $-2a(1+b)$ on
@@ -425,7 +427,7 @@ for $-1<b<0$.
 The [phase shift](../../src/deep_isochron/systems/normal_forms/bautin.py#L115) of
 the normal form is $c_{\rm w}\ln r$ near the origin, with the **winding coefficient**
 $c_{\rm w}=(\omega_1-\omega_0)/a$. **[code]** It is the latent counterpart of the
-coefficient of §6.2, and it is zero whenever $\omega_0=\omega_1$. A latent normal
+coefficient of §5.2, and it is zero whenever $\omega_0=\omega_1$. A latent normal
 form with the wrong $c_{\rm w}$ has isochrons of the wrong shape before the map
 deforms them. The coefficient is a function of three logged parameters, so it is not
 logged during training. It appears in the offline equilibrium comparison beside its
@@ -438,7 +440,7 @@ neighborhood of the equilibrium poorly can leave the loss nearly flat along that
 curve. The spectrum at the equilibrium is compared as well as the Floquet exponent
 for that reason.
 
-### 6.4 The flow at the origin
+### 5.4 The flow at the origin
 
 The domain of the phase and the domain of the flow differ. The [closed-form
 route](../../src/deep_isochron/systems/normal_forms/integration.py#L154) uses [phase
@@ -455,7 +457,7 @@ that returns a constant zero at the origin gives the right value and loses the
 derivative. The value and the derivative are checked independently, and a result
 records the solver route, the accuracy of the inverse and finiteness.
 
-### 6.5 Comparing the equilibria
+### 5.5 Comparing the equilibria and the cycles
 
 The learned foliation is organized around the learned equilibrium, so an error of
 its location affects every isochron that approaches it. The comparison reports four
@@ -471,29 +473,59 @@ quantities.
 The spectral comparison uses each system's own equilibrium, because a Jacobian
 evaluated elsewhere describes a point that moves. The two spectra are compared as
 unordered pairs unless the orientation is declared, since a change of coordinates
-that reverses orientation reverses the apparent direction of rotation. The period
-and the Floquet exponent are likewise compared on each system's own cycle.
+that reverses orientation reverses the apparent direction of rotation.
 
-### 6.6 Fixing the equilibrium by construction
+The period and the Floquet exponent are likewise computed on each system's own
+cycle, and the result holds both pairs beside the two spectra. The true values come
+from [find_limit_cycle](../../src/deep_isochron/analysis/ode/limit_cycle.py#L303)
+and the [Floquet routine](../../src/deep_isochron/analysis/ode/floquet.py#L364), and
+the model's values from its [normal
+form](../../src/deep_isochron/systems/normal_forms/base.py#L218). **[code]**
 
-An experiment can fix the learned equilibrium at a known point $c$. The model
-composes a fixed translation with a trainable map that fixes the origin:
+An experiment can also fix the learned equilibrium at the known point by
+construction. The [equilibrium
+ablation](../experiments/2026-12-15-equilibrium-ablation.md) report gives that
+construction, since it changes the model and is not a comparison.
+
+## 6. Limits of sampled observations
+
+A comparison is evaluated at finitely many states and times, and a training set
+holds observations at one sampling interval. This section states what a vanishing
+residual at those times leaves undetermined. It is the reason that §2.2 includes
+elapsed times between the grid times and that §3 tests the equation at a point.
+
+### 6.1 A distortion that is invisible at the observation times
+
+A smooth change of coordinates can hide a timing error at every observation.
+Consider a circle that rotates by $1/n$ turns per sample for a positive integer $n$,
+and a distortion of the phase $u$ that repeats in each sampling interval. For
+$0<\vert\epsilon\vert<1$, one such distortion is
 
 $$
-H(x)=g(x-c),\qquad g(y)=h(y)-h(0),
+h(u)=u+\frac{\epsilon}{2\pi n}\sin(2\pi n u).
 $$
 
-for a trainable bijection $h$. Then $H(c)=0$ for every value of the parameters, and
-the map keeps the invertibility, the orientation, the smoothness and the Jacobian of
-$h$. The factorization follows the rule for bijections. Every trainable bijection is
-the identity at zero raw parameters
-([ADR-0002](../decisions/0002-identity-at-zero.md)), and a bijection without
-trainable parameters is exempt from that rule. **[decided 2026-12-15]** Here $g$ is
-the identity at zero raw parameters, and the translation has no parameters. The
-existing [OffsetedBijection](../../src/deep_isochron/model/invertible/polar.py#L16)
-is the scalar case of $g$. **[code]** The translation is the first member of the
-model's bijection, so every diagnostic that uses the bijection sees it. The wrapper
-belongs to the `evaluation-experiments` round.
+Its derivative stays positive, so the map preserves orientation. Because
+$h(u+1/n)=h(u)+1/n$, the finite-time residual is zero at every whole number of
+sampling intervals. At a quarter of a sampling interval from $u=0$ the residual is
+$\epsilon/(2\pi n)$, and the infinitesimal residual at unit speed is
+$\epsilon\cos(2\pi n u)$. A model of this kind has zero prediction error at the
+observation times, the correct period and a smooth invertible map, together with a
+wrong phase field. Agreement at finitely many times cannot prove an exact conjugacy.
+
+### 6.2 The frequency
+
+Sampling at one interval leaves a second ambiguity. Two rotations with the angular
+frequencies $\omega$ and $\omega+2\pi k/\Delta t$, for any integer $k$, give the same
+sampled dynamics on the circle. The learned period is compared with the true period
+independently of the prediction error at the observation times.
+
+### 6.3 Two sampling intervals
+
+Two intervals remove both ambiguities in the exact case. If an exact conjugacy holds
+at two intervals whose ratio is irrational, it holds at every integer combination of
+them, and these combinations are dense in the real line. By continuity it then holds
+at all times. An approximate fit on finite data carries no such guarantee.
 
 ## 7. API implied (for the `evaluation` round)
 
@@ -533,26 +565,32 @@ class TransportComparison(eqx.Module):
     floquet_exponent: Array   # of the model, signed
     # properties: phase_residual (r_Theta), amplitude_residual (r_Psi)
 
-class EquilibriumComparison(eqx.Module):
-    reference: Array          # c
-    learned: Array            # the learned equilibrium
-    field_at_learned: Array   # F at the learned equilibrium
-    learned_field_at_reference: Array
+class InvariantComparison(eqx.Module):
+    equilibrium: Array                # c
+    learned_equilibrium: Array        # the learned equilibrium
+    field_at_learned: Array           # F at the learned equilibrium
+    learned_field_at_reference: Array # the learned physical field at c
     latent_of_reference: Array        # H(c)
     eigenvalues: Array                # of DF at c
     learned_eigenvalues: Array        # of the normal form at its origin
+    period: Array                     # T, of the reference cycle
+    learned_period: Array             # of the model
+    floquet_exponent: Array           # kappa, of the reference cycle, signed
+    learned_floquet_exponent: Array   # of the model, signed
     # properties: displacement, winding (both systems)
 
 def compare_flow(model, initial, times, reference, *, route="closed_form"): ...
 def compare_fields(model, system, points, *, batch_size=None): ...
 def compare_transport(model, system, points, alignment, *, batch_size=None): ...
-def compare_equilibrium(model, system): ...
+def compare_invariants(model, system, cycle): ...
 ```
 
 The primitives underneath take the arrays directly, so an analytic change of
 coordinates can be tested without a model. `compare_flow` takes the reference
 states as an argument, so the same function serves observed trajectories and a flow
-computed from the equations (§2.2). A comparison that needs a capability the model
+computed from the equations (§2.2). `compare_invariants` takes the reference
+`LimitCycle`, from which it computes the period and the Floquet exponent (§5.5). A
+comparison that needs a capability the model
 lacks, such as an inverse map for `compare_fields`, raises an error that names the
 model and the capability.
 
@@ -560,7 +598,7 @@ model and the capability.
 
 Each test has an oracle that is independent of any trained model.
 
-- **The sampled rotation of §5.1.** The finite-time residual is zero at the whole
+- **The sampled rotation of §6.1.** The finite-time residual is zero at the whole
   sampling intervals and $\epsilon/(2\pi n)$ at a quarter interval from $u=0$, and the
   infinitesimal residual is $\epsilon\cos(2\pi n u)$.
 - **An affine conjugacy.** Take $H(x)=Ax+d$ with an invertible diagonal $A$ and
@@ -577,7 +615,7 @@ Each test has an oracle that is independent of any trained model.
   conjugate model with a perturbed latent field.
 - **The cycle mean of §4.1.** The time average of $v_\Theta$ over the cycle of a
   normal form is $1/T$.
-- **The origin of §6.4.** The flow fixes zero, and its derivative there is
+- **The origin of §5.4.** The flow fixes zero, and its derivative there is
   $e^{at}\operatorname{Rot}(\omega_0 t)$.
 - **Time handling of §2.4.** A query at positive times gives the same values as the
   same times within a query that starts at zero, in the requested order.

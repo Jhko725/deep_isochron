@@ -2,7 +2,7 @@
 type: design
 kind: derivation
 status: draft for review
-updated: 2026-12-15
+updated: 2026-12-21
 sources:
   - "Evaluation design interview, Q14–Q19 and Q24–Q29"
   - "Joon's decisions of 2026-12-15"
@@ -154,7 +154,7 @@ widely around it.
 The sampling interval also interacts with the period. A trajectory on the cycle that
 is sampled at an interval commensurate with the period visits a finite set of
 phases, however long it is observed. [Conjugacy residuals](conjugacy-residuals.md)
-§5 derives the ambiguities that sampling at one interval leaves.
+§6 derives the ambiguities that sampling at one interval leaves.
 
 ### 3.3 Dataset identity
 

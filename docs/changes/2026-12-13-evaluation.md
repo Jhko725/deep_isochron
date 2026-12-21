@@ -1,7 +1,7 @@
 ---
 type: change
 status: in-progress
-updated: 2026-12-15
+updated: 2026-12-21
 sources:
   - "Evaluation design interview, Q1–Q33"
   - "[Proposed ADR-0021](../design/0021-scientific-evaluation.md)"
@@ -109,6 +109,35 @@ definition of an early window are hard to reverse and belong in ADRs. They enter
 ADR-0002, ADR-0021 and ADR-0008 with their implementations. Undoing this round of
 documents is a revert of its commits.
 
+### Decisions of 2026-12-21
+
+Joon reviewed the restructured `conjugacy-residuals.md` and took six decisions on
+it.
+
+- **The question.** The document tests whether a model has learned a smooth
+  conjugacy, and each comparison tests the conjugacy equation in one form. The first
+  restructure said that the residuals test whether the map preserves time. That was
+  wrong, since a residual is also nonzero for a wrong orbit.
+- **The order.** The four comparisons come first, and the limits of sampled
+  observations follow them. The two sentences that proposed a jittered-sampling
+  control are removed and not parked, because the experiment may never be run.
+- **One vocabulary.** A comparison names the two objects compared, and a residual
+  is a quantity inside it. The section headings take the nouns of the API types.
+  The rejected alternative named the types after the residuals, which fits poorly
+  because each result also holds the quantities that the residuals are computed
+  from.
+- **The anchor.** The construction that fixes the learned equilibrium moves to the
+  equilibrium-ablation report, since it changes the model and is not a comparison.
+- **The invariants.** One result, `InvariantComparison`, holds the equilibria, the
+  spectra, the periods and the Floquet exponents. The first restructure described
+  the comparison of the period and the exponent without a result that held them.
+  The rejected alternative was a fifth result type for the cycle.
+- **The pattern.** `document-conventions.md` gains three rules for a derivation: it
+  opens with its question, a section carries the noun of the API type that
+  implements it, and material that defines no quantity follows the quantities.
+
+These decisions change documents only, and a revert of the commit undoes them.
+
 ## Bugs fixed
 
 This round fixes no executable behavior.
@@ -131,13 +160,20 @@ The same five checks and `codespell` were run after the edits of 2026-12-15 and
 reported no problem, with 84 documents checked. The whole of `just check` and the test
 suite were not run, since no code changed.
 
+The same five checks and `codespell` were run after the edits of 2026-12-21 and
+reported no problem, with 84 documents checked. The whole of `just check` and the
+test suite were again not run, since no code changed.
+
 ## Open issues
 
 - The proposed ADR-0021 is a design note until the `evaluation` round implements it.
   No existing ADR has changed.
 - `0021-scientific-evaluation.md` and `phase-comparison.md` carry the decisions of
-  2026-12-15 and still have their first structure. They are restructured after Joon
-  has reviewed `conjugacy-residuals.md` as the template.
+  2026-12-15 and still have their first structure. Joon reviewed the template on
+  2026-12-21, and the two documents are restructured on the corrected pattern next.
+- The three rules for a derivation that `document-conventions.md` gained on
+  2026-12-21 were applied to `conjugacy-residuals.md` only. `normal-forms.md` and
+  `cubic-bspline.md` predate them and were not checked against them.
 - **[unconfirmed]** The names in §7 of `conjugacy-residuals.md` and §8 of
   `observation-measures.md` are proposals for the handoffs.
 - The period and the Floquet exponent of FitzHugh–Nagumo in the equilibrium ablation
@@ -173,14 +209,14 @@ suite were not run, since no code changed.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/changes/2026-12-13-evaluation.md` — record the decisions of 2026-12-15 in *Design* and rewrite *Open issues* | | |
-| `docs/design/conjugacy-residuals.md` — restructure on the pattern of `normal-forms.md`: a symbols table, one quantity per section, the implied API and tests; state the transport residuals with the phase velocity and correct the claim about the true rates; move the ablation runs to an experiment report; write the anchor as a fixed translation and an origin-fixing map | | |
-| `docs/design/observation-measures.md` — put the composed loss first and give each of the three topics its own section; mark the decisions on windows, weights, duration and identity; move the experiment design to an experiment report; add the implied API and tests | | |
+| `docs/changes/2026-12-13-evaluation.md` — record the decisions of 2026-12-15 in *Design* and rewrite *Open issues*. On 2026-12-21: record the six decisions on `conjugacy-residuals.md` | | |
+| `docs/design/conjugacy-residuals.md` — restructure on the pattern of `normal-forms.md`: a symbols table, one quantity per section, the implied API and tests; state the transport residuals with the phase velocity and correct the claim about the true rates; move the ablation runs to an experiment report; write the anchor as a fixed translation and an origin-fixing map. After the review of 2026-12-21: state the question as the smooth conjugacy and the four forms of its equation; name the sections after the comparisons of the API; put the limits of sampled observations after the invariants and remove the jittered-sampling control; move the anchor to the ablation report; replace `EquilibriumComparison` by `InvariantComparison`, which also holds the periods and the Floquet exponents | | |
+| `docs/design/observation-measures.md` — put the composed loss first and give each of the three topics its own section; mark the decisions on windows, weights, duration and identity; move the experiment design to an experiment report; add the implied API and tests. On 2026-12-21: follow the new section number of the limits of sampled observations in `conjugacy-residuals.md` | | |
 | `docs/design/phase-comparison.md` — mark the decisions on the standard alignment, the explicit orientation and the fixed region; note the supplied offset and the deferred phase condition; remove *Decisions* | | |
 | `docs/design/isochron-comparison.md` — mark the decisions on the first comparison, clipping and errors by phase; flag a distance to an artificial end as an upper bound; remove *Decisions* | | |
 | `docs/design/0021-scientific-evaluation.md` — record the approval of 2026-12-15, the `hasattr` check as a first version, and the move to `decisions/` with the implementation | | |
-| `docs/experiments/2026-12-15-equilibrium-ablation.md` — plan the four runs that separate the location of the equilibrium from the normal-form parameters | | |
+| `docs/experiments/2026-12-15-equilibrium-ablation.md` — plan the four runs that separate the location of the equilibrium from the normal-form parameters. On 2026-12-21: take over the construction that fixes the equilibrium from `conjugacy-residuals.md` and follow its new section numbers | | |
 | `docs/experiments/2026-12-15-equilibrium-sampling.md` — plan the replacement and augmentation comparisons of initial conditions near the unstable equilibrium | | |
-| `docs/document-conventions.md` — a derivation or a note states its provenance once and labels only the exceptions | | |
+| `docs/document-conventions.md` — a derivation or a note states its provenance once and labels only the exceptions. On 2026-12-21: a derivation opens with its question, a section carries the noun of the API type that implements it, and material that defines no quantity follows the quantities | | |
 | `docs/roadmap.md` — add the two follow-up items and the two planned experiments, and park three deferred options | | |
-| `docs/index.md` — list the experiment reports and update two descriptions | | |
+| `docs/index.md` — list the experiment reports and update two descriptions. On 2026-12-21: describe `conjugacy-residuals.md` by its four comparisons | | |
