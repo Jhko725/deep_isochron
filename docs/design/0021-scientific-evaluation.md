@@ -2,13 +2,18 @@
 type: design
 kind: note
 status: draft for review
-updated: 2026-12-15
+updated: 2026-12-21
 sources:
   - "Evaluation design interview, Q1–Q33"
+  - "Joon's decisions of 2026-12-15 and 2026-12-21"
   - "ADR-0007, ADR-0009, ADR-0011, ADR-0012, ADR-0013 and ADR-0020"
 ---
 
 # Proposed ADR-0021 — Scientific evaluation during and after training
+
+This note answers one question: how is a learned model compared with a reference, so
+that the number logged during training is the number a later analysis reproduces,
+and so that no such comparison influences the training it observes?
 
 We propose that every scientific comparison between a learned model and a reference
 has one implementation in `analysis`, and that the trainer, a notebook and an offline
@@ -16,20 +21,25 @@ script all call that implementation. A comparison receives its model, its refere
 its evaluation points as arguments, so it depends on neither the training data nor the
 trainer. Training itself is controlled by observations alone. Only the training loss,
 the model parameters and designated losses on held-out observations can stop a run or
-select a checkpoint. [deduced]
+select a checkpoint.
 
 Two uses follow from this design. A researcher can restore a checkpoint in a notebook
 and reproduce the phase error that was logged during training, because both numbers
 come from the same function with the same inputs. The researcher can then refine the
 evaluation grid around one fold of an isochron without generating new training data,
 because the grid belongs to the comparison and the experiment alone knows where the
-model and the reference came from. [deduced]
+model and the reference came from.
 
 Joon approved the direction of this proposal on 2026-12-15. The document stays a
 design note, and the current interfaces remain in force, until the `evaluation` round
 implements it. An ADR describes the current design
 ([ADR-0019](../decisions/0019-adrs-describe-the-current-design.md)), so the note
-moves to `decisions/` as ADR-0021 in the commit that implements it.
+moves to `decisions/` as ADR-0021 in the commit that implements it. Its sections
+are therefore those of an ADR.
+
+The claims below are our own reasoning unless a label says otherwise. **[cited]**
+names a source, **[code]** marks a statement read in the tree on the date above, and
+**[decided]** marks a decision of Joon's with its date.
 
 ## Context
 
@@ -40,19 +50,19 @@ moves to `decisions/` as ADR-0021 in the commit that implements it.
   phase field a model can recover from observations. An isochron is the set of states
   that approach the limit cycle with the same asymptotic phase. In this system the
   reference isochrons make sharp folds, which we call hairpins (Langfield et al. 2014).
-  [cited] Where a reference isochron turns back on itself, even a short stretch of the
+  **[cited]** Where a reference isochron turns back on itself, even a short stretch of the
   curve shows whether the model has learned the fold, and a held-out trajectory can
-  miss that stretch entirely. [deduced]
+  miss that stretch entirely.
 - **Runs must be compared at the same physical points.** When we vary the amount of
   data or the size of the model, we want to compare every run at the same points,
   including points that no run observed. We also want to know how well each model
   predicts new observations, and each run has its own held-out observations. The two
-  questions therefore need different inputs. [deduced]
+  questions therefore need different inputs.
 - **The points of an evaluation define what its error means.** A mean error over
   trajectory points emphasizes the regions where trajectories spend their time, which
   are the slow manifold and the cycle. A mean over a grid gives equal weight to
   regions that trajectories cross quickly. The table lists the populations that the
-  design must serve and the role of each. [deduced]
+  design must serve and the role of each.
 
   | Evaluation points | Purpose | Role |
   |---|---|---|
@@ -65,7 +75,7 @@ moves to `decisions/` as ADR-0021 in the commit that implements it.
   [experiment/data.py](../../src/deep_isochron/experiment/data.py#L250) builds the
   evaluator's reference from the configuration that generated the training data. To
   study another oscillator, or to refine a reference independently of a run, we need
-  to specify the system and the evaluation points separately from the data. [code]
+  to specify the system and the evaluation points separately from the data. **[code]**
 - **A diagnostic value can stop a run.**
   [evaluation.py](../../src/deep_isochron/training/evaluation.py#L404) returns window
   predictions, comparisons with normal forms and deformation diagnostics in one
@@ -73,7 +83,7 @@ moves to `decisions/` as ADR-0021 in the commit that implements it.
   [trainer.py](../../src/deep_isochron/training/trainer.py#L159) checks every value of
   that mapping for finiteness and excuses only two named keys. An undefined diagnostic
   can therefore interrupt a run in which the training loss and all parameters are
-  finite. [code]
+  finite. **[code]**
 
 ### Forces
 
@@ -95,6 +105,37 @@ where an error arose. One implementation serves both settings when the compariso
 returns the unreduced values and the caller chooses the summary.
 
 ## Decision
+
+The decision has four parts, and each answers one part of the question.
+
+| part | what it settles |
+|---|---|
+| §1 | where a comparison is computed, and what it returns |
+| §2 | what a comparison may require of a model |
+| §3 | what makes a comparison reproducible |
+| §4 | what may change training |
+
+The design documents use the following terms in one sense each.
+
+| term | meaning |
+|---|---|
+| comparison | a calculation that sets a learned quantity beside a reference and returns a result |
+| result | the unreduced arrays of one comparison, from which its scores are derived |
+| residual | a quantity in a result that vanishes for an exact model |
+| primitive | the function of a comparison that takes arrays |
+| convenience function | the function of a comparison that takes a model and calls the primitive |
+| coverage | the weighted fraction of the evaluation points that a score describes |
+
+The `evaluation` round implements three groups of comparisons. Each design document
+derives the quantities of its group and names the result types.
+
+| group | design document | results |
+|---|---|---|
+| phase | [phase comparison](phase-comparison.md) | `PhaseAlignment`, `PhaseComparison`, `PhaseTransect` |
+| conjugacy | [conjugacy residuals](conjugacy-residuals.md) | `FlowComparison`, `FieldComparison`, `TransportComparison`, `InvariantComparison` |
+| isochron | [isochron comparison](isochron-comparison.md) | directed curve distances by phase, named in the handoff |
+
+The names of the result types are proposals of those documents. **[unconfirmed]**
 
 ### 1. Share the numerical calculation
 
@@ -175,10 +216,10 @@ such a model is the preimage of the basin of its normal form. The default
 [in_basin](../../src/deep_isochron/systems/base.py#L164) of a system returns true
 everywhere, which suits the rejection of initial conditions
 ([ADR-0013](../decisions/0013-normal-form-basins.md)) and is not a test of whether a
-phase exists at a point. [code] [deduced]
+phase exists at a point. **[code]**
 
 Each analysis checks for the methods it needs with `hasattr` before it enters a JAX
-transformation. That check is the first version. It avoids committing to a hierarchy
+transformation. That check is the first version. **[decided 2026-12-15]** It avoids committing to a hierarchy
 before the models have shown what they share, and a `Protocol` or a type hierarchy
 can replace it later. When the caller requests an operation that the model does not support,
 the error names the model and the operation. A model omits a method that it cannot
@@ -271,13 +312,13 @@ The design separates four kinds of computation by what each may influence.
 | Monitor | Show what the model is learning | No | No | No |
 | Offline evaluation | Assess the scientific result | No | No | Not applicable |
 
-The validation loss is a function of its own and need not repeat the training loss.
+The observation loss is a function of its own and need not repeat the training loss.
 The best observation loss for selecting a model with accurate isochrons is a research
-question, and the separation lets an experiment change the validation loss while the
-training loss stays fixed.
+question, and the separation lets an experiment change the observation loss while
+the training loss stays fixed.
 
 The trainer checks the training loss, the model parameters and the designated
-validation losses for nonfinite values. It rejects an empty validation set, when one is
+observation losses for nonfinite values. It rejects an empty validation set, when one is
 required, before training begins. A slice that is used for monitoring alone can be
 empty legitimately, for example when no validation trajectory reaches the neighborhood
 of the unstable equilibrium.
@@ -305,12 +346,31 @@ criterion, and records the resolved step when publishing a comparison.
 
 ## Consequences
 
+### Tests the decision implies
+
 Two acceptance tests follow from the decision. The first repeats a run with monitoring
 disabled. Given the same observations, seed and training settings, the two runs must
 produce the same updates and select the same steps. The second restores a checkpoint
 and reproduces its logged phase error, so a run must retain enough information to
 reconstruct the alignment, the weights and the reduction. Both tests run first on an
 analytic normal form and then on a stored numerical reference.
+
+Five further tests follow from single rules of the decision.
+
+- **Shape.** `compare_phase` on a grid returns the leading spatial dimensions of the
+  grid, and its values agree with those of the flattened points in unequal batches
+  (§1).
+- **Imports.** Importing `analysis` succeeds on a CPU without AUTO, and it imports
+  neither the trainer nor Hydra (§1).
+- **Capabilities.** A comparison that needs a method the model lacks raises an error
+  that names the model and the operation (§2).
+- **Compatibility.** A cycle of one system with a phase field of another raises an
+  error, and a model trained on another system than the reference gives a warning
+  that records both systems (§3).
+- **Monitors.** A monitor that returns a nonfinite value is logged with its
+  coverage, and the run continues and selects the same steps (§4).
+
+### Limits
 
 Each comparison has its own limits, which the design documents state. At the unstable
 equilibrium we can test the [flow](conjugacy-residuals.md), while phase is defined on
