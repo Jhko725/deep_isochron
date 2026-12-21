@@ -1,6 +1,6 @@
 ---
 type: change
-status: in-progress
+status: landed
 updated: 2026-12-21
 sources:
   - "[Evaluation handoff](../plans/2026-12-21-evaluation.md)"
@@ -58,6 +58,21 @@ answers to Q20 of the interview are recorded in the conjugacy draft: the spatial
 comparison belongs to the first implementation round, the comparisons take arbitrary
 arrays of physical times, and the comparison at equal fractions of the periods is an
 optional offline diagnostic.
+
+### Implementation choices
+
+`Experiment.validate` is a callable. Keeping the trainer's `evaluate=`
+keyword lets manual loops pass the same closure. An NPZ archive records
+the phase field, its masks and the recipe that produced it. A JSON line
+per event preserves alignment settings even after a configuration change.
+Orbax stores selection criteria with the run and a snapshot flag at each
+step. No additional service or continuation process is needed for replay.
+
+An eager flow comparison drops zero and preserves the order of other
+lags. A traced dynamic axis must arrive without zero because JAX requires
+a fixed result length. The physical-only prediction path carries no latent
+arrays. The finite check synchronizes one scalar before each step can be
+saved. It keeps the parameter tree on the device.
 
 ### Decisions of 2026-12-15
 
@@ -196,7 +211,34 @@ problem, with 84 documents checked. `just check` and the test suite were not run
 Baseline at `0c99e907d712970afe8df155f4202f8f5d184595` on CPU, Python 3.13.5.
 The three dev groups in the handoff passed 46, 71 and 52 tests. The handoff
 checker flagged zero mentions. The first whole-tree check reformatted two
-Markdown examples in the phase and conjugacy designs. Their formatting landed with the corresponding API changes. AUTO built with local GNU Fortran 14.
+Markdown examples in the phase and conjugacy designs. Their formatting
+landed with the corresponding API changes. AUTO built with GNU Fortran 14.
+
+The migration group passed 92 tests. `just smoke` reopened step 20 in a
+separate checkout. All 17 slow tests passed, including the full AUTO
+comparison and the autoencoder training test. The [guide](../guides/evaluation.md)
+ran in a fresh checkout at `cfa524c`. The two independent replay processes
+matched their logged errors within 1e-12, with both criteria selecting step
+6. The notebook continued a copy to step 8. The [verification table](../verification.md)
+records the numerical results and oracles.
+
+`just check` passed, including the hooks and type check. All 12 quick
+AUTO tests passed. The full default run had 616 passes, the full CI run
+619. Each also had one expected failure and two failures. The expected
+failure is the existing near-zero second derivative in
+`test_analytic.py`. Both runs caught the review checker regression above.
+One worker in each run exited during a test, radial projection in the
+default profile and sequential inversion in CI.
+
+With fewer workers, the corrected review tests and interrupted tests
+passed on their respective profiles. Default reruns passed 64 and 18
+tests. CI reruns passed 64 and 3 tests. These groups overlap. They
+include the later reference-mask and capability tests. Neither full
+profile was rerun in its entirety after the fixes.
+
+The final test index lists 331 functions. The review below covers 39
+changed functions, including the replacement for the earlier author-only
+test. The original design reviews remain unchanged.
 
 ### Changed tests
 

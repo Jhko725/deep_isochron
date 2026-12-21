@@ -31,7 +31,7 @@ The table was seeded on 2026-11-25 from § 5 of the five `method` design documen
 | 17 | Forward and backward Hopf flow agree on the unit circle | `tests/test_comparison.py::test_hopf_routes` | exact rotation for each lag | 1e-6 absolute | quick | green, `e1cb005` |
 | 18 | Refined shooting and two Floquet calculations agree | `tests/test_analysis_ode.py::test_fhn_reference_invariants` | refinement and divergence integral below | `fhn_invariants`, 5e-9 absolute | slow | green, `98157b4` |
 | 19 | Averaging a cosine perturbation over a period removes section bias | `tests/test_comparison.py::test_perturbed_cycle_calibration` | mean squared errors 0.00125 and 0.00375 turns squared | 1e-7 relative | quick | green, `7723425` |
-| 20 | Phase replay reproduces each validation event tested below | `scripts/evaluation_replay.py` | fresh process and independent run with monitor disabled | 1e-12 absolute for replay, identical state arrays and winners | example | green, `7723425` |
+| 20 | Phase replay reproduces each validation event tested below | `scripts/evaluation_replay.py` | fresh process and independent run with monitor disabled | 1e-12 absolute for replay, identical state arrays and winners | example | green, `cfa524c` |
 
 ## Evaluation reference
 
@@ -54,6 +54,9 @@ The [guide](guides/evaluation.md) uses six updates. Both criteria selected
 step 6 in each run. The 75 array leaves of each final state matched those
 of its unmonitored control. Each replay had 36 valid points out of 36.
 The last column uses the original fit on a smaller square with 64 points.
+The 1e-12 absolute replay tolerance allows for Float64 roundoff when
+regrouping point evaluations. It is independent of the numerical phase
+solver's convergence threshold.
 
 | Reference | Logged and restored mean squared error (turns squared) | Refined error (turns squared) |
 |---|---|---|
