@@ -2,7 +2,7 @@
 type: decision
 id: ADR-0011
 status: amended
-updated: 2026-11-25
+updated: 2026-12-21
 verified_by: pending (Joon; decisions taken in discussion 2026-10-05)
 ---
 
@@ -154,25 +154,28 @@ evaluator), and `train(cfg, run_dir)` is `Experiment.from_config(...).train()`.
   checkpoints that carry the config, so `load_run` works whichever loop ran. A model
   that never had a config reopens through `load_run(dir, template=state)`, the only
   option, since Orbax stores array leaves, not Equinox structure.
-  `build_evaluator(cfg, source, loaders)` is exposed so the notebook's evaluator is the
-  script's.
+  `build_validation` binds held-out windows and optional independent references.
+  Each phase reference has its own input digest and payload checksum. The inputs
+  include physical system, coordinates, phase origin, calibration sampling, grid,
+  numerical settings and algorithm version. A numerical field depends on its
+  shooting recipe and cycle. A different grid leaves existing files available.
+  Each evaluation records the reference identity, weights, region, thresholds,
+  score, coverage and step in `evaluation.jsonl`. See [ADR-0021](0021-scientific-evaluation.md).
 - **The final step is always checkpointed**: `Checkpointer.save(..., force=True)`
   overrides the `save_every` policy for the last step, so `load_run` /
   `load_model(run_dir)` return the trained state without arithmetic on `save_every`.
   `OrbaxCheckpointer.save` returns whether it saved, and the trainer forces when the
   loop's last step was not saved. `load_run(run_dir, step)` rebuilds model and trainer
   from the stored config and restores.
-- *Never overwrite silently, resume explicitly* (Joon). `Run.from_config` refuses a
-  directory that already holds a run (a config or checkpoints; a Hydra-created
-  directory with only `.hydra/` is not a run). Continuing a run is
-  `Experiment.from_config(cfg, run_dir, resume=True)`: it restores the latest
-  checkpoint, rewrites `config.yaml` to the given `cfg`, and records
-  `resumed = {from_step, config_changes, history}` in `metadata.json`, so a raised
-  `num_steps` or a changed learning rate is on record. `cfg.resume = <other run>` is a
-  warm start of a *new* run from that run's latest state: it continues the *same* data
-  stream from `state.step`, the slice `[step:]` of the deterministic batched dataset
-  ([ADR-0008](0008-dataset-format-and-sampling.md) D3), writes into the new run
-  directory, and records `resumed_from = {run, step}`. Both at once is an error.
+- `resume=True` continues the specified run. The command-line option
+  `resume=<directory>` selects the same operation. The latest state and
+  deterministic batch offset restore the stream. Before changing metadata,
+  compare the dataset identity and resolved configuration. A longer duration,
+  logging cadence, snapshot interval and monitor changes are allowed. A change
+  to the training recipe, validation observations or selection criteria requires
+  another experiment. The history records previous settings and reference
+  identities. Analysis can load the latest, an explicit retained step, or a
+  named winner via `best=`. The returned state's step resolves the selector.
 - *`config.yaml` is the latest truth.* `Run.open` reads it first and falls back to the
   checkpoints' `custom_metadata` (fixed at directory creation, so it cannot follow a
   resume).
@@ -201,6 +204,9 @@ evaluator), and `train(cfg, run_dir)` is `Experiment.from_config(...).train()`.
 - The notebook moves onto `hydra.compose` + the builders (D5, Joon).
 
 ## Alternatives rejected
+
+*Superseded 2026-12-21.* A warm start in another directory lost earlier candidates and changed what the winners meant.
+
 
 Alternatives rejected for a single decision are listed under that decision.
 
@@ -235,3 +241,4 @@ Alternatives rejected for a single decision are listed under that decision.
 - 2026-10-29 (`plotting`): the config group `configs/phase_field/` (schema
   `PhaseFieldConfig`, `t_end` of `phase_grid` per system), composed on its own by
   `compose_group`; the isochron configs do not carry it, since it is not theirs.
+- 2026-12-21 (`evaluation`) — amended for the contracts in [ADR-0021](0021-scientific-evaluation.md).

@@ -244,7 +244,9 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
         build_model(cfg.model, jax.random.key(7)), key=jax.random.key(8)
     )
     ckpt_dir = tmp_path / "bare-ckpt"
-    with OrbaxCheckpointer(ckpt_dir, save_every=1) as ckpt:
+    with OrbaxCheckpointer(
+        ckpt_dir, save_every=1, criteria={"custom": ("val/mse", "max")}
+    ) as ckpt:
         state = trainer.train(
             state0,
             exp.loaders.train,
@@ -255,7 +257,9 @@ def test_hand_built_model_reopens_through_a_template(data_dir, tmp_path):
         )
     cfg_found, loaded = load_run(ckpt_dir, template=state0)
     assert cfg_found is None and eqx.tree_equal(loaded.model, state.model)
-    assert eqx.tree_equal(load_model(ckpt_dir, template=state0), state.model)
+    assert eqx.tree_equal(
+        load_model(ckpt_dir, template=state0, best="custom"), state.model
+    )
 
 
 @pytest.mark.protects(

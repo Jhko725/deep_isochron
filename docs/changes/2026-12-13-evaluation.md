@@ -5,24 +5,21 @@ updated: 2026-12-21
 sources:
   - "[Evaluation handoff](../plans/2026-12-21-evaluation.md)"
   - "Evaluation design interview, Q1–Q33"
-  - "[Proposed ADR-0021](../design/0021-scientific-evaluation.md)"
+  - "[ADR-0021](../decisions/0021-scientific-evaluation.md)"
 ---
 
 # Evaluation
 
 ## Summary
 
-This branch opens with Stage A, the design review that precedes the evaluation
-refactor. Stage A proposes one architectural decision and four mathematical designs,
-and it changes documents only. Under the proposal, a phase error that is logged
-during training can be reproduced from the saved checkpoint, because the trainer and a
-notebook call the same comparison. A researcher can then examine a smaller region
-around a missing hairpin of an isochron without changing the data that trained the
-model.
+A restored model reproduces the phase error measured during training, with
+the same calibration and the same region. A notebook can then apply that
+calibration to another grid. Observation losses select checkpoints. Scientific
+diagnostics report the model's behavior without affecting its updates.
 
 ## Design
 
-The [proposed ADR-0021](../design/0021-scientific-evaluation.md) separates a
+The [ADR-0021](../decisions/0021-scientific-evaluation.md) separates a
 calculation from the decisions that use it. Each comparison is a function of arrays,
 so the same function compares phase values from a model and a reference, or from two
 numerical solvers. A second function takes a saved model, evaluates it at the points
@@ -67,7 +64,7 @@ optional offline diagnostic.
 Joon settled the open questions of the drafts in a design interview on 2026-12-15.
 Each decision is marked **[decided 2026-12-15]** where its draft states it.
 
-- **The direction of the proposed ADR-0021 is approved.** Only the training loss, the
+- **The direction of the ADR-0021 is approved.** Only the training loss, the
   parameters and designated observation losses control a run. Capabilities are checked
   with `hasattr` in the first version. A reference of another system than the model's
   gives a warning. Every validation event is a checkpoint candidate. The note becomes
@@ -153,9 +150,22 @@ move.
 
 ## Bugs fixed
 
-This round fixes no executable behavior.
+The old prediction mean included the supplied input. For an exact input
+and N observed times including that input, multiply the old mean by
+N/(N − 1) to compare the same errors. Otherwise recompute from the
+subsequent observations. Final prediction and reconstruction retain their
+targets. Rankings can change because every validation is now eligible,
+including events between periodic saves. Empty diagnostic buckets no
+longer control training. Bare checkpoint directories also retain the
+criterion names and directions needed to restore a winner from a template.
+
+The review checker counted new empty cells as reviewer edits for authors
+outside its original author list. It now looks for reviewer content before
+treating a row as reviewed.
 
 ## Tests
+
+### Design history
 
 The baseline at `afa63ad` passed `uv run --frozen just check`. The same
 command passed on the drafts. The documentation checker found 0 problems in
@@ -178,36 +188,64 @@ reported no problem, with 84 documents checked. The whole of `just check` and th
 test suite were again not run, since no code changed.
 
 The same five checks and `codespell` were run after the restructure of
-`phase-comparison.md` and the proposed ADR-0021 on 2026-12-21 and reported no
+`phase-comparison.md` and the ADR-0021 on 2026-12-21 and reported no
 problem, with 84 documents checked. `just check` and the test suite were not run.
+
+### Implementation
 
 Baseline at `0c99e907d712970afe8df155f4202f8f5d184595` on CPU, Python 3.13.5.
 The three dev groups in the handoff passed 46, 71 and 52 tests. The handoff
 checker flagged zero mentions. The first whole-tree check reformatted two
-Markdown examples in the phase and conjugacy designs. Their formatting will
-land with the corresponding API changes. AUTO built with local GNU Fortran 14.
+Markdown examples in the phase and conjugacy designs. Their formatting landed with the corresponding API changes. AUTO built with local GNU Fortran 14.
+
+### Changed tests
+
+The test index and the independent checks below cover the changed functions.
+Paths are relative to `tests/`.
+
+| Test | Verdict | Condition | Evidence |
+|---|---|---|---|
+| `test_analysis_ode.py::test_fhn_reference_invariants` | keep | | `test_analysis_ode.py:716` The divergence integral and periodic Schur method agree across shooting meshes. |
+| `test_baseline.py::test_phase_autoencoder_learns_the_hopf_phase` | keep | | `test_baseline.py:187` Learning is checked against the analytic Hopf phase and intrinsic frequency. |
+| `test_comparison.py::test_prediction_targets` | keep | | `test_comparison.py:24` The known errors 1 and 4 exclude the input from prediction. |
+| `test_comparison.py::test_domain_reduction` | keep | | `test_comparison.py:34` Direct enumeration gives five supported points and a weighted mean of six. |
+| `test_comparison.py::test_orientation_and_coverage` | keep | | `test_comparison.py:47` A reversed clock with missing points fixes both coverage denominators. |
+| `test_comparison.py::test_offset_identifiability` | keep | | `test_comparison.py:59` Antipodal samples distinguish cancellation from a supplied offset. |
+| `test_comparison.py::test_transect_and_batches` | keep | | `test_comparison.py:82` Known crossing positions separate chunk boundaries from missing data. |
+| `test_comparison.py::test_deformation` | keep | | `test_comparison.py:99` A diagonal map has stretches 3 and 2 and determinant −6. |
+| `test_comparison.py::test_hopf_routes` | keep | | `test_comparison.py:117` Exact rotation and linearization at the origin check three propagation routes. |
+| `test_comparison.py::test_affine_field_and_small_time` | keep | | `test_comparison.py:145` A prescribed affine drift fixes the sign of both residuals. |
+| `test_comparison.py::test_sampled_rotation` | keep | | `test_comparison.py:178` Integer samples agree even though the derivative at zero differs. |
+| `test_comparison.py::test_signed_amplitude_scale` | keep | | `test_comparison.py:205` Symmetric points give scale −3 with a remaining constant bias. |
+| `test_comparison.py::test_perturbed_cycle_calibration` | keep | | `test_comparison.py:216` A cosine has variance one half over a period. |
+| `test_comparison.py::test_transport_projection_and_cycle_mean` | keep | | `test_comparison.py:230` The projected drift agrees with the measured velocity defect. |
+| `test_comparison.py::test_optional_flow_under_jit` | keep | | `test_comparison.py:257` Linear motion checks signed dynamic lags without a latent map. |
+| `test_experiment.py::test_validation_split_follows_the_mixed_sampler` | keep | | `test_experiment.py:173` The sampler configuration fixes the split used in the logged buckets. |
+| `test_experiment.py::test_from_config_then_manual_training_loop_reopens_with_load_run` | keep | | `test_experiment.py:211` Restoring the hand-driven loop reproduces its final step. |
+| `test_experiment.py::test_hand_built_model_reopens_through_a_template` | keep | | `test_experiment.py:235` A bare directory resolves a custom winner without a run config. |
+| `test_experiment.py::test_run_create_refuses_an_existing_run_and_resume_is_explicit` | keep | | `test_experiment.py:268` Refusing accidental replacement protects the original three updates. |
+| `test_experiment.py::test_criteria_fixed_on_resume` | keep | | `test_experiment.py:297` Byte equality protects selection history after a rejected change. |
+| `test_experiment.py::test_resume_preserves_monitor_events_and_updates` | keep | | `test_experiment.py:343` An uninterrupted control checks the resumed state and prior reference. |
+| `test_replay.py::test_reference_identity` | keep | | `test_replay.py:15` Quarter-turn labels and a stale grid check reference isolation. |
+| `test_training.py::test_trainer_stops_on_exhausted_loader_and_evaluates_on_schedule` | keep | | `test_training.py:289` Seven batches impose evaluation steps 3, 6 and 7. |
+| `test_training.py::test_evaluation_on_exact_models_is_exact` | keep | | `test_training.py:352` Exact charts and a shifted frequency distinguish numerical error from mismatch. |
+| `test_training.py::test_non_finite_validation_metric_stops_the_run_before_checkpointing` | keep | | `test_training.py:383` A rejected loss protects the previous good state while empty buckets remain legal. |
+| `test_training.py::test_latent_extent_reports_where_the_data_are_sent` | keep | | `test_training.py:426` Known input extrema determine the expected latent range. |
+| `test_training.py::test_evaluator_splits_the_prediction_error_by_window_start` | keep | | `test_training.py:469` The two bucket sums must recover the whole validation loss. |
+| `test_training.py::test_search_with_missing_phase` | keep | | `test_training.py:529` A known reversal and supplied offset determine the supported alignment. |
+| `test_training.py::test_orbax_checkpointer_round_trip` | keep | | `test_training.py:542` The saved optimizer and schedule reproduce the state and missing scores cannot compete. |
+| `test_training.py::test_final_step_is_checkpointed_regardless_of_the_save_policy` | keep | | `test_training.py:584` A three-step run ends between snapshots and must still restore step three. |
+| `test_training.py::test_monitor_independence` | keep | | `test_training.py:643` An unmonitored control fixes all training updates. |
+| `test_training.py::test_bad_parameters_stop_before_saving` | keep | | `test_training.py:661` A nonfinite optimizer update must stop before replacing a good state. |
+| `test_training.py::test_retention_union_after_reopen` | keep | | `test_training.py:670` A literal score sequence fixes the retained set and protects the first winner across reopening. |
 
 ## Open issues
 
-- The proposed ADR-0021 is a design note until the `evaluation` round implements it.
-  No existing ADR has changed.
-- `phase-comparison.md` and the proposed ADR-0021 follow the pattern of
-  `conjugacy-residuals.md` since 2026-12-21 and await Joon's review.
-- The three rules for a derivation that `document-conventions.md` gained on
-  2026-12-21 were applied to `conjugacy-residuals.md` only. `normal-forms.md` and
-  `cubic-bspline.md` predate them and were not checked against them.
-- The names in §7 of `conjugacy-residuals.md`, §6 of
-  `phase-comparison.md` and §8 of `observation-measures.md` are proposals for the
-  handoffs. `phase-comparison.md` renames two symbols: the sets of valid points are
-  $V_{\rm ref}$ and $V_{\rm pred}$, and the signed phase error is $\delta\Theta_i$.
-- The period and the Floquet exponent of FitzHugh–Nagumo in the equilibrium ablation
-  report come from a standalone integration and are unverified until the `evaluation`
-  round adds their test.
-- The global spatial measure for phase errors, the training and validation losses,
-  and the distance from the unstable equilibrium down to which the reference is
-  reliable remain scientific questions.
-- The numerical oracles are proposed. No successful scientific run follows
-  from documentation checks.
+The manuscript's spatial measure, preferred losses and reliable inner radius
+remain open. The current mixed sampler has the boundary discrepancy described
+in [observation measures](../design/observation-measures.md). The sampling
+round owns it. Curve distances, equilibrium experiments and manuscript
+replication remain future work. Joon reviews the implementation and merges.
 
 ## Review notes
 
@@ -249,50 +287,54 @@ land with the corresponding API changes. AUTO built with local GNU Fortran 14.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/changes/2026-12-13-evaluation.md` — open the approved implementation plan and third review round. separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `docs/index.md` — open the approved implementation plan and third review round | | |
-| `docs/plans/2026-12-21-evaluation.md` — open the approved implementation plan and third review round | | |
-| `docs/roadmap.md` — open the approved implementation plan and third review round. score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference. compare flows, fields, transport and equilibrium invariants. separate observation losses, reference monitors and nonfinite checks. verify analytic and numerical replay in fresh processes | | |
-| `docs/architecture.md` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. compare flows, fields, transport and equilibrium invariants. separate observation losses, reference monitors and nonfinite checks. migrate callers to shared calibration and retire the combined evaluator | | |
-| `docs/decisions/0009-trainer-losses-schedules-checkpoints.md` — score subsequent observations and preserve weighted spatial support | | |
-| `src/deep_isochron/analysis/comparison/__init__.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. compare flows, fields, transport and equilibrium invariants. migrate callers to shared calibration and retire the combined evaluator | | |
-| `src/deep_isochron/analysis/comparison/prediction.py` — score subsequent observations and preserve weighted spatial support | | |
-| `src/deep_isochron/analysis/domains.py` — score subsequent observations and preserve weighted spatial support | | |
-| `src/deep_isochron/training/losses.py` — score subsequent observations and preserve weighted spatial support | | |
-| `tests/test_comparison.py` — score subsequent observations and preserve weighted spatial support. calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference. compare flows, fields, transport and equilibrium invariants. migrate callers to shared calibration and retire the combined evaluator. report calibration failures and test optional quantities and transport projection | | |
-| `tests/test_training.py` — score subsequent observations and preserve weighted spatial support. separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes. migrate callers to shared calibration and retire the combined evaluator | | |
-| `scripts/checks/check_changes.py` — ignore blank reviewer cells so adding rows under a Codex identity cannot close the round | | |
-| `docs/design/phase-comparison.md` — apply the pinned formatter to the design examples. migrate callers to shared calibration and retire the combined evaluator | | |
-| `docs/design/conjugacy-residuals.md` — apply the pinned formatter to the design examples | | |
-| `src/deep_isochron/analysis/__init__.py` — calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
-| `src/deep_isochron/analysis/comparison/phase.py` — calibrate once and compare phase on weighted grids and transects. report calibration failures and test optional quantities and transport projection | | |
-| `src/deep_isochron/analysis/model.py` — calibrate once and compare phase on weighted grids and transects. expose intrinsic model rates and verify the FitzHugh–Nagumo reference. migrate callers to shared calibration and retire the combined evaluator. report calibration failures and test optional quantities and transport projection | | |
-| `docs/experiments/2026-12-15-equilibrium-ablation.md` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
-| `docs/verification.md` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
-| `src/deep_isochron/model/autoencoder.py` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
-| `src/deep_isochron/model/conjugacy.py` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
-| `tests/helpers.py` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
-| `tests/test_analysis_ode.py` — expose intrinsic model rates and verify the FitzHugh–Nagumo reference | | |
-| `src/deep_isochron/analysis/comparison/conjugacy.py` — compare flows, fields, transport and equilibrium invariants. report calibration failures and test optional quantities and transport projection | | |
-| `src/deep_isochron/systems/normal_forms/integration.py` — compare flows, fields, transport and equilibrium invariants | | |
-| `configs/train.yaml` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `src/deep_isochron/experiment/__init__.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `src/deep_isochron/experiment/data.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `src/deep_isochron/experiment/references.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `src/deep_isochron/experiment/run.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes. migrate callers to shared calibration and retire the combined evaluator | | |
-| `src/deep_isochron/experiment/validation.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes. report calibration failures and test optional quantities and transport projection | | |
-| `src/deep_isochron/training/__init__.py` — separate observation losses, reference monitors and nonfinite checks. migrate callers to shared calibration and retire the combined evaluator | | |
-| `src/deep_isochron/training/validation.py` — separate observation losses, reference monitors and nonfinite checks. migrate callers to shared calibration and retire the combined evaluator. report calibration failures and test optional quantities and transport projection | | |
-| `scripts/diagnostics/find_nan.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `src/deep_isochron/training/trainer.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `tests/test_baseline.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `tests/test_experiment.py` — separate observation losses, reference monitors and nonfinite checks. retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes. migrate callers to shared calibration and retire the combined evaluator | | |
-| `tests/test_replay.py` — separate observation losses, reference monitors and nonfinite checks | | |
-| `justfile` — retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `src/deep_isochron/training/checkpoint.py` — retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `scripts/evaluation_replay.py` — retain per-criterion winners, snapshots and resumable state across restarts. verify analytic and numerical replay in fresh processes | | |
-| `docs/design/0021-scientific-evaluation.md` — migrate callers to shared calibration and retire the combined evaluator | | |
-| `docs/design/observation-measures.md` — migrate callers to shared calibration and retire the combined evaluator | | |
-| `prototype.ipynb` — migrate callers to shared calibration and retire the combined evaluator | | |
-| `src/deep_isochron/analysis/comparison/amplitude.py` — migrate callers to shared calibration and retire the combined evaluator | | |
-| `src/deep_isochron/plotting/isochrons.py` — migrate callers to shared calibration and retire the combined evaluator | | |
+| `docs/changes/2026-12-13-evaluation.md` — record the numerical evidence, test review and remaining questions | | |
+| `docs/index.md` — link the plan, decision and replay guide | | |
+| `docs/plans/2026-12-21-evaluation.md` — preserve the approved handoff and record execution status | | |
+| `docs/roadmap.md` — record implementation progress and defer curve comparisons and manuscript work | | |
+| `docs/architecture.md` — map analysis, reference persistence and training responsibilities | | |
+| `docs/decisions/0009-trainer-losses-schedules-checkpoints.md` — specify prediction denominators, finite losses and independent retention | | |
+| `src/deep_isochron/analysis/comparison/__init__.py` — export the array comparisons | | |
+| `src/deep_isochron/analysis/comparison/prediction.py` — isolate later-time errors from reconstruction | | |
+| `src/deep_isochron/analysis/domains.py` — map independent points and combine weighted reductions with their actual support | | |
+| `src/deep_isochron/training/losses.py` — use subsequent predictions in the observation objective | | |
+| `tests/test_comparison.py` — check analytic calibrations, signed scales, flow routes and projected residuals | | |
+| `tests/test_training.py` — exercise finite checks, monitor independence and persistent winner selection | | |
+| `scripts/checks/check_changes.py` — ignore blank reviewer cells when detecting reviewed rows | | |
+| `docs/design/phase-comparison.md` — document ambiguity, orientation and masks in the public API | | |
+| `docs/design/conjugacy-residuals.md` — document signed residuals, optional quantities and integration routes | | |
+| `src/deep_isochron/analysis/__init__.py` — expose alignment and deformation without loading training | | |
+| `src/deep_isochron/analysis/comparison/phase.py` — compute shortest arcs, coverage, connected lifts and crossing positions | | |
+| `src/deep_isochron/analysis/model.py` — fit a shared phase calibration and report local deformation | | |
+| `docs/experiments/2026-12-15-equilibrium-ablation.md` — record verified reference values without claiming experimental outcomes | | |
+| `docs/verification.md` — report numerical oracles, refinement and fresh-process replay | | |
+| `src/deep_isochron/model/autoencoder.py` — expose intrinsic period and decay | | |
+| `src/deep_isochron/model/conjugacy.py` — expose the induced physical vector field and model rates | | |
+| `tests/helpers.py` — set the tolerance from shooting and divergence refinement | | |
+| `tests/test_analysis_ode.py` — check the period and nontrivial exponent by independent methods | | |
+| `src/deep_isochron/analysis/comparison/conjugacy.py` — compare flow, velocity, transport and equilibrium invariants | | |
+| `src/deep_isochron/systems/normal_forms/integration.py` — preserve the derivative of the flow at the latent origin | | |
+| `configs/train.yaml` — configure two winners and optional independent reference monitoring | | |
+| `src/deep_isochron/experiment/__init__.py` — export reference construction, persistence and validation assembly | | |
+| `src/deep_isochron/experiment/data.py` — keep validation observations independent of reference generation | | |
+| `src/deep_isochron/experiment/references.py` — identify analytic and numerical inputs and verify archived fields | | |
+| `src/deep_isochron/experiment/run.py` — validate resumes, preserve prior settings and resolve named winners | | |
+| `src/deep_isochron/experiment/validation.py` — assemble optional monitors and log their inputs with each event | | |
+| `src/deep_isochron/training/__init__.py` — replace the combined evaluator export with validation | | |
+| `src/deep_isochron/training/validation.py` — separate required observation losses and optional diagnostics | | |
+| `scripts/diagnostics/find_nan.py` — adapt the nonfinite diagnostic to separate mappings | | |
+| `src/deep_isochron/training/trainer.py` — check training and required losses and submit every eligible state once | | |
+| `tests/test_baseline.py` — score the learned chart through the split validation interface | | |
+| `tests/test_experiment.py` — verify unchanged runs on rejection, custom template restoration and stream continuity | | |
+| `tests/test_replay.py` — protect replay from stale or absent references | | |
+| `justfile` — exercise periodic saves alongside observation winners in smoke training | | |
+| `src/deep_isochron/training/checkpoint.py` — persist criteria and retain the union of snapshots, winners and latest state | | |
+| `scripts/evaluation_replay.py` — train matching controls and replay analytic and numerical grids | | |
+| `docs/design/observation-measures.md` — distinguish start-time buckets from the mixed sampling boundary | | |
+| `prototype.ipynb` — use the new validation callable | | |
+| `src/deep_isochron/analysis/comparison/amplitude.py` — fit one signed amplitude scale without translation | | |
+| `src/deep_isochron/plotting/isochrons.py` — reuse a supplied alignment for curve labels | | |
+| `docs/decisions/0011-experiment-layer.md` — specify reference identity and resume restrictions | | |
+| `docs/decisions/0012-analysis-layout.md` — place array comparisons and model adapters in analysis | | |
+| `docs/decisions/0021-scientific-evaluation.md` — adopt the scientific evaluation decision and retain its history | | |
+| `docs/guides/evaluation.md` — show executable training, replay, refinement and continuation | | |
+| `docs/guides/experiments.md` — update experiment creation and checkpoint restoration examples | | |

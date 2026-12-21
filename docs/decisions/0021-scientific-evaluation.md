@@ -1,45 +1,12 @@
 ---
-type: design
-kind: note
-status: draft for review
+type: decision
+id: ADR-0021
+status: accepted
 updated: 2026-12-21
-sources:
-  - "Evaluation design interview, Q1–Q33"
-  - "Joon's decisions of 2026-12-15 and 2026-12-21"
-  - "ADR-0007, ADR-0009, ADR-0011, ADR-0012, ADR-0013 and ADR-0020"
+verified_by: pending (Joon, implementation review round 3)
 ---
 
-# Proposed ADR-0021 — Scientific evaluation during and after training
-
-This note answers one question: how is a learned model compared with a reference, so
-that the number logged during training is the number a later analysis reproduces,
-and so that no such comparison influences the training it observes?
-
-We propose that every scientific comparison between a learned model and a reference
-has one implementation in `analysis`, and that the trainer, a notebook and an offline
-script all call that implementation. A comparison receives its model, its reference and
-its evaluation points as arguments, so it depends on neither the training data nor the
-trainer. Training itself is controlled by observations alone. Only the training loss,
-the model parameters and designated losses on held-out observations can stop a run or
-select a checkpoint.
-
-Two uses follow from this design. A researcher can restore a checkpoint in a notebook
-and reproduce the phase error that was logged during training, because both numbers
-come from the same function with the same inputs. The researcher can then refine the
-evaluation grid around one fold of an isochron without generating new training data,
-because the grid belongs to the comparison and the experiment alone knows where the
-model and the reference came from.
-
-Joon approved the direction of this proposal on 2026-12-15. The document stays a
-design note, and the current interfaces remain in force, until the `evaluation` round
-implements it. An ADR describes the current design
-([ADR-0019](../decisions/0019-adrs-describe-the-current-design.md)), so the note
-moves to `decisions/` as ADR-0021 in the commit that implements it. Its sections
-are therefore those of an ADR.
-
-The claims below are our own reasoning unless a label says otherwise. **[cited]**
-names a source, **[code]** marks a statement read in the tree on the date above, and
-**[decided]** marks a decision of Joon's with its date.
+# ADR-0021 — Scientific evaluation during and after training
 
 ## Context
 
@@ -121,11 +88,12 @@ will compare the isochron curves themselves.
 
 | group | design document | results |
 |---|---|---|
-| phase | [phase comparison](phase-comparison.md) | `PhaseAlignment`, `PhaseComparison`, `PhaseTransect` |
-| conjugacy | [conjugacy residuals](conjugacy-residuals.md) | `FlowComparison`, `FieldComparison`, `TransportComparison`, `InvariantComparison` |
-| isochron | [isochron comparison](isochron-comparison.md) | directed curve distances by phase, named in the handoff |
+| phase | [phase comparison](../design/phase-comparison.md) | `PhaseAlignment`, `PhaseComparison`, `PhaseTransect` |
+| conjugacy | [conjugacy residuals](../design/conjugacy-residuals.md) | `FlowComparison`, `FieldComparison`, `TransportComparison`, `InvariantComparison` |
+| isochron | [isochron comparison](../design/isochron-comparison.md) | directed curve distances by phase, named in the handoff |
 
-The names of the result types are proposals of those documents. **[unconfirmed]**
+The isochron row describes deferred work. The [guide](../guides/evaluation.md)
+shows how to run the first two comparisons.
 
 ### 1. Share the numerical calculation
 
@@ -242,7 +210,7 @@ refused. The check of the third level lives in the experiment layer, which knows
 a run was trained. A comparison function accepts a model without any training
 history.
 
-One [phase alignment](phase-comparison.md) is fitted for each checkpoint and each set
+One [phase alignment](../design/phase-comparison.md) is fitted for each checkpoint and each set
 of alignment points, and every later comparison reuses it. To refine the grid around a
 hairpin, the researcher first recovers that alignment and then applies it to fields,
 curves, transects and plots. Fitting a fresh offset in each region could remove the
@@ -269,7 +237,7 @@ Validity follows one set of conventions across all results.
 Masks keep the array shapes fixed under compilation. A large value is not an invalid
 one, so a large condition number near the unstable equilibrium is kept and reported.
 
-An expensive reference must be reproducible across runs. We propose extending
+An expensive reference must be reproducible across runs. The experiment layer extends
 [ADR-0011](../decisions/0011-experiment-layer.md) so that the caller explicitly
 generates a reference or loads an existing one. The cache key hashes the resolved
 system, the origin of phase on the cycle, the requested points or phases, the numerical
@@ -283,7 +251,7 @@ different keys can be compatible. A cheap calculation remains directly available
 
 ### 4. Limit what can change training
 
-Under the proposed revision of
+Under
 [ADR-0009](../decisions/0009-trainer-losses-schedules-checkpoints.md), the trainer
 calls `validate(model)` on one schedule. The function takes one argument because the
 experiment builder has already bound the fixed held-out windows, the losses and the
@@ -334,6 +302,11 @@ criterion. Periodic saves are optional and independent of that rule, and
 never limits which steps can be selected. A researcher can restore a run by step, by the latest state or by
 criterion, and records the resolved step when publishing a comparison.
 
+The earliest exact tie wins each criterion. A resume keeps the observation
+definitions and active criteria fixed. An event records its own monitor settings,
+reference identity and resolved step. Changing a monitor leaves the earlier
+event intact. See [ADR-0011](0011-experiment-layer.md) for resume checks.
+
 ## Consequences
 
 ### Tests the decision implies
@@ -363,14 +336,19 @@ Five further tests follow from single rules of the decision.
 ### Limits
 
 Each comparison has its own limits, which the design documents state. At the unstable
-equilibrium we can test the [flow](conjugacy-residuals.md), while phase is defined on
-the punctured basin only. A [curve comparison](isochron-comparison.md) needs to show
+equilibrium we can test the [flow](../design/conjugacy-residuals.md), while phase is defined on
+the punctured basin only. A [curve comparison](../design/isochron-comparison.md) needs to show
 where continuation stopped, and a trajectory average depends on the [observation
-measure](observation-measures.md). Two scientific questions remain open, namely the
+measure](../design/observation-measures.md). Two scientific questions remain open, namely the
 choice of a global spatial mean squared error and the choice of the training
 objective.
 
 ## Alternatives rejected
+
+*Superseded 2026-12-21.* A single validation mapping made an undefined scientific
+diagnostic fatal and allowed one chosen metric to determine what survived. Two
+mappings keep the checkpoint policy independent of diagnostic coverage.
+
 
 Two alternatives concern the result of a comparison. Organizing metric classes by how
 the trainer batches data would make it awkward to compare two stored fields without a
@@ -397,3 +375,5 @@ the configuration selects groups of analyses and a custom function covers the re
 - 2026-12-15 (`evaluation`) — direction approved by Joon. The note moves to
   `decisions/` with the implementation, and the records that it affects are amended
   as their implementations change.
+- 2026-12-21 (`evaluation`) — implemented phase and conjugacy comparisons,
+  monitoring, selection and replay. Curve comparisons remain in round three.

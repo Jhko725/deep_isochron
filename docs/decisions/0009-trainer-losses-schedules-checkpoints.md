@@ -2,7 +2,7 @@
 type: decision
 id: ADR-0009
 status: amended
-updated: 2026-11-25
+updated: 2026-12-21
 verified_by: joon (review round 1, 2026-10-04); round 2 pending
 ---
 
@@ -46,8 +46,8 @@ that changes; `train_step(state, batch) -> (state, metrics)` is a jitted pure fu
 is the loop, with `Logger` and `Checkpointer` **abstract base classes** (`NullLogger`,
 `NullCheckpointer` for tests; `PrintLogger`, `ListLogger`, `WandbLogger` wrapping a run
 the caller created; `OrbaxCheckpointer` taking a directory the caller chose) and an
-`evaluate(model) -> {name: float}` callable. The loop never reads a device value: the
-logger decides when to synchronize. The base classes carry the lifetime logic. `close()`
+`evaluate(model) -> (losses, monitors)` callable. Each compiled update is
+followed by one device flag for the loss and parameters. The base classes carry the lifetime logic. `close()`
 is a no-op unless overridden, and both are context managers (`with log, ckpt:`; exit
 calls `close`), so they close, and the `DelayedLogger` flushes, even when a step raises;
 `close()` remains for callers managing lifetimes themselves.
@@ -73,7 +73,7 @@ contend with the loop for the GIL and the dispatch alone grew to ≈90 ms, with 
 idle (`dispatch == total`). With one reader thread (`data.single_threaded`,
 `ReadOptions(num_threads=1, prefetch_buffer_size=1)`) under `to_device`'s two
 single-thread prefetch stages the step returned to ≈22 ms. `to_device` and the
-`Evaluator` read grain datasets this way; a training loader is
+`Validation` read grain datasets this way; a training loader is
 `to_device(windows(...).batch(B), device)`, never the `MapDataset` itself. Deduced from
 the measurement and grain's `ReadOptions` defaults, not from a documented grain
 recommendation.
@@ -152,62 +152,22 @@ error of 0.017 rad where the per-batch approximation reached 0.08.
 
 ### 5. Evaluation on held-out data, through the model contract
 
-`Evaluator(val_batches, reference)` works on any `AbstractPhaseAmplitudeModel`:
-`val/mse` (the checkpoint-selection metric, Joon's decision) and `val/final_mse`; with
-`t_split=…`, `val/mse_early` / `val/mse_late`, the same error over windows starting
-before / at-or-after `t_split`, because the overall mean is dominated by near-cycle
-windows and selects for the cycle (`checkpoint.metric` can point at `val/mse_early`;
-design document [`validation-split.md`](../design/validation-split.md)); learned
-`period` and `kappa` for both model kinds; the normal form's parameters and, on a grid
-over the validation data's bounding box (Joon's decision), the bijection's round-trip
-error and Jacobian singular values (per layer for a `SequentialINN`) for the conjugacy
-model; and against a reference normal form the phase's circular standard deviation (both
-orientations) and the amplitude's `|corr|`, the comparisons that the design document's
-§5.4 says are meaningful (phase up to a constant, amplitude up to scale). The validation
-data is a **finite, deterministic, re-iterable** dataset,
-`validation_windows(source, length, stride)`: every window at fixed starts of every
-held-out trajectory, no shuffle, no repeat, iterated to exhaustion on each call
-(levanter's eval-loop shape). So every evaluation sees the same windows and `val/mse` is
-comparable across steps. The metrics are accumulated as sufficient statistics over
-batches (sums of `exp(iΔ)` and second moments), so nothing is held in memory and the
-grid's bounding box comes from a first pass.
+`Validation` computes `val/mse` and `val/final_mse` by summing over every
+held-out window, including the last partial batch. Early and late windows retain
+their original start-time split. A missing diagnostic slice has count zero and
+an undefined mean. Learned period, signed exponent, latent extent and optional
+conditioning describe the model. Reference monitors require explicit selection.
+Only designated losses can stop training at validation. See [ADR-0021](0021-scientific-evaluation.md).
 
-`Trainer.train(stop_on_nonfinite=True)` raises `FloatingPointError` at the first
-evaluation with a non-finite metric, before that state reaches the checkpointer, so that
-the last checkpoint on disk is finite, which is what
-[`find_nan.py`](../../scripts/diagnostics/find_nan.py) needs; an empty validation bucket's `nan` (§5
-split) is exempt.
+### 6. Whole-state checkpoints
 
-`Evaluator` also reports the **latent extent** over every validation sample:
-`latent/amp_min|amp_max` (the model's amplitude), for conjugacy models
-`latent/r_min|r_max` (the latent radius `|H(x)|`) and `latent/nonfinite_image` (fraction
-of samples whose image `H(x)` is not finite), and `latent/nonfinite` (fraction of
-non-finite amplitudes; with a finite image this means that the chart overflowed). These
-are the detector for a learned map that sends data toward the latent origin, where the
-normal form's closed forms overflow, or far outside the cycle, where `Ψ` saturates and
-the chart's inverse is ill-conditioned, which is the mechanism behind the `nan` runs
-against Winfree's $a = 0$ member ([ADR-0013](0013-normal-form-basins.md) §5).
-
-- *Rejected*: streaming `n` batches from the infinite shuffled training-style loader.
-  Different windows each time, so `BestN` would select on sampling noise.
-
-**Why the circular standard deviation for the phase.** The learned phase is determined
-up to a constant (design document §5.4) and the difference lives on the circle, so an
-MSE of angle differences needs the offset removed and breaks at `±π`. `sqrt(−2 ln R̄)`,
-`R̄` the mean resultant length (Mardia & Jupp, *Directional Statistics*, 1999; SciPy's
-`circstd`), is invariant to both and equals the ordinary standard deviation for small
-spread, the RMS phase error in radians (in turns since 2026-10-30, ADR-0020: the
-resultant is of `2πΔ` and the spread is divided by `2π`). For FitzHugh–Nagumo only prediction error and
-period are available until Phase E.
-
-### 6. Whole-state checkpoints; the caller owns the directory
-
-`OrbaxCheckpointer(directory, save_every, metric, custom_metadata)` saves the array
-leaves of the whole `TrainerState` with `save_async` under `FixedIntervalPolicy` and
-keeps `AnyPreservationPolicy([LatestN(1), BestN(metric)])`; `restore(template, step)`
-rebuilds the state via a `ShapeDtypeStruct` tree (with sharding) and `eqx.combine`;
-`train` accepts a restored state to resume. Orbax's `BestN(reverse=False)` keeps the
-*largest* metric, so minimization passes `reverse=True`.
+Every validation competes for each named criterion. The two default criteria
+minimize mean and final prediction error separately. Strict improvement keeps
+the earliest tie. The retention union includes the latest state, all winners
+and requested periodic snapshots. A snapshot between validations carries no
+observation score. A final validation also saves the resumable state. Orbax
+persists the model, optimizer, PRNG key, step and schedule arrays. A caller can
+supply the static structure at restoration. See [ADR-0011](0011-experiment-layer.md).
 
 ## Consequences
 
@@ -221,6 +181,9 @@ rebuilds the state via a `ShapeDtypeStruct` tree (with sharding) and `eqx.combin
   the validation source.
 
 ## Alternatives rejected
+
+*Superseded 2026-12-21.* The initial state diluted prediction scores and a single periodic winner missed intervening improvements.
+
 
 - *Superseded 2026-10-04*: saving the model only (the previous behavior): not resumable,
   and the schedule state would be lost.
@@ -253,3 +216,4 @@ rebuilds the state via a `ShapeDtypeStruct` tree (with sharding) and `eqx.combin
 - 2026-10-29 (`docs-layout`): links follow the scripts into `scripts/diagnostics/`.
 - 2026-10-30 (`phase-turns`, ADR-0020): `phase/circ_std` and the aligned residual read in turns under
   their names; the resultant is formed from `exp(2πiΔ)`.
+- 2026-12-21 (`evaluation`) — amended for the contracts in [ADR-0021](0021-scientific-evaluation.md).

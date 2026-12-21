@@ -1,7 +1,7 @@
 ---
 type: design
 kind: derivation
-status: draft for review
+status: agreed
 updated: 2026-12-21
 sources:
   - "Evaluation design interview, Q2–Q4, Q6, Q13, Q26 and Q31"
@@ -217,10 +217,14 @@ outside the three implementation rounds. **[decided 2026-12-15]**
 The alignment is a result of its own, separate from any comparison. It holds the
 orientation, the offset, the fitting method, the alignment points and the magnitude
 of the average. The errors and their RMS belong to a particular comparison, because
-the same alignment is applied to many sets of points. The present
-[PhaseAlignment](../../src/deep_isochron/analysis/model.py#L96) holds the
-residual and its RMS beside the orientation and the offset, so the `evaluation`
-round separates them. **[code]**
+the same alignment is applied to many sets of points. [PhaseAlignment](../../src/deep_isochron/analysis/model.py) keeps calibration
+mass, candidate chordal losses on shared support, and flags for an orientation
+tie, a weak fit or an indeterminate offset. At zero mass the resultant and its
+loss are undefined. A resultant at or below the numerical tolerance gives no
+fitted offset. With positive mass the minimized loss remains $2(1-R)$ even
+then. A weak but identifiable fit remains usable. An explicit offset bypasses
+the fit. The default thresholds are 1e-12 for cancellation and 1e-3 for weak
+agreement. Both are configurable.
 
 ## 3. Phase comparison
 
@@ -345,63 +349,20 @@ by phase error and by [curve distance](isochron-comparison.md). A small phase er
 also does not bound the error of the phase gradient, on which the phase sensitivity
 depends, so the gradient is compared separately where it matters.
 
-## 6. API implied (for the `evaluation` round)
+## 6. Public API
 
-The names below are proposals for the handoff. **[unconfirmed]** Each calculation
+Each calculation
 has an array-level primitive and a convenience function that takes a model, as the
-[proposed ADR-0021](0021-scientific-evaluation.md) requires. Each result is an
+[ADR-0021](../decisions/0021-scientific-evaluation.md) requires. Each result is an
 `eqx.Module` that keeps the unreduced arrays and derives its scores as properties.
 
-```python
-# analysis/model.py: replaces PhaseAlignment and align_phases of training/evaluation.py
-
-
-class PhaseAlignment(eqx.Module):
-    orientation: Array  # s, +1 or -1
-    offset: Array  # b, turns in [0, 1)
-    points: Array  # (n, dim), the alignment points
-    weights: Array  # (n,)
-    resultant: Array  # |R_s|, the magnitude of the complex average
-    valid_weight: Array  # W
-    method: str  # "cycle_average", "section_crossing" or "paired"
-    # methods: to_reference(raw) -> aligned phase, to_model(reference) -> target phase
-
-
-def fit_phase_alignment(
-    raw, reference, *, orientation=1, weights=None, offset=None
-): ...
-def align_phase(model, cycle, *, method="cycle_average", orientation=1): ...
-
-
-# analysis/comparison/phase.py (new)
-
-
-class PhaseComparison(eqx.Module):
-    points: Array  # (..., dim)
-    reference: Array  # (...,)   Theta, NaN where undefined
-    aligned: Array  # (...,)   the aligned phase, NaN where undefined
-    reference_valid: Array  # (...,)   bool
-    predicted_valid: Array  # (...,)   bool
-    weights: Array  # (...,)
-    # properties: error, reference_coverage, prediction_coverage, mean_squared_error
-
-
-class PhaseTransect(eqx.Module):
-    parameter: Array  # (n,)     u
-    points: Array  # (n, dim)
-    raw: Array  # (n,)
-    aligned: Array  # (n,)
-    valid: Array  # (n,)     bool
-    # properties: lift
-
-
-def phase_errors(aligned, reference, *, weights=None): ...
-def compare_phase(
-    model, points, reference, alignment, *, weights=None, batch_size=None
-): ...
-def phase_transect(model, start, end, alignment, *, num_points): ...
-def transect_crossings(transect, phase): ...
-```
+The [calibration functions](../../src/deep_isochron/analysis/model.py)
+accept paired phases or a model and cycle. The [phase comparisons](../../src/deep_isochron/analysis/comparison/phase.py)
+accept optional physical points, region, weights, convergence and basin masks.
+An absent membership array means the basin is unknown. A failed alignment
+leaves raw values available. `PhaseComparison.score` keeps the sum, count
+and weight. `phase_transect` samples both endpoints and restarts the lift
+after each invalid interval. See the [guide](../guides/evaluation.md).
 
 `fit_phase_alignment` and `phase_errors` are the primitives and take arrays, so two
 phase fields from numerical solvers can be compared without a model. The value
@@ -411,7 +372,7 @@ other value than $+1$ or $-1$ raises an error. A supplied `offset` skips the fit
 beside the transect, because their number varies with the phase and a result keeps a
 fixed shape.
 
-## 7. Tests the document implies
+## 7. Independent checks
 
 Each test has an oracle that is independent of any trained model.
 

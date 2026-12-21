@@ -33,6 +33,7 @@ document opens with and what its `status` means are in
 | [`auto07p.md`](guides/auto07p.md) | installing AUTO-07p: the `auto` dependency group, `scripts/install_auto.sh`, the variables, the pinned commit, clusters, the `auto` test tier, troubleshooting |
 | [`auto-pipeline.md`](guides/auto-pipeline.md) | reading the pipeline's AUTO runs: the generated files, the `PAR` slot table beside the coworker's, the base constants file, what each stage passes, a glossary of the constants, inspecting a run |
 | [`isochrons.md`](guides/isochrons.md) | computing the reference isochrons of a system with `scripts/compute_isochrons.py`, reading the file back, running it as a SLURM job |
+| [`evaluation.md`](guides/evaluation.md) | replay an independent phase monitor, refine a grid and resume a run |
 | [`experiments.md`](guides/experiments.md) | running an experiment from a notebook: composing configs, datasets, training with your own loop, reading a run back |
 
 ## Design documents (`design/`) — the mathematics behind the code
@@ -48,9 +49,8 @@ document opens with and what its `status` means are in
 | [`phase-field.md`](design/phase-field.md) | tentative | O3 the asymptotic phase field and O4 the PRC: surveys, the parametrization method as the shared engine, the prototyping ledger, proposed methods |
 | [`isochrons.md`](design/isochrons.md) | draft for review | isochrons by AUTO-07p continuation: the method of Langfield et al. 2014, the coworker's run-by-run algorithm, ours; AUTO from the ground up; the stable direction (variational, adjoint, and the coworker's $+A^{\mathsf T}$ defect); accuracy, oracles, limits, tests (roadmap O7) |
 | [`training-step-performance.md`](design/training-step-performance.md) | tentative | where a JAX training step spends its time: asynchronous dispatch, committed/uncommitted placement, the GIL and grain's threads, what `bench_dataloader.py` measures, the bottleneck taxonomy, and the Phase C case history |
-| [Proposed ADR-0021](design/0021-scientific-evaluation.md) | draft for review | one implementation of each comparison for training and later analysis; the terms and result types of the comparisons; observation losses, monitors and checkpoint selection |
-| [Phase comparison](design/phase-comparison.md) | draft for review | the phase alignment, the phase comparison with its coverage, and the phase transect; the implied API (§6) and tests (§7) |
-| [Conjugacy residuals](design/conjugacy-residuals.md) | draft for review | the flow, field, transport and invariant comparisons that test a learned smooth conjugacy, the limits of sampled observations, the implied API (§7) and tests (§8) |
+| [Phase comparison](design/phase-comparison.md) | agreed | the phase alignment, the phase comparison with its coverage, and the phase transect; the implied API (§6) and tests (§7) |
+| [Conjugacy residuals](design/conjugacy-residuals.md) | agreed | the flow, field, transport and invariant comparisons that test a learned smooth conjugacy, the limits of sampled observations, the implied API (§7) and tests (§8) |
 | [Isochron comparison](design/isochron-comparison.md) | draft for review | directed point-to-polyline distances between a learned and a reference isochron: clipping, arc-length summaries, sampling bounds and oracles |
 | [Observation measures](design/observation-measures.md) | draft for review | the loss as one weighted sum over trajectories, window probabilities and weights inside a window; window duration, dataset identity and coverage |
 
@@ -82,6 +82,7 @@ Numbers are allocated when a branch is cut, so merge order can leave a temporary
 | [0018](decisions/0018-docstrings-map-and-contract.md) | accepted | docstrings: the module docstring is the map, a function docstring the contract, reasoning in the ADRs; `**Attributes:**` lists; one bibliography `references.md` with `(Key, locator)` citations and `check_references.py`; ruff `D100`–`D103` switched on round by round |
 | [0019](decisions/0019-adrs-describe-the-current-design.md) | accepted | ADRs: Context with Motivation and Forces; Decision and Consequences always the current design; superseded designs in Alternatives rejected; a dated History; relative links checked by `check_references.py` |
 | [0020](decisions/0020-phase-in-turns.md) | accepted | the phase is a fraction of the period in $[0, 1)$, increasing with time; angles only for geometry; `phase_difference` in $(-\tfrac12, \tfrac12]$; $Z \cdot F = 1/T$ |
+| [0021](decisions/0021-scientific-evaluation.md) | accepted | scientific evaluation, observation losses, monitoring and checkpoint selection |
 
 ### Superseded
 

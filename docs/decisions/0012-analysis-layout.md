@@ -2,7 +2,7 @@
 type: decision
 id: ADR-0012
 status: amended
-updated: 2026-11-25
+updated: 2026-12-21
 verified_by: pending (Joon; the split and the ordering were decided in discussion 2026-10-06)
 ---
 
@@ -43,7 +43,13 @@ the experiments need now; the data half automates training decisions (winding �
 `w` sign, transient → `mixed` split index) and follows as the runs ask. Roadmap Phase E,
 items O1–O6, M, D2–D3.
 
-### 1. Two subpackages; shared objects chosen from what the functions share
+### 1. Numerical analysis and model comparisons
+
+`analysis.domains` maps over independent points and retains weighted sums,
+counts and masses. `analysis.model` owns phase calibration and deformation.
+`analysis.comparison` exposes prediction, phase, amplitude and dynamics results
+as array pytrees. Neither plotting nor training defines the reference convention.
+See [ADR-0021](0021-scientific-evaluation.md).
 
 `deep_isochron.analysis.data` works from trajectories (arrays and a time grid; nothing
 about the vector field); `deep_isochron.analysis.ode` works from an `AbstractODE`.
@@ -122,6 +128,9 @@ reinventing either.
 
 ## Alternatives rejected
 
+*Superseded 2026-12-21.* A calibration fitted on a display grid made the reported error depend on the plotted region.
+
+
 Alternatives rejected for a single decision are listed under that decision.
 
 - *Superseded 2026-10-15*: the data half first, and `Cycle` as the object that every
@@ -159,3 +168,4 @@ Alternatives rejected for a single decision are listed under that decision.
   out of tracing are frozen dataclasses of NumPy, `NamedTuple` only for the `*Params`
   bundles; `scripts/checks/check_containers.py` enforces it
   ([coding-standards.md](../coding-standards.md) § Containers).
+- 2026-12-21 (`evaluation`) — amended for the contracts in [ADR-0021](0021-scientific-evaluation.md).

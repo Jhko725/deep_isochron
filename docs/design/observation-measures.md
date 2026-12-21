@@ -89,10 +89,9 @@ starts and the totals $W_{i,m}$ with the raw observation counts shows which part
 the flow contribute to the loss (§7).
 
 The sum starts at $k=1$, because the model receives the state at $k=0$ as its input.
-That state is excluded from the training loss and from the evaluation scores.
-**[decided 2026-12-15, interview Q19a]** The [current trajectory
-reduction](../../src/deep_isochron/training/losses.py#L33) averages over every
-supplied time. **[code]** For errors of 0, 1 and 4, including the input gives $5/3$,
+Prediction losses exclude that state. Reconstruction still includes it.
+**[decided 2026-12-15, interview Q19a]** The [window comparison](../../src/deep_isochron/analysis/comparison/prediction.py)
+slices the input before reduction. **[code]** For errors of 0, 1 and 4, including the input gives $5/3$,
 while the mean of the two prediction errors is $5/2$. A comparison with a historical
 run records which denominator each number used. The reconstruction error at $k=0$ is
 reported as a quantity of its own, which matters for an autoencoder.

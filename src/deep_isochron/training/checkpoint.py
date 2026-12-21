@@ -116,21 +116,30 @@ class OrbaxCheckpointer(Checkpointer):
         directory: str | Path,
         *,
         save_every: int | None = None,
-        criteria: Mapping[str, tuple[str, str]] = DEFAULT_CRITERIA,
+        criteria: Mapping[str, tuple[str, str]] | None = None,
         custom_metadata: Mapping[str, Any] | None = None,
     ) -> None:
         if save_every is not None and save_every < 1:
             raise ValueError("save_every must be positive")
         self.directory = Path(directory).resolve()
         self.save_every = save_every
-        self.policy = Retention(criteria)
+        self.policy = Retention(DEFAULT_CRITERIA if criteria is None else criteria)
+        metadata = dict(custom_metadata or {})
+        metadata["_criteria"] = {k: list(v) for k, v in self.policy.criteria.items()}
         self._ckptr = ocp.training.Checkpointer(
             str(self.directory),
             preservation_policy=cast(
                 ocp.training.preservation_policies.PreservationPolicy, self.policy
             ),
-            custom_metadata=dict(custom_metadata) if custom_metadata else None,
+            custom_metadata=metadata,
         )
+
+        stored = self.custom_metadata.get("_criteria")
+        if stored is not None:
+            if criteria is not None and stored != metadata["_criteria"]:
+                self.close()
+                raise ValueError("Changed criteria require a separate run")
+            self.policy.criteria = {k: (v[0], v[1]) for k, v in stored.items()}
 
     @property
     def winners(self) -> dict[str, int]:

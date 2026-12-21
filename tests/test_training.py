@@ -665,6 +665,7 @@ def test_bad_parameters_stop_before_saving() -> None:
         trainer.train(linear_model(), linear_batches(1), key=jax.random.key(0))
 
 
+@pytest.mark.protects("changing a criterion could discard an earlier winner")
 @pytest.mark.parametrize("names", [("mean", "final"), ("mean",), ("final",), ()])
 def test_retention_union_after_reopen(tmp_path, names) -> None:
     """The first shared winner survives a tie as the other criterion improves."""
@@ -683,8 +684,10 @@ def test_retention_union_after_reopen(tmp_path, names) -> None:
         ck.save(4, state(4), {"mean": 2.0, "final": 0.5})
     with OrbaxCheckpointer(tmp_path / "run", criteria=criteria) as ck:
         ck.save(6, state(6), {"mean": 1.0, "final": 2.0})
+    with pytest.raises(ValueError, match="criteria"):
+        OrbaxCheckpointer(tmp_path / "run", criteria={"other": ("mean", "min")})
     expected = {k: {"mean": 2, "final": 4}[k] for k in names}
-    with OrbaxCheckpointer(tmp_path / "run", criteria=criteria) as ck:
+    with OrbaxCheckpointer(tmp_path / "run") as ck:
         assert ck.winners == expected
         assert set(ck.steps) == {3, 6, *expected.values()}
         for name, step in expected.items():

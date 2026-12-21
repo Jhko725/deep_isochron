@@ -458,13 +458,13 @@ configs/train.yaml ──compose──► cfg          (Hydra groups; `_target_`
         │        (num_steps → epochs); [start_step:]; to_device; validation_windows().batch
         ├─ Run.from_config(cfg, run_dir, metadata): config.yaml, metadata.json  (refuses an existing run;
         │        Experiment.from_config(..., resume=True) → Run.from_config(resume=True): restore latest, record config_changes)
-        ├─ build_evaluator(cfg, source, loaders)        ─┐ all of the above = Experiment.from_config(cfg, run_dir)
+        ├─ build_validation(cfg.validation, windows=loaders.val)        ─┐ all of the above = Experiment.from_config(cfg, run_dir)
         ├─ build_logger (Print, wandb? or wandb_run=) → DelayedLogger   → Experiment
         └─ Trainer.train(state, loader, num_steps, logger, run.checkpointer()  [= Experiment.train()]
                  (OrbaxCheckpointer(run_dir/checkpoints, custom_metadata=metadata)), evaluator, eval_every)
                  └─ final step always checkpointed → load_run(run_dir) / load_model(run_dir)
                     notebook: exp = Experiment.from_config(cfg, dir); trainer.train(exp.state, exp.loaders.train, logger=mine,
-                    checkpointer=exp.run.checkpointer(), evaluate=exp.evaluator) → load_run(dir) works
+                    checkpointer=exp.run.checkpointer(), evaluate=exp.validate) → load_run(dir) works
 ```
 
 ## Data flow of one training step
@@ -486,7 +486,7 @@ state' = state.take_step(grads, schedule_state')   optax update on is_trainable 
                  │
                  ├─ logger.log({loss, terms, w/*}, step)   DelayedLogger: forwarded one
                  │                                          step later (host sync then)
-                 └─ every eval_every: evaluate(model) → {val/mse, period, κ, …}
+                 └─ every eval_every: evaluate(model) → losses, monitors
                                       logger.log(…); checkpointer.save(step, state, …)
 ```
 
@@ -497,8 +497,10 @@ conjugacy equation is what `data` and `latent` together enforce. Batches come fr
 `window_batches`/`mixed_window_batches` over a `TimeSeriesDataSource`, a finite loader
 in which the data define the run, and the loader transfers them with `to_device`.
 Validation is `validation_windows` over the held-out trajectories, finite and
-deterministic, evaluated to exhaustion by an `Evaluator`, whose `val/mse` is what the
-`OrbaxCheckpointer` keeps the best checkpoint by.
+deterministic and exhausted at each validation. The checkpointer sees only
+observation losses. The latest resumable step, the earliest winner for each
+criterion and optional snapshots survive. Scientific references are opt-in.
+See [evaluation](guides/evaluation.md) and [ADR-0021](decisions/0021-scientific-evaluation.md).
 
 ## Tests
 

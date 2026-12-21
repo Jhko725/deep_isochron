@@ -1,7 +1,7 @@
 ---
 type: design
 kind: derivation
-status: draft for review
+status: agreed
 updated: 2026-12-21
 sources:
   - "Evaluation design interview, Q20–Q24, Q27–Q28 and Q32"
@@ -527,68 +527,22 @@ at two intervals whose ratio is irrational, it holds at every integer combinatio
 them, and these combinations are dense in the real line. By continuity it then holds
 at all times. An approximate fit on finite data carries no such guarantee.
 
-## 7. API implied (for the `evaluation` round)
+## 7. Public API
 
-The names below are proposals for the handoff. **[unconfirmed]** Each comparison has
+Each comparison has
 an array-level primitive and a convenience function that takes a model, as the
-[proposed ADR-0021](0021-scientific-evaluation.md) requires. Each result is an
+[ADR-0021](../decisions/0021-scientific-evaluation.md) requires. Each result is an
 `eqx.Module` that keeps the unreduced arrays and derives its residuals as
 properties.
 
-```python
-# analysis/comparison/conjugacy.py (new)
-
-
-class FlowComparison(eqx.Module):
-    initial: Array  # (..., dim)
-    times: Array  # (time,), elapsed, time zero excluded
-    reference: Array  # (..., time, dim)   X_t(x)
-    predicted: Array  # (..., time, dim)   learned flow of x
-    latent_reference: Array  # (..., time, dim)   H(X_t(x))
-    latent_predicted: Array  # (..., time, dim)   Y_t(H(x))
-    route: str  # "closed_form", "latent" or "physical"
-    # properties: error (e_t), latent_residual (R_t)
-
-
-class FieldComparison(eqx.Module):
-    points: Array  # (..., dim)
-    field: Array  # F(x)
-    learned_field: Array  # the learned physical field at x
-    pushed_field: Array  # DH F(x)
-    latent_field: Array  # G(H(x))
-    # properties: residual (r_x), latent_residual (r_z), angle, log_speed_ratio
-
-
-class TransportComparison(eqx.Module):
-    points: Array
-    phase_velocity: Array  # v_Theta, turns per unit time
-    amplitude_rate: Array  # v_Psi
-    amplitude: Array  # learned amplitude at the points
-    period: Array  # of the model
-    floquet_exponent: Array  # of the model, signed
-    # properties: phase_residual (r_Theta), amplitude_residual (r_Psi)
-
-
-class InvariantComparison(eqx.Module):
-    equilibrium: Array  # c
-    learned_equilibrium: Array  # the learned equilibrium
-    field_at_learned: Array  # F at the learned equilibrium
-    learned_field_at_reference: Array  # the learned physical field at c
-    latent_of_reference: Array  # H(c)
-    eigenvalues: Array  # of DF at c
-    learned_eigenvalues: Array  # of the normal form at its origin
-    period: Array  # T, of the reference cycle
-    learned_period: Array  # of the model
-    floquet_exponent: Array  # kappa, of the reference cycle, signed
-    learned_floquet_exponent: Array  # of the model, signed
-    # properties: displacement, winding (both systems)
-
-
-def compare_flow(model, initial, times, reference, *, route="closed_form"): ...
-def compare_fields(model, system, points, *, batch_size=None): ...
-def compare_transport(model, system, points, alignment, *, batch_size=None): ...
-def compare_invariants(model, system, cycle): ...
-```
+Construct [the four results](../../src/deep_isochron/analysis/comparison/conjugacy.py)
+directly from arrays, or use `compare_flow`, `compare_fields`, `compare_transport`
+and `compare_invariants`. The first three accept `batch_size`. An omitted quantity
+is `None` for the entire batch. Failures within computed quantities use masks
+and undefined values. `compare_flow` accepts `latent=False` for physical
+prediction alone. The direct model route has no latent conjugacy operands.
+`compare_transport` accepts independent `phase` and `amplitude` switches.
+See the [guide](../guides/evaluation.md) for time handling and numerical routes.
 
 The primitives underneath take the arrays directly, so an analytic change of
 coordinates can be tested without a model. `compare_flow` takes the reference
@@ -599,7 +553,7 @@ comparison that needs a capability the model
 lacks, such as an inverse map for `compare_fields`, raises an error that names the
 model and the capability.
 
-## 8. Tests the document implies
+## 8. Independent checks
 
 Each test has an oracle that is independent of any trained model.
 

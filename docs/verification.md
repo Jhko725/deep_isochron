@@ -1,7 +1,7 @@
 ---
 type: verification
 status: current
-updated: 2026-11-25
+updated: 2026-12-21
 ---
 
 # Verification
@@ -26,6 +26,12 @@ The table was seeded on 2026-11-25 from § 5 of the five `method` design documen
 | 12 | AUTO's orbit and adjoint bundle agree with the shooting cycle and its Floquet vectors | `tests/test_auto_stages.py::test_stages_one_to_three_agree_with_o1_and_o2` | `limit_cycle` and `floquet`, [`design/isochrons.md`](design/isochrons.md) § 5 | `auto_orbit`, `bundle_direction` and `bundle_scale`, 1e-8 each | auto | not run on `conventions-sync`: the session had no AUTO-07p tree |
 | 13 | a traced isochron of a normal form carries the requested phase | `tests/test_auto_stages.py::test_normal_form_isochrons_carry_the_closed_form_phase` | the closed form `nf.phase` | `isochron_phase`, 1e-8 turns | auto | not run on `conventions-sync`: the session had no AUTO-07p tree |
 | 14 | the traced FitzHugh–Nagumo isochrons lie on the stored ones | `tests/test_isochron.py::test_fitzhugh_nagumo_isochrons_lie_on_the_coworkers` | Andrus Giraldo's stored isochrons | `isochron_curve`, 2e-5 | auto | not run on `conventions-sync`: the session had no AUTO-07p tree |
+| 15 | Subsequent prediction and reconstruction have distinct denominators | `tests/test_comparison.py::test_prediction_targets` | squared errors 9, 1, 4 give prediction 2.5, final 4 and reconstruction 14/3 | exact prediction, 1e-7 relative reconstruction | quick | green, `6c1a489` |
+| 16 | A single calibration survives unequal batches and gaps split the lift | `tests/test_comparison.py::test_transect_and_batches` | 0.04 turns squared and crossings at 0.1 and 0.9 around the gap | 1e-7 relative | quick | green, `ef0887a` |
+| 17 | Forward and backward Hopf flow agree on the unit circle | `tests/test_comparison.py::test_hopf_routes` | exact rotation for each lag | 1e-6 absolute | quick | green, `e1cb005` |
+| 18 | Refined shooting and two Floquet calculations agree | `tests/test_analysis_ode.py::test_fhn_reference_invariants` | refinement and divergence integral below | `fhn_invariants`, 5e-9 absolute | slow | green, `98157b4` |
+| 19 | Averaging a cosine perturbation over a period removes section bias | `tests/test_comparison.py::test_perturbed_cycle_calibration` | mean squared errors 0.00125 and 0.00375 turns squared | 1e-7 relative | quick | green, `7723425` |
+| 20 | Phase replay reproduces each validation event tested below | `scripts/evaluation_replay.py` | fresh process and independent run with monitor disabled | 1e-12 absolute for replay, identical state arrays and winners | example | green, `7723425` |
 
 ## Evaluation reference
 
@@ -41,3 +47,18 @@ matrix. The spread below supports an absolute tolerance of 5e-9 for
 | 8 | 11.227886762149 | -2.414162512661 | -2.414162514102 |
 | 16 | 11.227886761634 | -2.414162512963 | -2.414162513929 |
 | 32 | 11.227886760897 | -2.414162514130 | -2.414162513723 |
+
+## Replay on CPU, 2026-12-21
+
+The [guide](guides/evaluation.md) uses six updates. Both criteria selected
+step 6 in each run. The 75 array leaves of each final state matched those
+of its unmonitored control. Each replay had 36 valid points out of 36.
+The last column uses the original fit on a smaller square with 64 points.
+
+| Reference | Logged and restored mean squared error (turns squared) | Refined error (turns squared) |
+|---|---|---|
+| Bautin, analytic | 0.082538926949176 | 0.082430582301239 |
+| FitzHugh–Nagumo, stored numerical | 0.010565835454199 | 0.039702639652422 |
+
+These numbers check replay. The grids sample different regions and do not
+establish convergence of the learned field.

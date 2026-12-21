@@ -61,10 +61,10 @@ state = exp.trainer.train(
         WandbLogger(wandb.init(entity="jhko725", project="isochron"), every=25)
     ),
     checkpointer=exp.run.checkpointer(save_every=200),
-    evaluate=exp.evaluator,
+    evaluate=exp.validate,
     eval_every=200,
 )
-state = exp.train()  # the default loop: PrintLogger, and wandb when the config says so
+# Alternatively, use exp.train() for the default loop and evaluation event log.
 state = train(
     cfg, "runs/notebook/try-2"
 )  # Experiment.from_config(...).train() in one call
