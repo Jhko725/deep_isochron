@@ -85,11 +85,11 @@ class ConjugateLatentDynamics(AbstractPhaseAmplitudeModel, AbstractODE):
         xt: Float[Array, "time obs_dim"] = jax.vmap(self.bijection.inverse)(yt)
         return xt, yt
 
-    def period(self) -> Array:
+    def period(self) -> Float[Array, ""]:
         """Time for one turn on the learned cycle."""
         return self.latent_dynamics.period()
 
-    def floquet_exponent(self) -> Array:
+    def floquet_exponent(self) -> Float[Array, ""]:
         """Signed transverse rate on the learned cycle."""
         return self.latent_dynamics.floquet_exponent()
 

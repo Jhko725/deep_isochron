@@ -150,13 +150,13 @@ class PhaseAmplitudeAutoencoder(AbstractPhaseAmplitudeModel):
         xt = eqx.filter_vmap(self.decode)(yt)
         return xt, yt
 
-    def period(self) -> Array:
+    def period(self) -> Float[Array, ""]:
         """Period of the latent oscillator."""
         if not isinstance(self.latent_dynamics, PhaseAmplitudeLatentDynamics):
             raise TypeError("Autoencoder period requires phase-amplitude dynamics")
         return 2 * jnp.pi / jnp.abs(self.latent_dynamics.omega)
 
-    def floquet_exponent(self) -> Array:
+    def floquet_exponent(self) -> Float[Array, ""]:
         """Signed rate assumed by the latent amplitude law."""
         if not isinstance(self.latent_dynamics, PhaseAmplitudeLatentDynamics):
             raise TypeError("Autoencoder exponent requires phase-amplitude dynamics")
