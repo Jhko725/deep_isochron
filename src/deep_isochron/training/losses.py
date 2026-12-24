@@ -20,10 +20,10 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array, Float, PyTree
 
-from ..analysis.comparison import prediction_errors
 from ..model.autoencoder import PhaseAmplitudeAutoencoder
 from ..model.conjugacy import ConjugateLatentDynamics
 from ..model.latent_dynamics import PhaseAmplitudeLatentDynamics
+from ..utils.numerics import squared_distance
 
 
 Batch = dict[str, Array | np.ndarray]
@@ -31,22 +31,6 @@ Batch = dict[str, Array | np.ndarray]
 
 
 # ------------------------------------------------------------------ building blocks --
-def trajectory_mse(
-    pred: Float[Array, "*batch time dim"], target: Float[Array, "*batch time dim"]
-) -> Float[Array, ""]:
-    """The mean over batch and time of the squared Euclidean error
-    ``‖pred − target‖²``."""
-    return jnp.mean(jnp.sum((pred - target) ** 2, axis=-1))
-
-
-def final_mse(
-    pred: Float[Array, "*batch time dim"], target: Float[Array, "*batch time dim"]
-) -> Float[Array, ""]:
-    """The mean squared Euclidean error at the last time of the window only: the
-    rollout error."""
-    return jnp.mean(jnp.sum((pred[..., -1, :] - target[..., -1, :]) ** 2, axis=-1))
-
-
 def step_weighted_consistency(
     y: Float[Array, "batch time dim"],
     y_pred: Float[Array, "batch time dim"],
@@ -183,12 +167,14 @@ class ConjugacyTrajectoryLoss(AbstractLoss):
         t, x = batch["t"], batch["u"]
         x_pred, y_pred = eqx.filter_vmap(model)(t, x[:, 0])
         y = jax.vmap(jax.vmap(model.bijection))(x)
-        data = prediction_errors(x_pred, x, window=True)
+        if x.shape[1] < 2:
+            raise ValueError("Expected at least one prediction")
+        data = squared_distance(x_pred[:, 1:], x[:, 1:])
         terms = {
-            "data": data.mean,
-            "latent": prediction_errors(y_pred, y, window=True).mean,
+            "data": data.mean(),
+            "latent": squared_distance(y_pred[:, 1:], y[:, 1:]).mean(),
         }
-        return terms, {"final": data.final}
+        return terms, {"final": data[:, -1].mean()}
 
 
 class PhaseAutoencoderLoss(AbstractLoss):
@@ -230,7 +216,7 @@ class PhaseAutoencoderLoss(AbstractLoss):
             y, y_pred, alpha_schedule(num_steps, pha_raw)
         )
         terms = {
-            "recon": trajectory_mse(decode(y), x),
+            "recon": squared_distance(decode(y), x).mean(),
             "pha": per_component[0] + per_component[1],
             "amp": per_component[2],
             "aux": batch_center_of_mass(y[:, 0, :2]),

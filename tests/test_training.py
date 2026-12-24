@@ -55,9 +55,7 @@ from deep_isochron.training import (
 from deep_isochron.training.losses import (
     alpha_schedule,
     batch_center_of_mass,
-    final_mse,
     step_weighted_consistency,
-    trajectory_mse,
     YAWATA_STAGE_1,
     YAWATA_STAGE_2,
     YAWATA_SWITCH_AT,
@@ -68,7 +66,7 @@ from deep_isochron.training.validation import (
     circular_std,
     prediction_sums,
 )
-from deep_isochron.utils.numerics import wrap_phase
+from deep_isochron.utils.numerics import squared_distance, wrap_phase
 
 from tests.helpers import assert_close, exact_autoencoder, TOL
 
@@ -136,13 +134,13 @@ def _nf_batches(nf=NF, n_traj=24, length=9, batch=8, num=2):
 
 # ------------------------------------------------------------------------ 1. losses --
 def test_loss_building_blocks():
-    """`trajectory_mse`, `final_mse`, `step_weighted_consistency`, `alpha_schedule` and
+    """`squared_distance`, `step_weighted_consistency`, `alpha_schedule` and
     `batch_center_of_mass` give their hand-computed values on small arrays, including
     the ``L ≥ 1`` and ``L → 0`` limits of the schedule."""
     pred = jnp.array([[[1.0, 0.0], [0.0, 2.0]]])  # (1 batch, 2 time, 2 dim)
     target = jnp.zeros((1, 2, 2))
-    assert_close(trajectory_mse(pred, target), (1 + 4) / 2)
-    assert_close(final_mse(pred, target), 4.0)
+    assert_close(squared_distance(pred, target).mean(), (1 + 4) / 2)
+    assert_close(squared_distance(pred, target)[:, -1].mean(), 4.0)
     y = jnp.zeros((3, 3, 2))  # batch 3, time 3 (K = 2 steps), dim 2
     y_pred = y.at[:, 1, 0].set(1.0).at[:, 2, 1].set(2.0)
     per_component = step_weighted_consistency(y, y_pred, jnp.array([1.0, 0.5]))

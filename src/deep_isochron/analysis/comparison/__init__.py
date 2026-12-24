@@ -22,7 +22,3 @@ from .phase import (
     PhaseTransect as PhaseTransect,
     transect_crossings as transect_crossings,
 )
-from .prediction import (
-    prediction_errors as prediction_errors,
-    PredictionErrors as PredictionErrors,
-)

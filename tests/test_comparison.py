@@ -12,24 +12,27 @@ from deep_isochron.analysis.comparison import (
     compare_transport,
     phase_errors,
     phase_transect,
-    prediction_errors,
     transect_crossings,
 )
 from deep_isochron.analysis.domains import map_points, reduce_region
 from deep_isochron.model import ConjugateLatentDynamics
 from deep_isochron.model.invertible import BiLipschitzLinear
 from deep_isochron.systems import HopfNormalForm
-from deep_isochron.training.losses import trajectory_mse
+from deep_isochron.utils.numerics import squared_distance
 
 
 def test_prediction_targets() -> None:
     """Only reconstruction sees a change at the supplied initial time."""
     x = jnp.array([[0.0], [1.0], [2.0]])
     for y in (x, x.at[0].set(3.0)):
-        score = prediction_errors(y, jnp.zeros_like(y), window=True)
-        assert score.mean == 2.5 and score.final == 4
-        assert prediction_errors(y[1:], jnp.zeros_like(y[1:])).mean == 2.5
-    np.testing.assert_allclose(trajectory_mse(y, jnp.zeros_like(y)), 14 / 3)
+        score = squared_distance(y[1:], jnp.zeros_like(y[1:]))
+        assert score.mean() == 2.5 and score[-1] == 4
+
+    def reconstruction(z):
+        return squared_distance(z, jnp.zeros_like(z)).mean()
+
+    np.testing.assert_allclose(reconstruction(y), 14 / 3)
+    np.testing.assert_allclose(jax.grad(reconstruction)(y), 2 * y / 3)
 
 
 def test_domain_reduction() -> None:

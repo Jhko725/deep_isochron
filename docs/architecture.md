@@ -100,7 +100,6 @@ deep_isochron
 │   │   ├── amplitude.py     signed amplitude scale and residuals
 │   │   ├── conjugacy.py     flows, fields, transport rates and invariants
 │   │   ├── phase.py         aligned phases, coverage, lifts and crossings
-│   │   └── prediction.py    signed prediction errors by component and horizon
 │   ├── cycle.py             Cycle: planar closed curve as a Fourier series in a phase
 │   │                        uniform in time, + period; from_points, circle, distance,
 │   │                        nearest_phase (shared by both halves; design: cycle-estimation.md)

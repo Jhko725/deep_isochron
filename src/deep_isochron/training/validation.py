@@ -13,7 +13,6 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array, Float
 
-from ..analysis.comparison import prediction_errors as errors
 from ..analysis.comparison.amplitude import amplitude_scale
 from ..data.device import single_threaded
 from ..model.autoencoder import PhaseAmplitudeAutoencoder
@@ -22,6 +21,7 @@ from ..model.conjugacy import ConjugateLatentDynamics
 from ..model.invertible import AbstractBijection, SequentialINN
 from ..model.latent_dynamics import PhaseAmplitudeLatentDynamics
 from ..systems.normal_forms import AbstractNormalForm
+from ..utils.numerics import squared_distance
 from .losses import Batch
 
 
@@ -50,15 +50,6 @@ def circular_std(phases: Float[Array, " n"]) -> Float[Array, ""]:
 
 
 @eqx.filter_jit
-def prediction_errors(model, batch: Batch) -> tuple[Float[Array, ""], Float[Array, ""]]:
-    """The trajectory MSE and the final error of `model` on one `batch`."""
-    t, x = jnp.asarray(batch["t"]), jnp.asarray(batch["u"])
-    x_pred, _ = eqx.filter_vmap(model)(t, x[:, 0])
-    score = errors(x_pred, x, window=True)
-    return score.mean, score.final
-
-
-@eqx.filter_jit
 def prediction_sums(
     model, batch: Batch, t_split: Float[Array, ""]
 ) -> dict[str, Float[Array, ""]]:
@@ -69,7 +60,9 @@ def prediction_sums(
     batches."""
     t, x = jnp.asarray(batch["t"]), jnp.asarray(batch["u"])
     x_pred, _ = eqx.filter_vmap(model)(t, x[:, 0])
-    squared = errors(x_pred, x, window=True).squared
+    if x.shape[1] < 2:
+        raise ValueError("Expected at least one prediction")
+    squared = squared_distance(x_pred[:, 1:], x[:, 1:])
     per_window = jnp.mean(squared, axis=-1)
     per_window_final = squared[:, -1]
     early = t[:, 0] < t_split

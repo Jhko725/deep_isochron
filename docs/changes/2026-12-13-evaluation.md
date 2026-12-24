@@ -291,6 +291,8 @@ Paths are relative to `tests/`.
 
 - 1. Map arrays over shared domains and carry explicit support (after `104f14d`). Four primitive tests passed. Migrate observation scores next.
 
+- 2. Score prediction horizons separately from reconstruction (after `7f9c497`). Four targeted loss and gradient checks passed. Next fit paired phases.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -404,3 +406,9 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/utils/masked.py` — Map arrays over shared domains and carry explicit support | | |
 | `src/deep_isochron/utils/numerics.py` — Map arrays over shared domains and carry explicit support | | |
 | `tests/test_masked.py` — Map arrays over shared domains and carry explicit support | | |
+| `src/deep_isochron/analysis/comparison/__init__.py` — Score prediction horizons separately from reconstruction | | |
+| `src/deep_isochron/analysis/comparison/prediction.py` — Score prediction horizons separately from reconstruction | | |
+| `src/deep_isochron/training/losses.py` — Score prediction horizons separately from reconstruction | | |
+| `src/deep_isochron/training/validation.py` — Score prediction horizons separately from reconstruction | | |
+| `tests/test_comparison.py` — Score prediction horizons separately from reconstruction | | |
+| `tests/test_training.py` — Score prediction horizons separately from reconstruction | | |
