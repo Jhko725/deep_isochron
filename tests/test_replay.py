@@ -43,8 +43,8 @@ def test_reference_conventions_and_system(tmp_path, monkeypatch):
     for key, value in (("units", "radians"), ("coordinates", "latent"), ("samples", 3)):
         with pytest.raises(ValueError, match="Convert|Inconsistent"):
             replace(ref, inputs={**ref.inputs, key: value}).check()
-    cfg.validation.phase.path = str(save_reference(ref, tmp_path))
-    cfg.validation.phase.enabled = True
+    cfg.validation.monitors.phase.path = str(save_reference(ref, tmp_path))
+    cfg.validation.monitors.phase.enabled = True
     with pytest.warns(UserWarning, match="differs"):
         restored = validation.prepare_reference(cfg)
     assert restored.identity == ref.identity
@@ -57,7 +57,7 @@ def test_reference_conventions_and_system(tmp_path, monkeypatch):
     monkeypatch.setattr(validation, "load_reference", unexpected)
     cfg = compose("data=bautin")
     assert validation.prepare_reference(cfg) is None
-    cfg.validation.phase.path = "missing.npz"
+    cfg.validation.monitors.phase.path = "missing.npz"
     assert validation.prepare_reference(cfg) is None
 
 
@@ -67,9 +67,9 @@ def test_archived_reference(tmp_path: Path) -> None:
     from deep_isochron.experiment import compose, validation
 
     ref = build_reference(dict(system=SYSTEM, points=[[1.0, 0.0]]))
-    cfg = compose("validation.phase.enabled=true")
+    cfg = compose("validation.monitors.phase.enabled=true")
     path = save_reference(ref, tmp_path)
-    cfg.validation.phase.path = str(tmp_path / "gone" / path.name)
+    cfg.validation.monitors.phase.path = str(tmp_path / "gone" / path.name)
     with pytest.warns(UserWarning, match="differs"):
         restored = validation.prepare_reference(cfg, tmp_path)
     assert restored is not None and restored.identity == ref.identity

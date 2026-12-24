@@ -173,7 +173,8 @@ deep_isochron
 │   ├── loggers.py           Logger base class; Null / List / Print / Wandb; DelayedLogger;
 │   │                        MultiLogger; EpochLogger
 │   ├── checkpoint.py        Checkpointer base class; OrbaxCheckpointer (whole state)
-│   └── validation.py        observation losses and optional monitors
+│   ├── monitors.py          latent, physics, conditioning and phase evidence
+│   └── validation.py        observation losses and one-pass coordination
 ├── experiment/              configs -> a run (config parsing + instantiation only) ── ADR-0011
 │   ├── references.py        independent numerical and analytic phase references
 │   ├── validation.py        bind references to held-out evaluation

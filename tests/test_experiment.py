@@ -347,20 +347,20 @@ def test_resume_preserves_monitor_events_and_updates(data_dir, tmp_path):
     import equinox as eqx
     import numpy as np
     from deep_isochron.experiment import load_reference
-    from deep_isochron.experiment.validation import phase_monitor
+    from deep_isochron.experiment.validation import build_phase_monitor
 
     directory = tmp_path / "continued"
     cfg = tiny(
         data_dir,
-        "validation.phase.enabled=true",
-        "validation.phase.build=true",
+        "validation.monitors.phase.enabled=true",
+        "validation.monitors.phase.build=true",
         "reference.grid.size=4",
     )
     train(cfg, directory)
     extended = tiny(
         data_dir,
-        "validation.phase.enabled=true",
-        "validation.phase.build=true",
+        "validation.monitors.phase.enabled=true",
+        "validation.monitors.phase.build=true",
         "reference.grid.size=6",
         "checkpoint.save_every=1",
         "num_steps=5",
@@ -382,7 +382,9 @@ def test_resume_preserves_monitor_events_and_updates(data_dir, tmp_path):
     first = events[0]
     ref = load_reference(directory / "references" / (first["reference"] + ".npz"))
     _, state = load_run(directory, step=first["step"])
-    scores = phase_monitor(state.model, ref, first["validation"]["phase"])
+    scores = build_phase_monitor(ref, first["validation"]["monitors"]["phase"])(
+        state.model
+    )
     np.testing.assert_allclose(scores["phase/mse"], first["metrics"]["phase/mse"])
     _, winner = load_run(directory, best="mean")
     assert (

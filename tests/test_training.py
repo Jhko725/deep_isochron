@@ -61,12 +61,15 @@ from deep_isochron.training.losses import (
     YAWATA_STAGE_2,
     YAWATA_SWITCH_AT,
 )
-from deep_isochron.training.trainer import check_batch_dtype
-from deep_isochron.training.validation import (
+from deep_isochron.training.monitors import (
     bounding_box_grid,
     circular_std,
-    prediction_sums,
+    ConditioningMonitor,
+    LatentMonitor,
+    learned_physics,
 )
+from deep_isochron.training.trainer import check_batch_dtype
+from deep_isochron.training.validation import prediction_sums, PredictionEvaluator
 from deep_isochron.utils.numerics import phase_difference, squared_distance, wrap_phase
 
 from tests.helpers import assert_close, exact_autoencoder, TOL
@@ -354,20 +357,37 @@ def test_evaluation_on_exact_models_is_exact():
     normal form's, and the conjugacy-only metrics are absent for the autoencoder; a
     wrong frequency is detected."""
     batches = _nf_batches()
-    evaluator = Validation(batches, reference=NF, conditioning=True)
+    evaluator = Validation(
+        batches,
+        monitors=(
+            learned_physics,
+            ConditioningMonitor(jnp.asarray(batches[0]["u"][0])),
+        ),
+    )
     identity = ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
     )
+    from deep_isochron.analysis.calibration import amplitude_scale
+
+    def check_chart(model):
+        points = jnp.concatenate([jnp.asarray(b["u"]).reshape(-1, 2) for b in batches])
+        reference = jax.vmap(NF.to_phase_amplitude)(points)
+        assert circular_std(jax.vmap(model.phase)(points) - reference[:, 0]) < 1e-6
+        assert (
+            amplitude_scale(jax.vmap(model.amplitude)(points), reference[:, 1])
+            > 1 - 1e-9
+        )
+
     out = merged(evaluator(identity))
     assert out["val/mse"] < TOL["flow"] and out["val/final_mse"] < TOL["flow"]
     assert out["roundtrip/max"] < TOL["vector_roundtrip"]
     assert out["jac/sv_min"] == pytest.approx(1.0) == out["jac/sv_max"]
-    assert out["phase/circ_std"] < 1e-6 and out["amplitude/scale"] > 1 - 1e-9
+    check_chart(identity)
 
     out = merged(evaluator(exact_autoencoder(NF)))
     assert out["val/mse"] < TOL["vector_roundtrip"]
     assert out["period"] == pytest.approx(float(NF.period()))
-    assert out["phase/circ_std"] < 1e-6 and out["amplitude/scale"] > 1 - 1e-9
+    check_chart(exact_autoencoder(NF))
     assert "roundtrip/max" not in out  # conjugacy-only metrics
 
     # a wrong model is not exact
@@ -433,7 +453,7 @@ def test_latent_extent_reports_where_the_data_are_sent():
     identity = ConjugateLatentDynamics(
         NF, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
     )
-    out = merged(Validation(batches)(identity))
+    out = merged(Validation(batches, batch_monitors=(LatentMonitor(),))(identity))
     assert out["latent/r_min"] == pytest.approx(radii.min(), rel=1e-6)
     assert out["latent/r_max"] == pytest.approx(radii.max(), rel=1e-6)
     assert out["latent/amp_min"] == pytest.approx(float(NF.isostable(radii.min())))
@@ -445,11 +465,13 @@ def test_latent_extent_reports_where_the_data_are_sent():
     scaled = eqx.tree_at(lambda m: m.bijection.raw_s, identity, -20.0 * jnp.ones(2))
     r_scaled = float(jnp.linalg.norm(scaled.bijection(jnp.asarray(starts[0]))))
     shrink = r_scaled / radii[0]
-    out2 = merged(Validation(batches)(scaled))
+    out2 = merged(Validation(batches, batch_monitors=(LatentMonitor(),))(scaled))
     assert shrink < 0.6
     assert out2["latent/r_min"] == pytest.approx(radii.min() * shrink, rel=1e-6)
     assert out2["latent/amp_min"] < out["latent/amp_min"]
-    ae = merged(Validation(batches)(exact_autoencoder(NF)))
+    ae = merged(
+        Validation(batches, batch_monitors=(LatentMonitor(),))(exact_autoencoder(NF))
+    )
     assert "latent/r_min" not in ae and ae["latent/nonfinite"] == 0.0
 
     # the intended source: a finite, deterministic dataset, re-iterated each call
@@ -460,7 +482,9 @@ def test_latent_extent_reports_where_the_data_are_sent():
         6,
         seed=0,
     )
-    streamed = Validation(validation_windows(src, 5).batch(4), reference=NF)
+    streamed = Validation(
+        validation_windows(src, 5).batch(4), batch_monitors=(LatentMonitor(),)
+    )
     first, second = streamed(identity), streamed(identity)
     assert first == second
 
@@ -484,10 +508,10 @@ def test_evaluator_splits_the_prediction_error_by_window_start():
     )
 
     # the exact model through the Validation: counts, recombination, empty bucket
-    split = merged(Validation(windows_ds, t_split=0.75)(identity))
+    split = merged(Validation(windows_ds, PredictionEvaluator(0.75))(identity))
     assert split["val/n_early"] == 10 and split["val/n_late"] == 5  # starts 0, 4 | 8
     assert split["val/mse_early"] < TOL["flow"] and split["val/mse_late"] < TOL["flow"]
-    none_early = merged(Validation(windows_ds, t_split=-1.0)(identity))
+    none_early = merged(Validation(windows_ds, PredictionEvaluator(-1.0))(identity))
     assert np.isnan(none_early["val/mse_early"]) and none_early["val/n_early"] == 0
     assert "val/mse_early" not in merged(Validation(windows_ds)(identity))
 
@@ -723,3 +747,46 @@ def test_validation_failure_propagation():
         run(())
     with pytest.raises(RuntimeError, match="broken probe"):
         run(("val/mse",))
+
+
+@pytest.mark.protects("a monitor could replace an observation or a split diagnostic")
+def test_validation_collisions() -> None:
+    """All mappings share a namespace and every call starts fresh."""
+    model = exact_autoencoder(NF)
+    data = _nf_batches()
+    for key in ("val/mse", "val/n_early", "probe"):
+        evaluate = Validation(
+            data,
+            PredictionEvaluator(1.0),
+            monitors=(
+                lambda m: {"probe": jnp.asarray(1.0)},
+                lambda m: {key: jnp.asarray(2.0)},
+            ),
+        )
+        with pytest.raises(ValueError, match="Duplicate"):
+            evaluate(model)
+    with pytest.raises(ValueError, match="empty"):
+        Validation([])(model)
+
+
+def test_failed_alignment_preserves_coverage() -> None:
+    """Cancellation leaves the weighted overlap and reference support measurable."""
+    from deep_isochron.training.monitors import PhaseMonitor
+    from deep_isochron.utils.masked import MaskedArray
+
+    model = exact_autoencoder(NF)
+    points = jnp.array([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]])
+    ref = MaskedArray(jnp.zeros(3), jnp.array([True, False, True]))
+    monitor = PhaseMonitor(
+        points,
+        ref,
+        points[:2],
+        jnp.array([0.0, 0.5]),
+        jnp.ones(3, bool),
+        jnp.array([2.0, 1.0, 1.0]),
+        "search",
+    )
+    out = monitor(model)
+    assert out["phase/tie"] and out["phase/indeterminate"]
+    assert out["phase/reference_coverage"] == 0.75 and out["phase/coverage"] == 1.0
+    assert jnp.isnan(out["phase/mse"]) and out["phase/overlap_count"] == 2

@@ -303,6 +303,8 @@ Paths are relative to `tests/`.
 
 - 7. Build and verify independent version 3 phase archives (after `bd5031a`). Both generation commands ran and seven targeted tests passed, including moved and damaged archives. Version 2 files retain their original reader at 104f14d. Next bind numerical monitor inputs.
 
+- 8. Coordinate observation losses and independent numerical monitors (after `93ca5a1`). Seven tests including B12 passed. After correcting a host grid fixture, three targeted checks passed including the earlier failure. Protocols are runtime checkable. Next migrate events.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -460,3 +462,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/experiment/run.py` — Build and verify independent version 3 phase archives | | |
 | `tests/test_experiment.py` — Build and verify independent version 3 phase archives | | |
 | `tests/test_replay.py` — Build and verify independent version 3 phase archives | | |
+| `prototype.ipynb` — Coordinate observation losses and independent numerical monitors | | |
+| `scripts/diagnostics/find_nan.py` — Coordinate observation losses and independent numerical monitors | | |
+| `src/deep_isochron/training/monitors.py` — Coordinate observation losses and independent numerical monitors | | |
+| `tests/test_baseline.py` — Coordinate observation losses and independent numerical monitors | | |

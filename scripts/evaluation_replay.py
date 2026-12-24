@@ -60,12 +60,12 @@ def demonstrate(root: Path, system: str) -> None:
                 batch_size=6,
             ),
         )
-        cfg.validation.phase.path = str(save_reference(ref, root / "cache"))
+        cfg.validation.monitors.phase.path = str(save_reference(ref, root / "cache"))
     else:
-        cfg.validation.phase.build = True
-    cfg.validation.phase.enabled = True
+        cfg.validation.monitors.phase.build = True
+    cfg.validation.monitors.phase.enabled = True
     monitored = train(cfg, root / "on")
-    cfg.validation.phase.enabled = False
+    cfg.validation.monitors.phase.enabled = False
     control = train(cfg, root / "off")
     assert eqx.tree_equal(
         jax.tree.leaves(eqx.filter(monitored, eqx.is_array)),
@@ -89,7 +89,7 @@ def replay(root: Path, system: str) -> None:
     ]
     event = next(row for row in events if row["step"] == int(state.step))
     ref = load_reference(directory / "references" / (event["reference"] + ".npz"))
-    settings = event["validation"]["phase"]
+    settings = event["validation"]["monitors"]["phase"]
     raw = phase_field(state.model, jnp.asarray(ref.cycle_points)).filled(jnp.nan)
     labels = jnp.asarray(ref.cycle_phases)
     tolerance = settings["tolerance"]

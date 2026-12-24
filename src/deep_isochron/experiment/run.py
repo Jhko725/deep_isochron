@@ -93,7 +93,7 @@ def _check_resume(changes: dict, cfg: DictConfig, step: int) -> None:
     }
     for key in changes:
         if key not in allowed and not key.startswith(
-            ("validation.phase.", "reference.", "wandb.")
+            ("validation.monitors.", "reference.", "wandb.")
         ):
             raise ValueError(f"{key} requires a separate run")
     if cfg.num_steps <= step or cfg.num_steps < changes.get("num_steps", [0])[0]:

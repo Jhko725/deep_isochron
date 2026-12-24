@@ -29,16 +29,23 @@ windows:
     split_idx: 50            # mixed: windows start before / at-or-after ts[split_idx]
     weights: [1.0, 1.0]        # mixed: early : late ratio
 validation:
-  conditioning: false
-  phase:
-    enabled: false
-    path: null
-    build: false
-    orientation: 1
-    weights: 1.0
-    region: true
-    tolerance: 1.0e-12
-    weak_threshold: 1.0e-3
+  monitors:
+    physics: true
+    latent: true
+    conditioning:
+      enabled: false
+      bounds: null
+      size: 32
+      per_layer: false
+    phase:
+      enabled: false
+      path: null
+      build: false
+      orientation: 1
+      weights: 1.0
+      region: true
+      tolerance: 1.0e-12
+      weak_threshold: 1.0e-3
   fraction: 0.1    # held-out trajectories (split_trajectories)
   seed: 0
   batch: 512

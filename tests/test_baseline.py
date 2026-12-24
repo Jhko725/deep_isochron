@@ -201,7 +201,8 @@ def test_phase_autoencoder_learns_the_hopf_phase():
         seed=0,
     )
     train_src, val_src = source.split_trajectories(0.125, seed=0)
-    evaluator = Validation(validation_windows(val_src, length).batch(128), reference=nf)
+    held = validation_windows(val_src, length).batch(128)
+    evaluator = Validation(held)
     trainer = Trainer(
         optax.adam(1e-3),
         PhaseAutoencoderLoss(),
@@ -219,13 +220,20 @@ def test_phase_autoencoder_learns_the_hopf_phase():
         evaluate=evaluator,
         eval_every=500,
     )
-    final = log.records[-1][1]
-    assert final["phase/circ_std"] < 0.25, f"phase off by {final['phase/circ_std']:.3f}"
-    assert final["period"] == pytest.approx(period, rel=0.05)
+    from deep_isochron.analysis.calibration import amplitude_scale
+    from deep_isochron.training.monitors import circular_std
+
+    points = jnp.concatenate([jnp.asarray(b["u"]).reshape(-1, 2) for b in held])
+    chart = jax.vmap(nf.to_phase_amplitude)(points)
+    raw = jax.vmap(state.model.phase)(points)
+    spread = min(circular_std(sign * raw - chart[:, 0]) for sign in (1, -1))
+    scale = amplitude_scale(jax.vmap(state.model.amplitude)(points), chart[:, 1])
+    assert spread < 0.25
+    assert state.model.period() == pytest.approx(period, rel=0.05)
     print(
-        f"\nB12 Hopf: circular std of Θ error {final['phase/circ_std']:.3f}; "
-        f"scale(Y3, Ψ) = {final['amplitude/scale']:.2f}; learned period "
-        f"{final['period']:.3f} (exact {period:.3f}); learned κ = {final['kappa']:.3f} "
+        f"B12 Hopf spread {spread:.3f} turns, scale {scale:.2f}, "
+        f"period {state.model.period():.3f}, "
+        f"exponent {state.model.floquet_exponent():.3f} "
         f"(exact {float(nf.floquet_exponent()):.3f}); switched = "
         f"{bool(state.schedule_state)}"
     )
