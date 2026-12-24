@@ -6,7 +6,7 @@ Four figures, each the shape of the notebook cell it grew from
 phase field as a panel, with every $k$-th reference isochron over it as a thin white
 curve, so the curves read as its contour lines; `plot_phase_comparison` sets the
 reference field, a model's field and their aligned difference side by side, the model's
-phase aligned by `analysis.align_phase`;
+phase aligned by `analysis.align_phase_on_cycle`;
 `plot_isochron_match` draws the reference isochrons colored by phase on the cyclic map,
 and, when a model is given, the learned isochron of each phase dashed in the same
 color; `plot_isochron_hairpins` follows one reference isochron into the phaseless
@@ -29,8 +29,9 @@ from jaxtyping import Float
 from matplotlib.axes import Axes
 from matplotlib.colors import Colormap, Normalize
 
+from ..analysis.calibration import PhaseAlignment
 from ..analysis.comparison import compare_phase
-from ..analysis.model import align_phase, PhaseAlignment
+from ..analysis.model import align_phase_on_cycle
 from ..analysis.ode import find_equilibrium, Isochron, IsochronFoliation, LimitCycle
 from ..model.base import AbstractPhaseAmplitudeModel
 from ..model.conjugacy import ConjugateLatentDynamics
@@ -118,7 +119,7 @@ def _calibration(
     model, cycle: LimitCycle, alignment: PhaseAlignment | None
 ) -> PhaseAlignment:
     """Only the reference orbit may supply a missing calibration."""
-    return align_phase(model, cycle) if alignment is None else alignment
+    return align_phase_on_cycle(model, cycle) if alignment is None else alignment
 
 
 def plot_phase_comparison(

@@ -1,9 +1,5 @@
 """Pointwise comparisons of models, reference fields and observations."""
 
-from .amplitude import (
-    AmplitudeComparison as AmplitudeComparison,
-    compare_amplitude as compare_amplitude,
-)
 from .conjugacy import (
     compare_fields as compare_fields,
     compare_flow as compare_flow,

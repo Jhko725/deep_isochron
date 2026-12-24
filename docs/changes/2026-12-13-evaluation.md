@@ -293,6 +293,8 @@ Paths are relative to `tests/`.
 
 - 2. Score prediction horizons separately from reconstruction (after `7f9c497`). Four targeted loss and gradient checks passed. Next fit paired phases.
 
+- 3. Separate circular alignment and signed amplitude fits (after `84e9422`). Six targeted tests passed. Replace the remaining spatial comparison callers next.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -412,3 +414,11 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/training/validation.py` — Score prediction horizons separately from reconstruction | | |
 | `tests/test_comparison.py` — Score prediction horizons separately from reconstruction | | |
 | `tests/test_training.py` — Score prediction horizons separately from reconstruction | | |
+| `scripts/evaluation_replay.py` — Separate circular alignment and signed amplitude fits | | |
+| `src/deep_isochron/analysis/__init__.py` — Separate circular alignment and signed amplitude fits | | |
+| `src/deep_isochron/analysis/calibration.py` — Separate circular alignment and signed amplitude fits | | |
+| `src/deep_isochron/analysis/comparison/amplitude.py` — Separate circular alignment and signed amplitude fits | | |
+| `src/deep_isochron/analysis/model.py` — Separate circular alignment and signed amplitude fits | | |
+| `src/deep_isochron/experiment/validation.py` — Separate circular alignment and signed amplitude fits | | |
+| `src/deep_isochron/plotting/isochrons.py` — Separate circular alignment and signed amplitude fits | | |
+| `tests/test_plotting.py` — Separate circular alignment and signed amplitude fits | | |

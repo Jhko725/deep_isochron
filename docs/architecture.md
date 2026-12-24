@@ -96,8 +96,8 @@ deep_isochron
 │                            training-run path
 ├── analysis/                the limit cycle and its neighborhood, numerically  ── ADR-0012
 │   ├── domains.py           spatial batching, weighted sums, counts and masses
+│   ├── calibration.py       paired phase and amplitude fits
 │   ├── comparison/          pointwise comparisons
-│   │   ├── amplitude.py     signed amplitude scale and residuals
 │   │   ├── conjugacy.py     flows, fields, transport rates and invariants
 │   │   ├── phase.py         aligned phases, coverage, lifts and crossings
 │   ├── cycle.py             Cycle: planar closed curve as a Fourier series in a phase

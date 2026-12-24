@@ -598,13 +598,15 @@ def test_plot_inn_stack_smoke(warp_trajectories):
 
 def test_supplied_phase_calibration(field, foliation, model):
     """A deliberate eighth-turn bias survives plotting and the spatial reduction."""
-    from deep_isochron.analysis import fit_phase_alignment
+    from deep_isochron.analysis.calibration import (
+        fit_phase_alignment,
+    )
     from deep_isochron.analysis.comparison import compare_phase
 
     xs, ys, phase = field
     grid = jnp.stack(jnp.meshgrid(xs, ys), axis=-1)
     labels = jnp.arange(4.0) / 4
-    fit = fit_phase_alignment(labels + 0.125, labels)
+    fit, _ = fit_phase_alignment(labels + 0.125, labels)
     score = compare_phase(model, grid, jnp.asarray(phase), fit)
     fig, result = plot_phase_comparison(
         xs, ys, phase, foliation.cycle, model, foliation.isochrons, alignment=fit

@@ -7,7 +7,7 @@ from pathlib import Path
 import jax.numpy as jnp
 from omegaconf import DictConfig, OmegaConf
 
-from ..analysis import fit_phase_alignment
+from ..analysis.calibration import fit_phase_alignment, search_phase_orientation
 from ..analysis.comparison import compare_phase
 from ..analysis.domains import map_points
 from ..training import Logger
@@ -21,15 +21,18 @@ from .references import (
 
 def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
     """Fit on the orbit once and report error and both coverage fractions."""
-    fit = fit_phase_alignment(
-        map_points(model.phase, reference.calibration),
-        reference.labels,
-        points=reference.calibration,
-        orientation=settings["orientation"],
-        method="cycle_average",
-        tolerance=settings["tolerance"],
-        weak_threshold=settings["weak_threshold"],
-    )
+    raw = map_points(model.phase, reference.calibration)
+    labels = jnp.asarray(reference.labels)
+    tolerance = settings["tolerance"]
+    if settings["orientation"] == "search":
+        fit, losses, tie = search_phase_orientation(raw, labels, tolerance=tolerance)
+        resultant = 1 - jnp.min(losses) / 2
+    else:
+        fit, resultant = fit_phase_alignment(
+            raw, labels, orientation=settings["orientation"], tolerance=tolerance
+        )
+        tie = False
+    mass = jnp.sum(jnp.isfinite(raw) & jnp.isfinite(labels))
     field = compare_phase(
         model,
         reference.points,
@@ -46,15 +49,16 @@ def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
         "phase/reference_coverage": field.reference_coverage,
         "phase/count": field.score.count,
         "phase/weight": field.score.weight,
-        "phase/resultant": fit.resultant,
-        "phase/loss": fit.loss,
-        "phase/ambiguous": fit.ambiguous,
-        "phase/weak": fit.weak,
+        "phase/resultant": resultant,
+        "phase/loss": 2 * (1 - resultant),
+        "phase/ambiguous": tie | ~jnp.isfinite(fit.offset),
+        "phase/weak": (resultant > tolerance)
+        & (resultant < settings["weak_threshold"]),
         "phase/offset": fit.offset,
         "phase/orientation": fit.orientation,
-        "phase/calibration_mass": fit.valid_weight,
-        "phase/calibration_coverage": fit.coverage,
-        "phase/indeterminate": fit.indeterminate,
+        "phase/calibration_mass": mass,
+        "phase/calibration_coverage": mass / labels.size,
+        "phase/indeterminate": resultant <= tolerance,
         "phase/reference_count": field.prediction_support.count,
         "phase/reference_weight": field.prediction_support.weight,
         "phase/region_count": field.reference_support.count,

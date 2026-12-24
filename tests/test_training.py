@@ -26,7 +26,9 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import pytest
-from deep_isochron.analysis import fit_phase_alignment
+from deep_isochron.analysis.calibration import (
+    search_phase_orientation,
+)
 from deep_isochron.analysis.comparison import phase_errors
 from deep_isochron.data import (
     generate,
@@ -525,15 +527,18 @@ def test_bounding_box_grid_and_circular_std():
 
 
 def test_search_with_missing_phase() -> None:
-    """Search uses common support and respects a supplied offset."""
+    """Search uses common support and recovers a reversed clock."""
     reference = jnp.linspace(0.0, 1.0, 50, endpoint=False)
     raw = wrap_phase(-reference + 0.7).at[3].set(jnp.nan)
-    for offset in (None, 0.7):
-        fit = fit_phase_alignment(raw, reference, orientation="search", offset=offset)
-        assert fit.orientation == -1.0 and fit.valid_weight == 49
-        assert abs(fit.offset - 0.7) < 1e-9
-        field = phase_errors(fit.to_reference(raw), reference)
-        assert field.mean_squared_error < 1e-18 and jnp.isnan(field.error[3])
+    fit, losses, tie = search_phase_orientation(raw, reference)
+    assert fit.orientation == -1 and not tie and losses[1] < losses[0]
+    assert abs(fit.offset - 0.7) < 1e-9
+    field = phase_errors(fit.to_reference(raw), reference)
+    assert (
+        field.score.count == 49
+        and field.mean_squared_error < 1e-18
+        and jnp.isnan(field.error[3])
+    )
 
 
 @pytest.mark.protects("the best checkpoint would be chosen without its metric")

@@ -8,7 +8,10 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-from deep_isochron.analysis import fit_phase_alignment
+from deep_isochron.analysis.calibration import (
+    fit_phase_alignment,
+    search_phase_orientation,
+)
 from deep_isochron.analysis.comparison import compare_phase
 from deep_isochron.analysis.domains import map_points
 from deep_isochron.experiment import (
@@ -83,14 +86,15 @@ def replay(root: Path, system: str) -> None:
     event = next(row for row in events if row["step"] == int(state.step))
     ref = load_reference(directory / "references" / (event["reference"] + ".npz"))
     settings = event["validation"]["phase"]
-    fit = fit_phase_alignment(
-        map_points(state.model.phase, ref.calibration),
-        ref.labels,
-        orientation=settings["orientation"],
-        tolerance=settings["tolerance"],
-        weak_threshold=settings["weak_threshold"],
-        points=ref.calibration,
-    )
+    raw = map_points(state.model.phase, ref.calibration)
+    labels = jnp.asarray(ref.labels)
+    tolerance = settings["tolerance"]
+    if settings["orientation"] == "search":
+        fit, losses, tie = search_phase_orientation(raw, labels, tolerance=tolerance)
+    else:
+        fit, _ = fit_phase_alignment(
+            raw, labels, orientation=settings["orientation"], tolerance=tolerance
+        )
     field = compare_phase(
         state.model,
         ref.points,

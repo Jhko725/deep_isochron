@@ -4,7 +4,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from deep_isochron.analysis import fit_phase_alignment
+from deep_isochron.analysis.calibration import (
+    fit_phase_alignment,
+    search_phase_orientation,
+)
 from deep_isochron.analysis.comparison import (
     compare_fields,
     compare_flow,
@@ -51,7 +54,7 @@ def test_domain_reduction() -> None:
 def test_orientation_and_coverage() -> None:
     """An orientation reversal changes the sign before the shortest arc."""
     p = jnp.arange(16.0) / 16
-    fit = fit_phase_alignment(0.2 - p, p, orientation="search")
+    fit, _, _ = search_phase_orientation(0.2 - p, p)
     np.testing.assert_allclose(fit.to_model(jnp.asarray(0.9)), 0.3)
     np.testing.assert_allclose(fit.to_reference(jnp.asarray(0.3)), 0.9)
     score = phase_errors(jnp.array([0.0, jnp.nan, 1.0]), jnp.array([0.0, 0.0, jnp.nan]))
@@ -64,14 +67,14 @@ def test_offset_identifiability() -> None:
     """Cancellation, weak agreement and no mass have distinct evidence."""
     q = jnp.array([0.0, 0.5])
     p = jnp.zeros_like(q)
-    fit = fit_phase_alignment(q, p)
-    assert fit.ambiguous and jnp.isnan(fit.offset)
-    np.testing.assert_allclose(fit.loss, 2.0)
-    weak = fit_phase_alignment(q, p, weights=jnp.array([1.0, 1.0001]))
-    assert weak.weak and jnp.isfinite(weak.to_reference(q)).all()
-    assert jnp.isnan(fit_phase_alignment(q, p, weights=p).loss)
-    assert fit_phase_alignment(q, p, offset=0.1).offset == 0.1
-    z = fit_phase_alignment(jnp.array([0.0, 0.0, 0.375]), jnp.zeros(3))
+    fit, r = fit_phase_alignment(q, p)
+    assert r <= 1e-12 and jnp.isnan(fit.offset)
+    np.testing.assert_allclose(2 * (1 - r), 2.0)
+    weak, r = fit_phase_alignment(q, p, weights=jnp.array([1.0, 1.0001]))
+    assert 1e-12 < r < 1e-3 and jnp.isfinite(weak.to_reference(q)).all()
+    assert jnp.isnan(fit_phase_alignment(q, p, weights=p)[1])
+    assert search_phase_orientation(p, p)[2]
+    z, _ = fit_phase_alignment(jnp.array([0.0, 0.0, 0.375]), jnp.zeros(3))
     assert 0.079 < z.offset < 0.081
 
 
@@ -86,13 +89,13 @@ class LinearPhase:
 def test_transect_and_batches() -> None:
     """One calibration survives uneven chunks and the lift resets across holes."""
     p = jnp.arange(32.0) / 32
-    fit = fit_phase_alignment(p + 0.2 + 0.05 * jnp.cos(2 * jnp.pi * p), p)
+    fit, _ = fit_phase_alignment(p + 0.2 + 0.05 * jnp.cos(2 * jnp.pi * p), p)
     np.testing.assert_allclose(fit.offset, 0.2)
     x = p.reshape(4, 8, 1)
     for size in (None, 7):
         score = compare_phase(LinearPhase(), x, 2.5 * x[..., 0], fit, batch_size=size)
         np.testing.assert_allclose(score.mean_squared_error, 0.04)
-    zero = fit_phase_alignment(p, p)
+    zero, _ = fit_phase_alignment(p, p)
     t = phase_transect(LinearPhase(), jnp.zeros(1), jnp.ones(1), zero, num_points=21)
     np.testing.assert_allclose(transect_crossings(t, 0.25), [0.1, 0.5, 0.9])
     gap = type(t)(t.parameter, t.points, t.raw, t.aligned, t.valid.at[10].set(False))
@@ -140,7 +143,7 @@ def test_hopf_routes() -> None:
     np.testing.assert_allclose(field.residual, 0.0, atol=1e-12)
     assert jnp.isnan(field.angle[1])
     p = jnp.zeros(1)
-    rates = compare_transport(model, nf, x, fit_phase_alignment(p, p))
+    rates = compare_transport(model, nf, x, fit_phase_alignment(p, p)[0])
     assert jnp.isnan(rates.phase_velocity[1])
     np.testing.assert_allclose(rates.phase_velocity[0], 1 / jnp.pi)
     np.testing.assert_allclose(rates.phase_residual[0], 0.0, atol=1e-12)
@@ -208,13 +211,14 @@ def test_sampled_rotation() -> None:
 
 def test_signed_amplitude_scale() -> None:
     """A sign reversal is allowed, but adding an intercept leaves residuals."""
-    from deep_isochron.analysis.comparison import compare_amplitude
+    from deep_isochron.analysis.calibration import amplitude_scale
 
     x = jnp.array([-1.0, 0.0, 1.0, 2.0])
-    fit = compare_amplitude(x, -3 * x + 5, region=x < 2)
-    assert fit.scale == -3.0
-    np.testing.assert_allclose(fit.residual[:3], -5.0)
-    assert jnp.isnan(fit.residual[3])
+    q = (-3 * x + 5).at[3].set(jnp.nan)
+    scale = amplitude_scale(x, q)
+    assert scale == -3.0
+    np.testing.assert_allclose((scale * x - q)[:3], -5.0)
+    assert jnp.isnan(amplitude_scale(x, x * 0))
 
 
 def test_perturbed_cycle_calibration() -> None:
@@ -222,12 +226,12 @@ def test_perturbed_cycle_calibration() -> None:
     p = jnp.arange(64.0) / 64
     epsilon = 0.05
     raw = p + 0.2 + epsilon * jnp.cos(2 * jnp.pi * p)
-    average = fit_phase_alignment(raw, p)
-    crossing = fit_phase_alignment(raw[:1], p[:1])
+    average, _ = fit_phase_alignment(raw, p)
+    crossing, _ = fit_phase_alignment(raw[:1], p[:1])
     for fit, expected in [(average, 0.5), (crossing, 1.5)]:
         score = phase_errors(fit.to_reference(raw), p)
         np.testing.assert_allclose(score.mean_squared_error, expected * epsilon**2)
-    duplicated = fit_phase_alignment(jnp.append(raw, raw[0]), jnp.append(p, p[0]))
+    duplicated, _ = fit_phase_alignment(jnp.append(raw, raw[0]), jnp.append(p, p[0]))
     assert average.offset < duplicated.offset < crossing.offset
 
 
@@ -240,7 +244,7 @@ def test_transport_projection_and_cycle_mean() -> None:
     )
     p = jnp.arange(16.0) / 16.0
     x = nf.limit_cycle(p)
-    fit = fit_phase_alignment(p, p)
+    fit, _ = fit_phase_alignment(p, p)
     field = compare_fields(model, nf, x, batch_size=5)
     rates = compare_transport(model, nf, x, fit, amplitude=False, batch_size=5)
     gradient = jax.vmap(jax.grad(model.phase))(x)
@@ -299,7 +303,7 @@ def test_phase_only_capabilities():
     points = jnp.array([[0.25, 0.0], [0.5, 0.0]])
     labels = points[:, 0]
     model = PhaseOnly()
-    fit = fit_phase_alignment(labels, labels)
+    fit, _ = fit_phase_alignment(labels, labels)
     result = compare_phase(model, points, labels, fit)
     assert result.predicted_membership is None
     assert result.mean_squared_error == 0

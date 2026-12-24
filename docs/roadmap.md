@@ -307,3 +307,4 @@ the rows, and the branch that takes it.
 | 2026-12-21 | `evaluation` | Training, plots and the evaluation guide use the shared comparisons. ADR-0021 records the decision. |
 | 2026-12-24 | `evaluation` | Map arrays over shared domains and carry explicit support. |
 | 2026-12-24 | `evaluation` | Score prediction horizons separately from reconstruction. |
+| 2026-12-24 | `evaluation` | Separate circular alignment and signed amplitude fits. |
