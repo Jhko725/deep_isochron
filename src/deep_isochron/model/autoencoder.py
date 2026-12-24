@@ -109,6 +109,8 @@ class PhaseAmplitudeAutoencoder(AbstractPhaseAmplitudeModel):
 
     def phase_direction(self) -> Float[Array, ""]:
         """Sign of raw phase advance along model predictions."""
+        if not isinstance(self.latent_dynamics, PhaseAmplitudeLatentDynamics):
+            raise TypeError("Phase direction requires phase-amplitude dynamics")
         return jnp.sign(self.latent_dynamics.omega)
 
     def phase(self, x: Float[Array, " obs_dim"]) -> Float[Array, ""]:

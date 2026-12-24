@@ -12,8 +12,7 @@ from deep_isochron.analysis.calibration import (
     fit_phase_alignment,
     search_phase_orientation,
 )
-from deep_isochron.analysis.comparison import compare_phase
-from deep_isochron.analysis.domains import map_points
+from deep_isochron.analysis.model import phase_field
 from deep_isochron.experiment import (
     compose,
     compute_reference,
@@ -24,6 +23,7 @@ from deep_isochron.experiment import (
     save_reference,
     train,
 )
+from deep_isochron.utils.numerics import phase_difference
 
 
 def demonstrate(root: Path, system: str) -> None:
@@ -86,7 +86,7 @@ def replay(root: Path, system: str) -> None:
     event = next(row for row in events if row["step"] == int(state.step))
     ref = load_reference(directory / "references" / (event["reference"] + ".npz"))
     settings = event["validation"]["phase"]
-    raw = map_points(state.model.phase, ref.calibration)
+    raw = phase_field(state.model, jnp.asarray(ref.calibration)).filled(jnp.nan)
     labels = jnp.asarray(ref.labels)
     tolerance = settings["tolerance"]
     if settings["orientation"] == "search":
@@ -95,18 +95,29 @@ def replay(root: Path, system: str) -> None:
         fit, _ = fit_phase_alignment(
             raw, labels, orientation=settings["orientation"], tolerance=tolerance
         )
-    field = compare_phase(
-        state.model,
-        ref.points,
-        ref.phase,
-        fit,
-        weights=jnp.asarray(settings["weights"]),
-        region=jnp.asarray(settings["region"]),
-        reference_membership=ref.membership,
-        converged=ref.converged,
-        batch_size=7,
+
+    def score(reference, region, weights):
+        """Replay with independent direct weighted sums."""
+        raw = phase_field(state.model, jnp.asarray(reference.points), batch_size=7)
+        q = jnp.asarray(reference.phase)
+        valid = jnp.isfinite(q) & region
+        for support in (reference.membership, reference.converged):
+            if support is not None:
+                valid = valid & support
+        overlap = valid & raw.valid & jnp.isfinite(raw.values)
+        errors = phase_difference(fit.to_reference(raw.values), q)
+        w = jnp.broadcast_to(weights, q.shape)
+        mass = jnp.sum(jnp.where(valid, w, 0.0))
+        common = jnp.sum(jnp.where(overlap, w, 0.0))
+        return (
+            jnp.sum(jnp.where(overlap, w * errors**2, 0.0)) / common,
+            mass / jnp.sum(jnp.where(region, w, 0.0)),
+            common / mass,
+        )
+
+    scalar, coverage, prediction = score(
+        ref, jnp.asarray(settings["region"]), jnp.asarray(settings["weights"])
     )
-    scalar = float(field.mean_squared_error)
     assert np.isfinite(scalar)
     np.testing.assert_allclose(
         scalar, event["metrics"]["phase/mse"], atol=1e-12, rtol=0
@@ -119,8 +130,8 @@ def replay(root: Path, system: str) -> None:
         "mse",
         scalar,
         "coverage",
-        float(field.reference_coverage),
-        float(field.prediction_coverage),
+        float(coverage),
+        float(prediction),
     )
     axis = jnp.linspace(-0.15, 0.15, 8)
     center = jnp.array([0.90656707, -0.25820883]) if system == "fhn" else jnp.zeros(2)
@@ -137,21 +148,7 @@ def replay(root: Path, system: str) -> None:
     assert fine.identity != ref.identity
     np.testing.assert_array_equal(fine.calibration, ref.calibration)
     save_reference(fine, directory / "references")
-    refined = compare_phase(
-        state.model,
-        points,
-        fine.phase,
-        fit,
-        reference_membership=fine.membership,
-        converged=fine.converged,
-    )
-    print(
-        "refined",
-        fine.identity,
-        float(refined.mean_squared_error),
-        float(refined.reference_coverage),
-        float(refined.prediction_coverage),
-    )
+    print("refined", fine.identity, *map(float, score(fine, True, 1.0)))
 
 
 if __name__ == "__main__":

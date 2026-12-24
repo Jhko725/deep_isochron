@@ -728,7 +728,11 @@ def test_fhn_reference_invariants() -> None:
 
 def test_invariants_at_distinct_rates(hopf_cycle):
     """The reference and model each supply their own frequency and radial rate."""
-    from deep_isochron.analysis.comparison import compare_invariants
+    from deep_isochron.analysis.invariants import (
+        learned_invariants,
+        reference_invariants,
+        winding,
+    )
     from deep_isochron.model import ConjugateLatentDynamics
     from deep_isochron.model.invertible import BiLipschitzLinear
 
@@ -736,14 +740,19 @@ def test_invariants_at_distinct_rates(hopf_cycle):
         HopfNormalForm(a=1.5, w=3.0),
         BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0)),
     )
-    result = compare_invariants(model, HOPF, hopf_cycle)
+    result = reference_invariants(hopf_cycle, jnp.zeros(2))
+    learned = learned_invariants(model)
+    np.testing.assert_allclose([result.period, learned.period], [np.pi, 2 * np.pi / 3])
     np.testing.assert_allclose(
-        [result.period, result.learned_period], [np.pi, 2 * np.pi / 3]
+        [result.floquet_exponent, learned.floquet_exponent], [-2.0, -3.0]
     )
     np.testing.assert_allclose(
-        [result.floquet_exponent, result.learned_floquet_exponent], [-2.0, -3.0]
+        winding(result.eigenvalues.real[0], 2.0, 2 * jnp.pi / result.period),
+        0.0,
+        atol=1e-8,
     )
-    np.testing.assert_allclose(result.winding, 0.0, atol=1e-8)
-    np.testing.assert_allclose(result.displacement, 0.0, atol=1e-8)
-    np.testing.assert_allclose(result.learned_eigenvalues.real, 1.5)
+    np.testing.assert_allclose(
+        jnp.linalg.norm(result.equilibrium - learned.equilibrium), 0.0, atol=1e-8
+    )
+    np.testing.assert_allclose(learned.eigenvalues.real, 1.5)
     np.testing.assert_allclose(result.eigenvalues.real, 1.0)

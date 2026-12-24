@@ -8,10 +8,11 @@ import jax.numpy as jnp
 from omegaconf import DictConfig, OmegaConf
 
 from ..analysis.calibration import fit_phase_alignment, search_phase_orientation
-from ..analysis.comparison import compare_phase
-from ..analysis.domains import map_points
+from ..analysis.model import phase_field
 from ..training import Logger
 from ..training.validation import Validation
+from ..utils.masked import masked_map, MaskedArray, spatial_weights
+from ..utils.numerics import phase_difference
 from .references import (
     compute_reference,
     load_reference,
@@ -21,7 +22,7 @@ from .references import (
 
 def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
     """Fit on the orbit once and report error and both coverage fractions."""
-    raw = map_points(model.phase, reference.calibration)
+    raw = phase_field(model, jnp.asarray(reference.calibration)).filled(jnp.nan)
     labels = jnp.asarray(reference.labels)
     tolerance = settings["tolerance"]
     if settings["orientation"] == "search":
@@ -33,22 +34,26 @@ def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
         )
         tie = False
     mass = jnp.sum(jnp.isfinite(raw) & jnp.isfinite(labels))
-    field = compare_phase(
-        model,
-        reference.points,
-        reference.phase,
-        fit,
-        weights=jnp.asarray(settings["weights"]),
-        region=jnp.asarray(settings["region"], dtype=bool),
-        reference_membership=reference.membership,
-        converged=reference.converged,
+    q = jnp.asarray(reference.phase)
+    weights = spatial_weights(q.shape, jnp.asarray(settings["weights"]))
+    region = jnp.broadcast_to(jnp.asarray(settings["region"], bool), q.shape)
+    ref = MaskedArray(q, region).mask_nonfinite()
+    for support in (reference.membership, reference.converged):
+        if support is not None:
+            ref = ref.restrict(jnp.asarray(support))
+    pred = phase_field(model, jnp.asarray(reference.points)).mask_nonfinite()
+    error = masked_map(
+        lambda p, q: phase_difference(fit.to_reference(p), q) ** 2, pred, ref
     )
+    total = jnp.sum(jnp.where(region, weights, 0.0))
+    usable = ref.mass(weights)
+    overlap = error.mass(weights)
     return {
-        "phase/mse": field.mean_squared_error,
-        "phase/coverage": field.prediction_coverage,
-        "phase/reference_coverage": field.reference_coverage,
-        "phase/count": field.score.count,
-        "phase/weight": field.score.weight,
+        "phase/mse": error.mean(weights),
+        "phase/coverage": overlap / jnp.where(usable > 0, usable, jnp.nan),
+        "phase/reference_coverage": usable / jnp.where(total > 0, total, jnp.nan),
+        "phase/count": error.mass(),
+        "phase/weight": overlap,
         "phase/resultant": resultant,
         "phase/loss": 2 * (1 - resultant),
         "phase/ambiguous": tie | ~jnp.isfinite(fit.offset),
@@ -59,10 +64,10 @@ def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
         "phase/calibration_mass": mass,
         "phase/calibration_coverage": mass / labels.size,
         "phase/indeterminate": resultant <= tolerance,
-        "phase/reference_count": field.prediction_support.count,
-        "phase/reference_weight": field.prediction_support.weight,
-        "phase/region_count": field.reference_support.count,
-        "phase/region_weight": field.reference_support.weight,
+        "phase/reference_count": ref.mass(),
+        "phase/reference_weight": usable,
+        "phase/region_count": region.sum(),
+        "phase/region_weight": total,
     }
 
 

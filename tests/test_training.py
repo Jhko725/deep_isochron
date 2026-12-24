@@ -29,7 +29,6 @@ import pytest
 from deep_isochron.analysis.calibration import (
     search_phase_orientation,
 )
-from deep_isochron.analysis.comparison import phase_errors
 from deep_isochron.data import (
     generate,
     OnCycleGaussian,
@@ -68,7 +67,7 @@ from deep_isochron.training.validation import (
     circular_std,
     prediction_sums,
 )
-from deep_isochron.utils.numerics import squared_distance, wrap_phase
+from deep_isochron.utils.numerics import phase_difference, squared_distance, wrap_phase
 
 from tests.helpers import assert_close, exact_autoencoder, TOL
 
@@ -533,11 +532,11 @@ def test_search_with_missing_phase() -> None:
     fit, losses, tie = search_phase_orientation(raw, reference)
     assert fit.orientation == -1 and not tie and losses[1] < losses[0]
     assert abs(fit.offset - 0.7) < 1e-9
-    field = phase_errors(fit.to_reference(raw), reference)
+    error = phase_difference(fit.to_reference(raw), reference)
     assert (
-        field.score.count == 49
-        and field.mean_squared_error < 1e-18
-        and jnp.isnan(field.error[3])
+        jnp.isfinite(error).sum() == 49
+        and jnp.nanmean(error**2) < 1e-18
+        and jnp.isnan(error[3])
     )
 
 

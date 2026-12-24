@@ -88,8 +88,8 @@ will compare the isochron curves themselves.
 
 | group | design document | results |
 |---|---|---|
-| phase | [phase comparison](../design/phase-comparison.md) | `PhaseAlignment`, `PhaseComparison`, `PhaseTransect` |
-| conjugacy | [conjugacy residuals](../design/conjugacy-residuals.md) | `FlowComparison`, `FieldComparison`, `TransportComparison`, `InvariantComparison` |
+| phase | [phase comparison](../design/phase-comparison.md) | `PhaseAlignment`, `MaskedArray`, `PhaseTransect` |
+| conjugacy | [conjugacy residuals](../design/conjugacy-residuals.md) | `FlowPrediction`, `FieldComparison`, `Invariants` |
 | isochron | [isochron comparison](../design/isochron-comparison.md) | directed curve distances by phase, named in the handoff |
 
 The isochron row describes deferred work. The [guide](../guides/evaluation.md)
@@ -97,58 +97,12 @@ shows how to run the first two comparisons.
 
 ### 1. Share the numerical calculation
 
-Each comparison has two functions with separate names. The first is a numerical
-primitive that works on arrays, and the second is a convenience function that works on
-a model. For phase, a researcher who has already computed two phase fields on the same
-grid passes the two arrays to `phase_errors`, even when both came from numerical
-solvers. A researcher who holds a trained model calls `compare_phase` instead. That
-function evaluates the model at the points of the reference, applies the supplied
-alignment and passes the resulting arrays to `phase_errors`.
-
-The array-level function also serves methods that are not models of this package.
-Phases inferred by another method, or read from a file, can be compared with a
-reference without wrapping that method as a model.
-
-The convenience function preserves the shape of its input. A caller who passes a grid
-gets back a grid with the same leading spatial dimensions, while `compare_phase`
-flattens the points internally and uses `lax.map` to process them in batches. A
-trajectory needs different handling, because its time axis describes the evolution of
-one initial state and is not a spatial dimension.
-
-A comparison returns its values at every point, and a summary is derived from them.
-Batching bounds the memory of the intermediate calculation, and the complete output
-is still collected, which is affordable for planar grids. A reduction that streams
-over batches and keeps only running statistics is written for a particular quantity
-when its memory use calls for one. A result retains its reference and its
-predictions, and it does not hold the model. The caller assigns the names under which
-summaries are logged, so a comparison does not know whether it serves validation,
-monitoring or a figure.
-
-This division extends [ADR-0012](../decisions/0012-analysis-layout.md). The origin of a
-quantity determines the subpackage that computes it.
-
-| Module | Responsibility |
-|---|---|
-| `analysis.ode` | Compute reference values from the equations. |
-| `analysis.data` | Estimate quantities from observations. |
-| `analysis.model` | Fit alignments to learned models and inspect learned maps. |
-| `analysis.comparison` | Compare values from any of these sources. |
-
-The four subpackages share operations on evaluation domains and on planar geometry.
-Each exports its public functions at the subpackage level, so that a caller can use
-them without the trainer, Hydra, checkpoint paths or plotting. An ordinary import must
-work on a CPU without AUTO installed.
-
-The dependencies run one way. `analysis` does not import the trainer, so the
-calculation of the prediction error moves into `analysis`, where both the training
-loss and the comparisons use it. The trainer and the experiment layer import
-`analysis`, and plotting draws results that were computed before it is called.
-
-The [container rules](../coding-standards.md) apply throughout. A result that passes
-through a JAX transformation is an `eqx.Module` with dynamic array leaves, and a frozen
-dataclass holds Python and NumPy values on the host. Calculations stay in Float64 JAX
-until the code reads or writes data, calls AUTO, plots or logs. An existing host-side
-algorithm stays where it simplifies a search that depends on the data.
+Use the array primitives directly. The model adapters sample raw fields.
+A caller fits one alignment, intersects masks and computes residuals in the
+chosen coordinates. Observation losses share `utils.numerics.squared_distance`.
+For signed winding use both rotations in the same chart. The unordered
+spectrum loses the sign of the equilibrium frequency. Reversing both
+rotations preserves the increasing-phase coefficient.
 
 ### 2. Require only the quantities each analysis uses
 
@@ -377,3 +331,4 @@ the configuration selects groups of analyses and a custom function covers the re
   as their implementations change.
 - 2026-12-21 (`evaluation`) — implemented phase and conjugacy comparisons,
   monitoring, selection and replay. Curve comparisons remain in round three.
+- 2026-12-24 (`evaluation`) — separate calibration, fields, transport and intrinsic quantities.

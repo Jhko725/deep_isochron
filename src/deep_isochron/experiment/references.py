@@ -10,10 +10,10 @@ import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array
 
-from ..analysis.domains import map_points
 from ..analysis.ode import find_limit_cycle
 from ..analysis.ode.phase import asymptotic_phase
 from ..systems import AbstractODE
+from ..utils.batching import batch_map
 from .instantiate import instantiate
 
 
@@ -95,7 +95,9 @@ def compute_reference(
     membership = (
         None
         if getattr(type(system), "in_basin", None) in (None, AbstractODE.in_basin)
-        else map_points(system.in_basin, points, batch_size)
+        else batch_map(
+            system.in_basin, points, ndim=points.ndim - 1, batch_size=batch_size
+        )
     )
     if numerical:
         cycle = find_limit_cycle(system, jnp.asarray(start), t_settle=settle, m=mesh)
@@ -105,7 +107,9 @@ def compute_reference(
             """Read twice, one period apart."""
             return asymptotic_phase(cycle, x, t_end=t_end, n_samples=samples)
 
-        data = eqx.filter_jit(map_points)(read, points, batch_size)
+        data = eqx.filter_jit(batch_map)(
+            read, points, ndim=points.ndim - 1, batch_size=batch_size
+        )
         phase, distance, discrepancy = data.phase, data.distance, data.discrepancy
         converged = (distance < tolerance) & (discrepancy < tolerance)
         settings = dict(
@@ -119,7 +123,9 @@ def compute_reference(
         )
     else:
         orbit = jax.vmap(system.limit_cycle)(labels)
-        phase = map_points(system.phase, points, batch_size)
+        phase = batch_map(
+            system.phase, points, ndim=points.ndim - 1, batch_size=batch_size
+        )
         converged = None
         distance = discrepancy = jnp.full_like(phase, jnp.nan)
         settings = {}

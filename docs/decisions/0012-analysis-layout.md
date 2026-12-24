@@ -45,10 +45,10 @@ items O1–O6, M, D2–D3.
 
 ### 1. Numerical analysis and model comparisons
 
-`analysis.domains` maps over independent points and retains weighted sums,
-counts and masses. `analysis.model` owns phase calibration and deformation.
-`analysis.comparison` exposes prediction, phase, amplitude and dynamics results
-as array pytrees. Neither plotting nor training defines the reference convention.
+`utils.batching` maps arrays and `utils.masked` carries explicit support.
+`analysis.model` samples models. Use `analysis.calibration` for paired fits,
+`analysis.transect` for crossings, `analysis.conjugacy` for flows and fields,
+and `analysis.invariants` for rates and equilibria.
 See [ADR-0021](0021-scientific-evaluation.md).
 
 `deep_isochron.analysis.data` works from trajectories (arrays and a time grid; nothing
@@ -169,3 +169,4 @@ Alternatives rejected for a single decision are listed under that decision.
   bundles; `scripts/checks/check_containers.py` enforces it
   ([coding-standards.md](../coding-standards.md) § Containers).
 - 2026-12-21 (`evaluation`) — amended for the contracts in [ADR-0021](0021-scientific-evaluation.md).
+- 2026-12-24 (`evaluation`) — separate calibration, fields, transport and intrinsic quantities.

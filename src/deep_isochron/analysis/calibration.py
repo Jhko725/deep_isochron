@@ -29,7 +29,7 @@ def _paired(p: Array, q: Array, weights: Array | None) -> tuple[Array, Array, Ar
         raise ValueError("Expected paired readings")
     w = spatial_weights(p.shape, weights)
     valid = jnp.isfinite(p) & jnp.isfinite(q)
-    return tuple(jnp.where(valid, x, 0.0) for x in (p, q, w))
+    return jnp.where(valid, p, 0.0), jnp.where(valid, q, 0.0), jnp.where(valid, w, 0.0)
 
 
 def fit_phase_alignment(

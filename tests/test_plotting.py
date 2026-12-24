@@ -601,16 +601,19 @@ def test_supplied_phase_calibration(field, foliation, model):
     from deep_isochron.analysis.calibration import (
         fit_phase_alignment,
     )
-    from deep_isochron.analysis.comparison import compare_phase
+    from deep_isochron.analysis.model import phase_field
+    from deep_isochron.utils.numerics import phase_difference
 
     xs, ys, phase = field
     grid = jnp.stack(jnp.meshgrid(xs, ys), axis=-1)
     labels = jnp.arange(4.0) / 4
     fit, _ = fit_phase_alignment(labels + 0.125, labels)
-    score = compare_phase(model, grid, jnp.asarray(phase), fit)
+    error = phase_difference(
+        fit.to_reference(phase_field(model, grid).filled(jnp.nan)), jnp.asarray(phase)
+    )
     fig, result = plot_phase_comparison(
         xs, ys, phase, foliation.cycle, model, foliation.isochrons, alignment=fit
     )
     plt.close(fig)
     np.testing.assert_allclose(result.isochron_gaps, 0.125)
-    np.testing.assert_allclose(score.mean_squared_error, 0.125**2)
+    np.testing.assert_allclose(jnp.nanmean(error**2), 0.125**2)

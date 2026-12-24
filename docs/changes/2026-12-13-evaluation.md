@@ -299,6 +299,8 @@ Paths are relative to `tests/`.
 
 - 5. Separate signed lag prediction from field and transport residuals (after `c50cd2e`). The comparison suite passed all 15 tests. Keep the unit-circle JVP pending evidence for both seam conventions. Next verify invariant orientation.
 
+- 6. Separate intrinsic invariants and require signed rotation data (after `1850254`). Review found no remaining Python callers of retired modules. All 27 targeted checks passed. Fixed tuple typing and unsupported latent dynamics, then ty passed. Next archive independent references.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -435,3 +437,9 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/analysis/comparison/conjugacy.py` — Separate signed lag prediction from field and transport residuals | | |
 | `src/deep_isochron/analysis/conjugacy.py` — Separate signed lag prediction from field and transport residuals | | |
 | `src/deep_isochron/systems/normal_forms/integration.py` — Separate signed lag prediction from field and transport residuals | | |
+| `docs/decisions/0012-analysis-layout.md` — Separate intrinsic invariants and require signed rotation data | | |
+| `docs/decisions/0021-scientific-evaluation.md` — Separate intrinsic invariants and require signed rotation data | | |
+| `src/deep_isochron/analysis/domains.py` — Separate intrinsic invariants and require signed rotation data | | |
+| `src/deep_isochron/analysis/invariants.py` — Separate intrinsic invariants and require signed rotation data | | |
+| `src/deep_isochron/experiment/references.py` — Separate intrinsic invariants and require signed rotation data | | |
+| `tests/test_analysis_ode.py` — Separate intrinsic invariants and require signed rotation data | | |

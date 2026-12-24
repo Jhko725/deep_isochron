@@ -310,3 +310,4 @@ the rows, and the branch that takes it.
 | 2026-12-24 | `evaluation` | Separate circular alignment and signed amplitude fits. |
 | 2026-12-24 | `evaluation` | Align model phases and interpolate isolated crossings in physical distance. |
 | 2026-12-24 | `evaluation` | Separate signed lag prediction from field and transport residuals. |
+| 2026-12-24 | `evaluation` | Separate intrinsic invariants and require signed rotation data. |

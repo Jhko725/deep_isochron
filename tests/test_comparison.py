@@ -8,24 +8,20 @@ from deep_isochron.analysis.calibration import (
     fit_phase_alignment,
     search_phase_orientation,
 )
-from deep_isochron.analysis.comparison import (
-    compare_phase,
-    phase_errors,
-)
 from deep_isochron.analysis.conjugacy import (
     compare_fields,
     FieldComparison,
     phase_velocity,
     predict_flow,
 )
-from deep_isochron.analysis.domains import map_points, reduce_region
 from deep_isochron.analysis.model import phase_field
 from deep_isochron.analysis.transect import phase_crossings, PhaseTransect
 from deep_isochron.model import ConjugateLatentDynamics
 from deep_isochron.model.invertible import BiLipschitzLinear
 from deep_isochron.systems import HopfNormalForm
+from deep_isochron.utils.batching import batch_map
 from deep_isochron.utils.masked import MaskedArray, unwrap
-from deep_isochron.utils.numerics import squared_distance
+from deep_isochron.utils.numerics import phase_difference, squared_distance
 
 
 def test_prediction_targets() -> None:
@@ -45,14 +41,18 @@ def test_prediction_targets() -> None:
 def test_domain_reduction() -> None:
     """Unequal batches preserve the measure, even with missing values."""
     x = jnp.arange(12.0).reshape(2, 3, 2)
-    y = map_points(lambda p: p[0], x, 4)
+    y = batch_map(lambda p: p[0], x, ndim=2, batch_size=4)
     np.testing.assert_array_equal(y, x[..., 0])
     y = y.at[0, 0].set(jnp.nan)
-    score = reduce_region(y[0], True) + reduce_region(y[1], True)
-    assert score.mean == 6 and score.count == 5
+    score = MaskedArray(y, jnp.ones_like(y, bool)).mask_nonfinite()
+    assert score.mean() == 6 and score.mass() == 5
     for mask, n in [(False, 0), (True, 5)]:
-        empty = reduce_region(y, mask, jnp.zeros_like(y))
-        assert empty.count == n and empty.weight == 0 and jnp.isnan(empty.mean)
+        empty = score.restrict(jnp.full(y.shape, mask))
+        assert (
+            empty.mass() == n
+            and empty.mass(jnp.zeros_like(y)) == 0
+            and jnp.isnan(empty.mean(jnp.zeros_like(y)))
+        )
 
 
 def test_orientation_and_coverage() -> None:
@@ -61,10 +61,7 @@ def test_orientation_and_coverage() -> None:
     fit, _, _ = search_phase_orientation(0.2 - p, p)
     np.testing.assert_allclose(fit.to_model(jnp.asarray(0.9)), 0.3)
     np.testing.assert_allclose(fit.to_reference(jnp.asarray(0.3)), 0.9)
-    score = phase_errors(jnp.array([0.0, jnp.nan, 1.0]), jnp.array([0.0, 0.0, jnp.nan]))
-    assert score.prediction_coverage == 0.5 and score.reference_coverage == 2 / 3
-    assert score.mean_squared_error == 0
-    assert phase_errors(jnp.array([0.0]), jnp.array([0.5])).error[0] == 0.5
+    assert phase_difference(jnp.asarray(0.0), jnp.asarray(0.5)) == 0.5
 
 
 def test_offset_identifiability() -> None:
@@ -97,8 +94,9 @@ def test_transect_and_batches() -> None:
     np.testing.assert_allclose(fit.offset, 0.2)
     x = p.reshape(4, 8, 1)
     for size in (None, 7):
-        score = compare_phase(LinearPhase(), x, 2.5 * x[..., 0], fit, batch_size=size)
-        np.testing.assert_allclose(score.mean_squared_error, 0.04)
+        raw = phase_field(LinearPhase(), x, batch_size=size)
+        error = phase_difference(fit.to_reference(raw.values), 2.5 * x[..., 0])
+        np.testing.assert_allclose(jnp.mean(error**2), 0.04)
     u = jnp.linspace(0.0, 1.0, 21)
     points = u[:, None]
     raw = phase_field(LinearPhase(), points)
@@ -228,8 +226,8 @@ def test_perturbed_cycle_calibration() -> None:
     average, _ = fit_phase_alignment(raw, p)
     crossing, _ = fit_phase_alignment(raw[:1], p[:1])
     for fit, expected in [(average, 0.5), (crossing, 1.5)]:
-        score = phase_errors(fit.to_reference(raw), p)
-        np.testing.assert_allclose(score.mean_squared_error, expected * epsilon**2)
+        score = phase_difference(fit.to_reference(raw), p)
+        np.testing.assert_allclose(jnp.mean(score**2), expected * epsilon**2)
     duplicated, _ = fit_phase_alignment(jnp.append(raw, raw[0]), jnp.append(p, p[0]))
     assert average.offset < duplicated.offset < crossing.offset
 
@@ -307,8 +305,18 @@ def test_phase_only_capabilities():
     labels = points[:, 0]
     model = PhaseOnly()
     fit, _ = fit_phase_alignment(labels, labels)
-    result = compare_phase(model, points, labels, fit)
-    assert result.predicted_membership is None
-    assert result.mean_squared_error == 0
+    result = phase_field(model, points)
+    assert result.valid.all()
+    np.testing.assert_array_equal(fit.to_reference(result.values), labels)
     with pytest.raises(TypeError, match="PhaseOnly.*latent conjugacy.*bijection"):
         predict_flow(model, points[0], jnp.array([0.1, 0.2]), route="latent")
+
+
+def test_signed_rotations() -> None:
+    """Equal unordered spectra allow two distinct shifts in either chart."""
+    from deep_isochron.analysis.invariants import winding
+
+    for sign in (1.0, -1.0):
+        assert winding(1.0, 2 * sign, 3 * sign) == 1
+        assert winding(1.0, -2 * sign, 3 * sign) == 5
+    assert jnp.isnan(winding(1.0, jnp.nan, 3.0))
