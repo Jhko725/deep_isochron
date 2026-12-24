@@ -289,27 +289,150 @@ Paths are relative to `tests/`.
 
 ### Round 4 progress
 
-- 1. Map arrays over shared domains and carry explicit support (after `104f14d`). Four primitive tests passed. Migrate observation scores next.
+- 1. Map arrays over shared domains and carry explicit support (`7f9c497`). Four primitive tests passed. Migrate observation scores next.
 
-- 2. Score prediction horizons separately from reconstruction (after `7f9c497`). Four targeted loss and gradient checks passed. Next fit paired phases.
+- 2. Score prediction horizons separately from reconstruction (`84e9422`). Four targeted loss and gradient checks passed. Next fit paired phases.
 
-- 3. Separate circular alignment and signed amplitude fits (after `84e9422`). Six targeted tests passed. Replace the remaining spatial comparison callers next.
+- 3. Separate circular alignment and signed amplitude fits (`e3cf21c`). Six targeted tests passed. Replace the remaining spatial comparison callers next.
 
-- 4. Align model phases and interpolate isolated crossings in physical distance (after `e3cf21c`). Four plotting, section and transect tests passed. A batched section test passed after replacing an invalid test fixture with the real Hopf cycle. Next separate flow prediction.
+- 4. Align model phases and interpolate isolated crossings in physical distance (`c50cd2e`). Four plotting, section and transect tests passed. A batched section test passed after replacing an invalid test fixture with the real Hopf cycle. Next separate flow prediction.
 
-- 5. Separate signed lag prediction from field and transport residuals (after `c50cd2e`). The comparison suite passed all 15 tests. Keep the unit-circle JVP pending evidence for both seam conventions. Next verify invariant orientation.
+- 5. Separate signed lag prediction from field and transport residuals (`1850254`). The comparison suite passed all 15 tests. Keep the unit-circle JVP pending evidence for both seam conventions. Next verify invariant orientation.
 
-- 6. Separate intrinsic invariants and require signed rotation data (after `1850254`). Review found no remaining Python callers of retired modules. All 27 targeted checks passed. Fixed tuple typing and unsupported latent dynamics, then ty passed. Next archive independent references.
+- 6. Separate intrinsic invariants and require signed rotation data (`bd5031a`). Review found no remaining Python callers of retired modules. All 27 targeted checks passed. Fixed tuple typing and unsupported latent dynamics, then ty passed. Next archive independent references.
 
-- 7. Build and verify independent version 3 phase archives (after `bd5031a`). Both generation commands ran and seven targeted tests passed, including moved and damaged archives. Version 2 files retain their original reader at 104f14d. Next bind numerical monitor inputs.
+- 7. Build and verify independent version 3 phase archives (`93ca5a1`). Both generation commands ran and seven targeted tests passed, including moved and damaged archives. Version 2 files retain their original reader at 104f14d. Next bind numerical monitor inputs.
 
-- 8. Coordinate observation losses and independent numerical monitors (after `93ca5a1`). Seven tests including B12 passed. After correcting a host grid fixture, three targeted checks passed including the earlier failure. Protocols are runtime checkable. Next migrate events.
+- 8. Coordinate observation losses and independent numerical monitors (`d3acd9f`). Seven tests including B12 passed. After correcting a host grid fixture, three targeted checks passed including the earlier failure. Protocols are runtime checkable. Next migrate events.
 
-- 9. Forward explicit validation events and migrate diagnostic keys (after `d3acd9f`). At the second review 13 targeted tests, ty and diff checks passed. Checked final flush, duplicate keys, empty buckets and resumed event history. Next check compiled failures and retention.
+- 9. Forward explicit validation events and migrate diagnostic keys (`97c5deb`). At the second review 13 targeted tests, ty and diff checks passed. Checked final flush, duplicate keys, empty buckets and resumed event history. Next check compiled failures and retention.
 
-- 10. Guard compiled updates and retain earliest best and periodic checkpoints (after `97c5deb`). 56 dev tests passed, including eight injected failures with reopen. The guard uses the returned step because typed keys reject numeric sentinels. Orbax callbacks supply CheckpointInfo, so use the common read-only record protocol. Next check integration and replay.
+- 10. Guard compiled updates and retain earliest best and periodic checkpoints (`f4e882e`). 56 dev tests passed, including eight injected failures with reopen. The guard uses the returned step because typed keys reject numeric sentinels. Orbax callbacks supply CheckpointInfo, so use the common read-only record protocol. Next check integration and replay.
 
-- 11. Integrate replay and preserve phase derivatives at rounding seams (after `f4e882e`). The new seam oracle found a zero derivative near a negative sub-ulp turn. Shifting a rounded one down by one preserves the lift derivative. Direct and unit-circle derivatives now agree for both model types. Next run complete profiles and replay.
+- 11. Integrate replay and preserve phase derivatives at rounding seams (`8c2399e`). The new seam oracle found a zero derivative near a negative sub-ulp turn. Shifting a rounded one down by one preserves the lift derivative. Direct and unit-circle derivatives now agree for both model types. Next run complete profiles and replay.
+
+- 12. Record full evaluation checks and prepare Round 4 for review (after `8c2399e`). All CPU profiles, AUTO, smoke and replay passed with the known expected failure in both main profiles. Next Joon reviews the local branch.
+
+### Round 4 verification
+
+The branch started at `104f14d`. Units 1–11 above identify their commits.
+The final documentation commit records the runs on `8c2399e`. The executable
+tree, configs and tests are identical. The six targeted baseline modules
+passed 79 tests before implementation. Counts below are separate runs and
+overlap. No thresholds changed for verification.
+
+Linux CPU, Python 3.13.5, JAX 0.11.1, Equinox 0.13.8, Orbax Checkpoint
+0.12.4, Optax 0.2.8 and NumPy 2.5.3. The runs used the frozen environment,
+float64, a local JAX compilation cache, one OpenBLAS thread and three
+pytest workers for the main profiles. Slow and AUTO runs used two workers,
+GNU Fortran 14.2 and AUTO at `44cc1c42a888179bdbd608a40613caee9cbc4675`.
+The environment emitted a uv lock warning on startup. No install or
+dependency change was needed during the runs.
+
+| Command | Result |
+|---|---|
+| `just check` | Passed after fixing three stale design links. Includes all hooks and ty. |
+| `just test default` | 649 passed, one expected failure, five warnings. |
+| `just test ci` | 649 passed, one expected failure, five warnings. |
+| `just test-slow ci` | 17 passed, two warnings. |
+| `just test-auto full` | 13 passed, four warnings. |
+| `just smoke` | Generated data, trained and reopened step 20. |
+
+An environment restart interrupted earlier attempts at 66% in the default
+profile and 16 of 17 cases in the slow suite. Neither attempt contributes
+to the table. The conditioning comparison was also restarted from scratch.
+
+No tests skipped. Warnings concern a deprecated type hint and AUTO's NumPy
+shape assignment. The strict expected failure in `tests/test_analytic.py` pins the existing
+second derivative underflow of sinh conjugation at `1e-158`.
+
+#### Reference and resume evidence
+
+Ran `python scripts/generate_reference.py directory=../refs` and repeated
+with `reference=numerical reference.grid.size=3 reference.samples=16
+reference.read_samples=64 reference.t_end=20.0` in separate Hydra output
+directories. The analytic grid had 64 finite readings. On the numerical
+grid all nine raw readings were finite and eight passed convergence.
+
+Ran the four commands in the [evaluation guide](../guides/evaluation.md)
+with fresh directories `../bautin-one` and `../fhn-one`. For each system
+the phase, latent and physics monitors together left all training state
+arrays, both selection scores at steps 2, 4 and 6, and both winners
+(step 6) exactly unchanged. Conditioning stayed off in those examples. A separate Bautin run
+enabled it with an 8 × 8 grid and per-layer reporting. All 75 state
+arrays, both score histories and both winners matched the control, with
+eight per-layer diagnostic values logged. Fresh processes
+recomputed shortest-arc MSE and both coverages by direct weighted sums
+with absolute tolerance `1e-12` and zero relative tolerance.
+
+| System | Original 6 × 6 MSE (turns²) | Local 8 × 8 MSE (turns²) | Reference and prediction coverage |
+|---|---:|---:|---|
+| Bautin | 0.082538926949 | 0.082430582301 | 1 and 1 on both grids |
+| FitzHugh–Nagumo | 0.010565835453 | 0.039702639656 | 1 and 1 on both grids |
+
+The local grids reuse the same calibration orbit and fit but change the
+physical region. The difference cannot isolate discretization error.
+For FitzHugh–Nagumo both solves gave period 11.2278867621. Maximum distance
+was below 1.3e-9 and maximum phase discrepancy below 7.1e-10 turns.
+
+In separate copies of the monitored Bautin run, added 0.125 turns to the
+archived phase without changing its checksum, or supplied a negative
+weight. Both resumes failed and file names and SHA-256 hashes matched
+the pre-attempt snapshot in each copy. A third copy with a missing source
+path, the original digest filename and weight 2 continued from step 6
+to 8 with the same identity and four events.
+
+#### Update cost and failure containment
+
+Compared `104f14d` and `f4e882e` with no competing test runs. Used
+`Trainer.train`, default optimizer, two conjugacy blocks or the default
+autoencoder, model and state seeds 0 and 1 and `DelayedLogger(ListLogger())`.
+Each batch repeated 32 unit-circle windows with 20 equally spaced times
+in [0, 1] and initial angles equally spaced in [0, 6]. Warmed five updates,
+then measured five runs of 60 updates from the same state and blocked
+on the returned state at each timing boundary.
+
+| CPU median ms/update | Baseline | Compiled guard | Final loss on both |
+|---|---:|---:|---:|
+| Conjugacy | 19.36 | 19.38 | 0.36867715 |
+| Autoencoder | 9.93 | 8.58 | 0.00587138 |
+
+An earlier concurrent run varied from 21.34 to 24.80 and 10.74 to 14.80
+respectively. The isolated sample supports no precise speedup claim.
+The subsequent change to the derivative of wrapped turns is outside
+the guard comparison. No accelerator was available. To check asynchronous
+device behavior, repeat the timing procedure and run
+`just test ci tests/test_training.py` on an accelerator with x64 enabled.
+Eight CPU failure injections cover nonfinite loss and nonfinite parameter
+updates at ordinary, validation, periodic and final steps. Each recovered
+the last good checkpoint.
+
+#### Migration and choices for review
+
+- Replace `map_points` with `batch_map`. The former `analysis.comparison`
+  and `analysis.domains` modules are retired. Import the individual
+  calibration, model, conjugacy, invariant and transect functions directly.
+  Pass physical points to `phase_at_points` in place of `phase_grid`.
+  Plotters accept reusable alignments and return `PhasePlotDiagnostics`.
+- Prediction scoring drops the supplied initial state. Reconstruction keeps
+  it. Replace `PredictionErrors`, `prediction_errors`, `trajectory_mse`
+  and `final_mse` calls with explicit horizon slices and `squared_distance`.
+  The metric key `val/final_mse` remains. Historical mean scores include
+  the supplied input and need separate interpretation.
+- Use `model/period`, `model/floquet_exponent`, `bijection/*` and separate
+  reference and prediction coverages. Normal-form keys stay under `nf/`.
+  Routine observation phase spread and amplitude scale are retired.
+  Existing events stay intact. Read the settings on each validation event.
+  The retention reader accepts legacy `_snapshot` and keeps criterion pairs
+  in metric, direction order.
+- **[unconfirmed]** Keep the original reader at `104f14d` for legacy NPZs.
+  Version 3 requires a digest filename and verified payload. There is no
+  in-place conversion or automatic cache search. This avoids inferring
+  missing evidence. Unknown basin membership supplies no mask or proof.
+- Winding requires signed rotation data. A spectrum alone cannot distinguish
+  coefficients 1 and 5 in the agreed Bautin example. Spatial amplitude,
+  curve distances, additional selection criteria and manuscript replication
+  remain outside this review.
 
 ## Open issues
 
@@ -492,3 +615,6 @@ replication remain future work. Joon reviews the implementation and merges.
 | `configs/phase_field/fhn-easy.yaml` — Integrate replay and preserve phase derivatives at rounding seams | | |
 | `configs/phase_field/fhn.yaml` — Integrate replay and preserve phase derivatives at rounding seams | | |
 | `docs/guides/experiments.md` — Integrate replay and preserve phase derivatives at rounding seams | | |
+| `docs/design/conjugacy-residuals.md` — Correct the transport API and signed winding convention | | |
+| `docs/design/observation-measures.md` — Point observation scoring to the migrated loss functions | | |
+| `docs/design/phase-comparison.md` — Document paired calibration and spatial callers | | |

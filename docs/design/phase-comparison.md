@@ -2,7 +2,7 @@
 type: design
 kind: derivation
 status: agreed
-updated: 2026-12-21
+updated: 2026-12-24
 sources:
   - "Evaluation design interview, Q2–Q4, Q6, Q13, Q26 and Q31"
   - "Joon's decisions of 2026-12-15 and 2026-12-21"
@@ -34,8 +34,8 @@ The claims below are our own derivations unless a label says otherwise. **[cited
 names a source, **[code]** marks a statement read in the tree on the date above, and
 **[decided]** marks a decision of Joon's with its date.
 
-Companion files: `analysis/model.py` for the alignment, `analysis/comparison/phase.py`
-(new) and `tests/test_phase_comparison.py` (new). Related: [conjugacy
+See `analysis/model.py`, `analysis/calibration.py`, `analysis/transect.py`
+and `tests/test_comparison.py`. Related: [conjugacy
 residuals](conjugacy-residuals.md) for the transport of the aligned phase, [isochron
 comparison](isochron-comparison.md) for distances between curves, and the [phase
 field](phase-field.md) for the reference.
@@ -351,26 +351,22 @@ depends, so the gradient is compared separately where it matters.
 
 ## 6. Public API
 
-Each calculation
-has an array-level primitive and a convenience function that takes a model, as the
-[ADR-0021](../decisions/0021-scientific-evaluation.md) requires. Each result is an
-`eqx.Module` that keeps the unreduced arrays and derives its scores as properties.
+The [calibration module](../../src/deep_isochron/analysis/calibration.py)
+fits paired raw and reference turns with `fit_phase_alignment`. Use
+`search_phase_orientation` when the relative orientation is unknown. It
+reports both losses and the tie flag. Construct a known `PhaseAlignment`
+directly. The model's own phase direction orders the section samples.
 
-The [calibration functions](../../src/deep_isochron/analysis/model.py)
-accept paired phases or a model and cycle. The [phase comparisons](../../src/deep_isochron/analysis/comparison/phase.py)
-accept optional physical points, region, weights, convergence and basin masks.
-An absent membership array means the basin is unknown. A failed alignment
-leaves raw values available. `PhaseComparison.score` keeps the sum, count
-and weight. `phase_transect` samples both endpoints and restarts the lift
-after each invalid interval. See the [guide](../guides/evaluation.md).
+Use [phase_field](../../src/deep_isochron/analysis/model.py) to read raw
+turns. The validity mask applies known restrictions. An unknown basin adds
+no evidence. Mask nonfinite readings explicitly before computing the
+shortest arc with `masked_map`. A failed alignment leaves the raw readings
+and overlap available. See the [guide](../guides/evaluation.md).
 
-`fit_phase_alignment` and `phase_errors` are the primitives and take arrays, so two
-phase fields from numerical solvers can be compared without a model. The value
-`orientation="search"` requests the search over both orientations (§2.3), and any
-other value than $+1$ or $-1$ raises an error. A supplied `offset` skips the fit
-(§2.6). `transect_crossings` runs on the host and returns the crossing positions
-beside the transect, because their number varies with the phase and a result keeps a
-fixed shape.
+Construct `PhaseTransect` from physical arc length, points and one masked
+field. The lift restarts after each gap. `phase_crossings` returns a
+fixed-length field of arc lengths. Isolated exact hits count once, even at
+the endpoints or a sampled tangency. A plateau contributes no hit.
 
 ## 7. Independent checks
 

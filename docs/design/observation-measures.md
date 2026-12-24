@@ -2,7 +2,7 @@
 type: design
 kind: derivation
 status: draft for review
-updated: 2026-12-21
+updated: 2026-12-24
 sources:
   - "Evaluation design interview, Q14–Q19 and Q24–Q29"
   - "Joon's decisions of 2026-12-15"
@@ -90,11 +90,11 @@ the flow contribute to the loss (§7).
 
 The sum starts at $k=1$, because the model receives the state at $k=0$ as its input.
 Prediction losses exclude that state. Reconstruction still includes it.
-**[decided 2026-12-15, interview Q19a]** The [window comparison](../../src/deep_isochron/analysis/comparison/prediction.py)
-slices the input before reduction. **[code]** For errors of 0, 1 and 4, including the input gives $5/3$,
+**[decided 2026-12-15, interview Q19a]** The [training losses](../../src/deep_isochron/training/losses.py)
+and [validation](../../src/deep_isochron/training/validation.py) slice the
+supplied input before reducing prediction errors. **[code]** For errors of 0, 1 and 4, including the input gives $5/3$,
 while the mean of the two prediction errors is $5/2$. A comparison with a historical
-run records which denominator each number used. The reconstruction error at $k=0$ is
-reported as a quantity of its own, which matters for an autoencoder.
+run records which denominator each number used. The autoencoder reconstruction mean includes $k=0$.
 
 ## 3. Trajectories: initial conditions and observation times
 

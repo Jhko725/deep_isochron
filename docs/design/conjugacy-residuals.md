@@ -2,7 +2,7 @@
 type: design
 kind: derivation
 status: agreed
-updated: 2026-12-21
+updated: 2026-12-24
 sources:
   - "Evaluation design interview, Q20–Q24, Q27–Q28 and Q32"
   - "Joon's decisions of 2026-12-15 and 2026-12-21"
@@ -46,8 +46,8 @@ names a source, **[code]** marks a statement read in the tree on the date above,
 these residuals are planned in the [equilibrium
 ablation](../experiments/2026-12-15-equilibrium-ablation.md) report.
 
-Companion files: `analysis/comparison/conjugacy.py` (new) and
-`tests/test_conjugacy_residuals.py` (new). Related: [phase
+See `analysis/conjugacy.py`, `analysis/invariants.py` and
+`tests/test_comparison.py`. Related: [phase
 comparison](phase-comparison.md) for the alignment of the learned phase, and
 [normal forms](normal-forms.md) for the latent system.
 
@@ -393,19 +393,20 @@ conjugacy, and the global geometry can still differ when they agree.
 
 ### 5.2 The winding of the isochrons
 
-The spectrum sets how the isochrons wind into the equilibrium. In the linear model
-of an unstable focus, with radial growth rate $\alpha$ and angular rate $\beta$, a
-phase that advances at the angular rate $\omega=2\pi/T$ of the cycle is, in radians
-and up to a constant,
+Use the signed angular rates in one oriented coordinate system. An unordered
+spectrum and a positive period determine only their magnitudes. For radial
+growth $a>0$ and signed focus and cycle rates $\omega_0$ and $\omega_1$,
+the linear focus has increasing phase in radians, up to a constant,
 
 $$
-\theta+\frac{\omega-\beta}{\alpha}\log r .
+\operatorname{sign}(\omega_1)
+\left(\theta+\frac{\omega_1-\omega_0}{a}\log r\right).
 $$
 
-Its level sets are logarithmic spirals, and the coefficient
-$(\omega-\beta)/\alpha$ is the angle through which an isochron turns per unit of
-$\log r$. A model with the right equilibrium and the wrong spectrum winds its
-isochrons at the wrong rate.
+The log-radius coefficient measures radians per unit of natural log radius.
+For $a=1$ and $\omega_1=3$, choosing $\omega_0=2$ or $-2$ gives 1 or 5
+despite identical spectra. Reversing the chart reverses both rates and
+preserves the coefficient. Without relative orientation it is undefined.
 
 ### 5.3 The Bautin parameters
 
@@ -426,12 +427,9 @@ for $-1<b<0$.
 
 The [phase shift](../../src/deep_isochron/systems/normal_forms/bautin.py#L115) of
 the normal form is $c_{\rm w}\ln r$ near the origin, with the **winding coefficient**
-$c_{\rm w}=(\omega_1-\omega_0)/a$. **[code]** It is the latent counterpart of the
-coefficient of §5.2, and it is zero whenever $\omega_0=\omega_1$. A latent normal
-form with the wrong $c_{\rm w}$ has isochrons of the wrong shape before the map
-deforms them. The coefficient is a function of three logged parameters, so it is not
-logged during training. It appears in the offline equilibrium comparison beside its
-target. **[decided 2026-12-15]**
+$c_{\rm w}=(\omega_1-\omega_0)/a$. **[code]** This is the raw polar coefficient.
+Multiply it by $\operatorname{sign}(\omega_1)$ for increasing phase.
+The comparison uses the signed rates offline.
 
 The Floquet exponent alone does not determine the parameters. Every pair $(a,b)$ on
 the curve $b=-\kappa/(2a)-1$ has the same Floquet exponent and a different
@@ -529,29 +527,22 @@ at all times. An approximate fit on finite data carries no such guarantee.
 
 ## 7. Public API
 
-Each comparison has
-an array-level primitive and a convenience function that takes a model, as the
-[ADR-0021](../decisions/0021-scientific-evaluation.md) requires. Each result is an
-`eqx.Module` that keeps the unreduced arrays and derives its residuals as
-properties.
+The [conjugacy module](../../src/deep_isochron/analysis/conjugacy.py)
+separates `predict_flow` from scoring. Each lag starts at zero. Retain solver
+status and inspect finiteness separately. The physical error subtracts the
+observation from the prediction. The latent residual subtracts the latent
+prediction from the mapped observation. Exclude zero explicitly when
+reducing over prediction lags.
 
-Construct [the four results](../../src/deep_isochron/analysis/comparison/conjugacy.py)
-directly from arrays, or use `compare_flow`, `compare_fields`, `compare_transport`
-and `compare_invariants`. The first three accept `batch_size`. An omitted quantity
-is `None` for the entire batch. Failures within computed quantities use masks
-and undefined values. `compare_flow` accepts `latent=False` for physical
-prediction alone. The direct model route has no latent conjugacy operands.
-`compare_transport` accepts independent `phase` and `amplitude` switches.
-See the [guide](../guides/evaluation.md) for time handling and numerical routes.
+Use `compare_fields` for the four velocities. Apply `phase_velocity` and
+the amplitude JVP independently along the reference velocity. A shift by
+one turn preserves the derivative when a small negative turn rounds to one.
+The analytical rate checks cover this case in both models.
 
-The primitives underneath take the arrays directly, so an analytic change of
-coordinates can be tested without a model. `compare_flow` takes the reference
-states as an argument, so the same function serves observed trajectories and a flow
-computed from the equations (§2.2). `compare_invariants` takes the reference
-`LimitCycle`, from which it computes the period and the Floquet exponent (§5.5). A
-comparison that needs a capability the model
-lacks, such as an inverse map for `compare_fields`, raises an error that names the
-model and the capability.
+The [invariant functions](../../src/deep_isochron/analysis/invariants.py)
+use the selected reference equilibrium and the cycle's own ODE. The learned
+spectrum comes from the latent field. Cross-evaluate at the other system's
+equilibrium only where needed. See the [guide](../guides/evaluation.md).
 
 ## 8. Independent checks
 
