@@ -23,7 +23,11 @@ from .coupling import CouplingFlow
 
 
 class ShiftParams(NamedTuple):
-    """The constrained parameters of `Shift`: the translation `loc`."""
+    """The constrained parameters of `Shift`: the translation `loc`.
+
+    Tuple contract — Shift.constrain calls the tuple constructor with (loc) in this
+    order.
+    """
 
     loc: Float[Array, ""]
 
@@ -60,7 +64,11 @@ class Shift(AbstractScalarBijection[ShiftParams]):
 
 class AffineParams(NamedTuple):
     """The constrained parameters of `Affine`: the translation `loc` and the
-    positive `scale`."""
+    positive `scale`.
+
+    Tuple contract — Affine.constrain calls the tuple constructor with (loc, scale) in
+    this order.
+    """
 
     loc: Float[Array, ""]
     scale: Float[Array, ""]

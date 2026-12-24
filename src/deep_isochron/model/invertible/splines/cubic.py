@@ -75,6 +75,10 @@ class BSplineParams(NamedTuple):
         the interior ``num_bins`` sum to the range width.
     - `coeff_incrs`: The ``num_bins - 2`` positive increments between the non-pinned
         coefficients.
+
+
+    Tuple contract — CubicBSpline.constrain calls the tuple constructor with
+    (knot_widths, coeff_incrs) in this order.
     """
 
     knot_widths: Float[Array, " M"]

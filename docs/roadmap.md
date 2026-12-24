@@ -314,3 +314,4 @@ the rows, and the branch that takes it.
 | 2026-12-24 | `evaluation` | Build and verify independent version 3 phase archives. |
 | 2026-12-24 | `evaluation` | Coordinate observation losses and independent numerical monitors. |
 | 2026-12-24 | `evaluation` | Forward explicit validation events and migrate diagnostic keys. |
+| 2026-12-24 | `evaluation` | Guard compiled updates and retain earliest best and periodic checkpoints. |

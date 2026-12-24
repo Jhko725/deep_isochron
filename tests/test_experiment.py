@@ -341,7 +341,7 @@ def test_build_logger_takes_an_existing_wandb_run(data_dir, tmp_path):
 
 
 def test_resume_preserves_monitor_events_and_updates(data_dir, tmp_path):
-    """Changing grid and snapshot cadence keeps earlier replay inputs and updates."""
+    """Changing the grid and save interval preserves earlier inputs and updates."""
     import json
 
     import equinox as eqx

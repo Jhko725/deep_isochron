@@ -29,7 +29,11 @@ from .constraints import Interval
 
 class LinearParams(NamedTuple):
     """The constrained parameters of `BiLipschitzLinear`: the rotations `U` and `V`
-    and the singular values `s`."""
+    and the singular values `s`.
+
+    Tuple contract — BiLipschitzLinear.constrain calls the tuple constructor with (U,
+    V, s) in this order.
+    """
 
     U: Float[Array, "dim dim"]
     V: Float[Array, "dim dim"]

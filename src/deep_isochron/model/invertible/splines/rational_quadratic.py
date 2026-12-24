@@ -23,6 +23,10 @@ class RQSplineParams(NamedTuple):
     - `x_widths`, `y_widths`: The bin widths on each axis, shape ``(K,)``.
     - `derivs`: The interior knot derivatives, shape ``(K - 1,)``; the boundary
         derivatives are fixed to 1.
+
+
+    Tuple contract — MonotonicRQSpline.constrain calls the tuple constructor with
+    (x_widths, y_widths, derivs) in this order.
     """
 
     x_widths: Float[Array, " K"]

@@ -307,6 +307,8 @@ Paths are relative to `tests/`.
 
 - 9. Forward explicit validation events and migrate diagnostic keys (after `d3acd9f`). At the second review 13 targeted tests, ty and diff checks passed. Checked final flush, duplicate keys, empty buckets and resumed event history. Next check compiled failures and retention.
 
+- 10. Guard compiled updates and retain earliest best and periodic checkpoints (after `97c5deb`). 56 dev tests passed, including eight injected failures with reopen. The guard uses the returned step because typed keys reject numeric sentinels. Orbax callbacks supply CheckpointInfo, so use the common read-only record protocol. Next check integration and replay.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -472,3 +474,16 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/experiment/logging.py` — Forward explicit validation events and migrate diagnostic keys | | |
 | `src/deep_isochron/training/loggers.py` — Forward explicit validation events and migrate diagnostic keys | | |
 | `src/deep_isochron/training/trainer.py` — Forward explicit validation events and migrate diagnostic keys | | |
+| `docs/coding-standards.md` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `docs/decisions/0009-trainer-losses-schedules-checkpoints.md` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `prek.toml` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `scripts/README.md` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `scripts/checks/check_containers.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `src/deep_isochron/model/invertible/affine.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `src/deep_isochron/model/invertible/analytic.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `src/deep_isochron/model/invertible/linear.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `src/deep_isochron/model/invertible/splines/cubic.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `src/deep_isochron/model/invertible/splines/linear.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `src/deep_isochron/model/invertible/splines/rational_quadratic.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `src/deep_isochron/training/checkpoint.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `tests/test_check_containers.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |

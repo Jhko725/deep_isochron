@@ -12,7 +12,11 @@ from .base import AbstractSpline
 
 
 class LinearSplineParams(NamedTuple):
-    """The constrained parameters of `LinearSpline`: the bin widths on each axis."""
+    """The constrained parameters of `LinearSpline`: the bin widths on each axis.
+
+    Tuple contract — LinearSpline.constrain calls the tuple constructor with (x_widths,
+    y_widths) in this order.
+    """
 
     x_widths: Float[Array, " K"]
     y_widths: Float[Array, " K"]

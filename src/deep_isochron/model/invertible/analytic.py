@@ -45,7 +45,11 @@ def solve_cubic(
 
 
 class CubicRationalParams(NamedTuple):
-    """The constrained parameters of `CubicRational`."""
+    """The constrained parameters of `CubicRational`.
+
+    Tuple contract — CubicRational.constrain calls the tuple constructor with (alpha,
+    beta, loc) in this order.
+    """
 
     alpha: Float[Array, ""]
     beta: Float[Array, ""]
@@ -224,7 +228,11 @@ def sinh_conj_nonlinearity(x: Float[Array, ""], beta=0.0, mu=0.0, nu=0.0):
 
 
 class SinhConjugationParams(NamedTuple):
-    """The constrained parameters of `SinhConjugation`."""
+    """The constrained parameters of `SinhConjugation`.
+
+    Tuple contract — SinhConjugation.constrain calls the tuple constructor with (loc,
+    scale, beta, mu, nu) in this order.
+    """
 
     loc: Float[Array, ""]
     scale: Float[Array, ""]
@@ -318,7 +326,11 @@ def cubic_conj_nonlinearity(x, a=1, b=1, beta=0):
 
 
 class CubicConjugationParams(NamedTuple):
-    """The constrained parameters of `CubicConjugation`."""
+    """The constrained parameters of `CubicConjugation`.
+
+    Tuple contract — CubicConjugation.constrain calls the tuple constructor with (loc,
+    beta, a, b) in this order.
+    """
 
     loc: Float[Array, ""]
     beta: Float[Array, ""]

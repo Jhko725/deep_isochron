@@ -97,8 +97,12 @@ Python and the JAX ecosystem support multiple ways to create struct-like data ty
 - `@dataclass(frozen=True)`: Any value that must stay out of JAX tracing. Its leaves should be NumPy or Python values.
 
 The next two are used for special purposes:
-- `NamedTuple`: allowed only where the tuple structure is the interface (the `*Params`
-bundles of the scalar bijections, a type that mirrors an external API)
+- Use `NamedTuple` when a consumer depends on positional ordering, unpacking
+  or compatibility with an established tuple interface. Each docstring names
+  the consumer and lists fields in declaration order, for example
+  “Tuple contract — Checkpoint selection callers unpack (metric, direction) in this order.”
+  The checker verifies the declaration and order. Reviewers verify the dependency.
+  Convenient unpacking and JSON serialization alone do not justify this choice.
 - Mutable `@dataclass`: Only for Hydra schemas and stateful services such as `Evaluator`.
 
 This rule mirrors the equinox ecosystem's (every pytree in diffrax, optimistix and lineax is an `eqx.Module`;
@@ -147,7 +151,7 @@ This section says what each check is for; the file has the current values.
 | `**Arguments:**`, `**Returns:**`, `**Raises:**`, `**Attributes:**` each on its own line with a blank line after; a docstring on every `_`-prefixed function and class under `src/` (dunders exempt), since ruff's `D103` skips them; no module under `src/` over 600 lines; no docstring that opens with a numbered plan label, such as "Unit 3" | `scripts/checks/check_docstrings.py` | `prek`, CI |
 | no invalid escape such as `\Phi` in a docstring that is not raw (Python only warns) | ruff `W605` | `prek`, CI |
 | each round of *Review notes* in a change document covers exactly the files changed in its range, so that no change escapes review, and a closed round is not edited; the 26 documents written before the rounds format reached `master` on 2026-12-05 keep the earlier form and are skipped | `scripts/checks/check_changes.py` | `prek`, CI |
-| the container rule (§ Containers): no `Array` field in a frozen dataclass or in a static field, no `NamedTuple` outside the `*Params` bundles; `Array` inside a `Callable[...]` is a signature, not an array | `scripts/checks/check_containers.py` | `prek`, CI |
+| the container rule (§ Containers): no `Array` field in a frozen dataclass or in a static field, a documented positional contract for each `NamedTuple`; `Array` inside a `Callable[...]` is a signature, not an array | `scripts/checks/check_containers.py` | `prek`, CI |
 | no function with more than 8 decision points, so that a nested function is split before it reaches review (ruff's default is 10) | ruff `C901`, `max-complexity = 8` | `prek`, CI |
 | every imported package is declared in `pyproject.toml`, and the package imports nothing from `scripts`, `notebooks` or `tests` | `scripts/checks/check_dependencies.py` | `prek`, CI |
 | every module of the package imports on CPU | `tests/test_imports.py` | `just test` |

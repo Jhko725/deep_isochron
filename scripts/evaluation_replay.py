@@ -75,8 +75,8 @@ def demonstrate(root: Path, system: str) -> None:
         Run.open(root / "on").checkpointer() as a,
         Run.open(root / "off").checkpointer() as b,
     ):
-        assert a.winners == b.winners
-        print(system, "identical state and winners", a.winners)
+        assert a.best_steps == b.best_steps
+        print(system, "identical state and winners", a.best_steps)
 
 
 def replay(root: Path, system: str) -> None:

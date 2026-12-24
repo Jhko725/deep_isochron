@@ -14,9 +14,8 @@ off a type at runtime, so the check walks the syntax tree of every module under
    annotation mentions ``Array`` (``Float[Array, ...]``, a bare ``Array``,
    ``jax.Array``). A mutable dataclass is a Hydra schema or a stateful service such
    as ``Evaluator``, and a service holds what it needs.
-2. A class deriving from ``NamedTuple`` whose name does not end in ``Params``, the
-   constrained-parameter bundles of the scalar bijections. A second legitimate use
-   edits this script, with its reason in a comment.
+2. A NamedTuple missing the positional consumer or declaring its fields out
+   of order. Reviewers check that the consumer needs this ordering.
 3. A field whose default is ``eqx.field(static=True)`` and whose annotation mentions
    ``Array``: a static field decides the traced program's structure, and an array
    there is a new program per value.
@@ -31,13 +30,13 @@ Usage: `uv run python scripts/checks/check_containers.py` (no arguments: it walk
 from __future__ import annotations
 
 import ast
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 
 ROOT = Path("src")
-PARAMS_SUFFIX = "Params"
 
 
 def mentions_array(annotation: ast.expr) -> bool:
@@ -106,11 +105,14 @@ def class_problems(path: Path, node: ast.ClassDef) -> Iterator[str]:
     """The flagged lines of the class `node` in `path`."""
     is_frozen = any(is_frozen_dataclass(d) for d in node.decorator_list)
     is_named_tuple = any(_name_of(b) == "NamedTuple" for b in node.bases)
-    if is_named_tuple and not node.name.endswith(PARAMS_SUFFIX):
-        yield (
-            f"{path}:{node.lineno}: {node.name}: a NamedTuple outside the *Params "
-            "bundles; an eqx.Module if JAX sees it, else a frozen dataclass"
+    if is_named_tuple:
+        doc = " ".join((ast.get_docstring(node) or "").split())
+        contract = re.search(
+            r"Tuple contract — ([^()]+?) \(([^()]*)\) in this order\.", doc
         )
+        expected = [name for name, _ in fields(node)]
+        if not contract or [k.strip() for k in contract[2].split(",")] != expected:
+            yield f"{path}:{node.lineno}: {node.name}: tuple contract {expected}"
     for field_name, f in fields(node):
         name = f"{node.name}.{field_name}"
         if not mentions_array(f.annotation):

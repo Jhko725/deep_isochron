@@ -41,6 +41,7 @@ from ..training import (
     TrainerState,
     Validation,
 )
+from ..training.checkpoint import check_interval, CheckpointRetention, Criterion
 from ..training.loggers import EvaluationLogger
 from ..utils.provenance import git_state
 from .data import build_source, Loaders, validation_t_split
@@ -61,10 +62,10 @@ def configure_jax(cfg: DictConfig) -> jax.Device:
 
 
 # ------------------------------------------------------------------ the directory --
-def _criteria(cfg: DictConfig) -> dict[str, tuple[str, str]]:
+def _criteria(cfg: DictConfig) -> dict[str, Criterion]:
     """Resolve retention independently for each observation loss."""
     return {
-        name: (item.loss, item.direction)
+        name: Criterion(item.loss, item.direction)
         for name, item in cfg.checkpoint.criteria.items()
         if item.enabled
     }
@@ -72,15 +73,10 @@ def _criteria(cfg: DictConfig) -> dict[str, tuple[str, str]]:
 
 def _validate_policy(cfg: DictConfig) -> None:
     """Validate names and directions before any run files change."""
-    for name, (loss, direction) in _criteria(cfg).items():
-        if (
-            not name
-            or loss not in ("val/mse", "val/final_mse")
-            or direction not in ("min", "max")
-        ):
+    check_interval(cfg.checkpoint.save_every)
+    for name, criterion in CheckpointRetention(_criteria(cfg)).criteria.items():
+        if criterion.metric not in ("val/mse", "val/final_mse"):
             raise ValueError(f"Invalid observation criterion {name}")
-    if cfg.checkpoint.save_every is not None and cfg.checkpoint.save_every < 1:
-        raise ValueError("save_every must be positive")
 
 
 def _check_resume(changes: dict, cfg: DictConfig, step: int) -> None:
@@ -249,7 +245,7 @@ class Run:
         )
 
     def checkpointer(self, *, save_every: int | None = None) -> OrbaxCheckpointer:
-        """Use fixed criteria with an optional snapshot interval."""
+        """Use fixed criteria with an optional periodic interval."""
         return OrbaxCheckpointer(
             self.checkpoint_dir,
             criteria=_criteria(self.cfg),

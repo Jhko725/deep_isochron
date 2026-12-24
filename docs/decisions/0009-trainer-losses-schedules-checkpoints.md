@@ -46,8 +46,9 @@ that changes; `train_step(state, batch) -> (state, metrics)` is a jitted pure fu
 is the loop, with `Logger` and `Checkpointer` **abstract base classes** (`NullLogger`,
 `NullCheckpointer` for tests; `PrintLogger`, `ListLogger`, `WandbLogger` wrapping a run
 the caller created; `OrbaxCheckpointer` taking a directory the caller chose) and an
-`evaluate(model) -> (losses, monitors)` callable. Each compiled update is
-followed by one device flag for the loss and parameters. The base classes carry the lifetime logic. `close()`
+`evaluate(model) -> (losses, monitors)` callable. The compiled update checks total loss and all inexact
+model leaves. Equinox guards the returned step because the typed PRNG key
+has no numeric error sentinel. Synchronize the state before any save. The base classes carry the lifetime logic. `close()`
 is a no-op unless overridden, and both are context managers (`with log, ckpt:`; exit
 calls `close`), so they close, and the `DelayedLogger` flushes, even when a step raises;
 `close()` remains for callers managing lifetimes themselves.
@@ -164,7 +165,7 @@ Only designated losses can stop training at validation. See [ADR-0021](0021-scie
 Every validation competes for each named criterion. The two default criteria
 minimize mean and final prediction error separately. Strict improvement keeps
 the earliest tie. The retention union includes the latest state, all winners
-and requested periodic snapshots. A snapshot between validations carries no
+and requested periodic checkpoints. A save between validations carries no
 observation score. A final validation also saves the resumable state. Orbax
 persists the model, optimizer, PRNG key, step and schedule arrays. A caller can
 supply the static structure at restoration. See [ADR-0011](0011-experiment-layer.md).
@@ -217,3 +218,4 @@ supply the static structure at restoration. See [ADR-0011](0011-experiment-layer
 - 2026-10-30 (`phase-turns`, ADR-0020): `phase/circ_std` and the aligned residual read in turns under
   their names; the resultant is formed from `exp(2πiΔ)`.
 - 2026-12-21 (`evaluation`) — amended for the contracts in [ADR-0021](0021-scientific-evaluation.md).
+- 2026-12-24 (`evaluation`) — guard updates on device and preserve periodic saves.

@@ -8,7 +8,8 @@ loop: for each step, a batch from the loader, one ``train_step``, the metrics to
 logger, and every ``eval_every`` steps an evaluation whose metrics are logged and
 handed to the checkpointer.
 
-The loop checks one finite flag per step. The
+The compiled step guards the returned step count and the loop synchronizes
+before saving. The
 logger, the checkpointer and the evaluation function are injected, so tests run with
 ``NullLogger`` and ``NullCheckpointer`` and the experiment layer wires wandb, Orbax
 and the run directory.
@@ -31,7 +32,12 @@ import numpy as np
 import optax
 from jaxtyping import Array, Float, Int, PRNGKeyArray, PyTree
 
-from .checkpoint import Checkpointer, NullCheckpointer, OrbaxCheckpointer
+from .checkpoint import (
+    check_interval,
+    Checkpointer,
+    NullCheckpointer,
+    OrbaxCheckpointer,
+)
 from .loggers import Logger, NullLogger
 from .losses import AbstractLoss, Batch
 from .schedules import AbstractLossSchedule, Constant
@@ -129,18 +135,12 @@ def _check_finite(model, loss, step: int) -> None:
         raise FloatingPointError(f"Nonfinite loss or parameters at step {step}")
 
 
-def _snapshot_due(step: int, saved: int, interval: int | None) -> bool:
-    """A positive step with no validation write."""
-    return interval is not None and step > 0 and step != saved and step % interval == 0
-
-
 def _check_selection(
     ckpt: Checkpointer, required: tuple[str, ...] | None, interval: int | None
 ) -> None:
     """Reject empty or inconsistent observation contracts before training."""
     if interval is not None:
-        if interval < 1:
-            raise ValueError("save_every must be positive")
+        check_interval(interval)
         ckpt.save_every = interval
     if required is None:
         return
@@ -152,20 +152,8 @@ def _check_selection(
                 raise ValueError(f"Criterion {key} is not an observation loss")
 
 
-def _check_run_lengths(num_steps: int | None, eval_every: int) -> None:
-    """Refuse a non-positive `eval_every` or a negative `num_steps`.
-
-    **Raises:**
-
-    `ValueError` for either, `eval_every` first."""
-    if eval_every < 1:
-        raise ValueError("eval_every must be a positive integer.")
-    if num_steps is not None and num_steps < 0:
-        raise ValueError("num_steps must be non-negative or None.")
-
-
 def _evaluate_and_save(
-    evaluate: Callable[[M], tuple[Mapping[str, Any], Mapping[str, Any]]],
+    evaluate: Callable[[M], tuple[Mapping[str, Any], Mapping[str, Any]]] | None,
     state: TrainerState[M],
     step: int,
     *,
@@ -186,6 +174,10 @@ def _evaluate_and_save(
     **Raises:**
 
     `FloatingPointError` for a nonfinite required observation loss."""
+    jax.block_until_ready(state)
+    if evaluate is None:
+        ckpt.save(step, state, {}, force=True)
+        return step
     losses, monitors = evaluate(state.model)
     if required_losses is not None and set(losses) != set(required_losses):
         raise ValueError(f"Expected observation losses {required_losses}")
@@ -203,26 +195,22 @@ def _evaluate_and_save(
     return step if ckpt.save(step, state, val_metrics, force=force) else saved_step
 
 
-def _next_batch(
-    batches: Iterator[Batch], num_done: int, num_steps: int | None
-) -> Batch | None:
-    """The next batch of `batches`, or ``None`` when the loader has ended, with a
-    warning when it ends before `num_steps`, after `num_done` steps."""
-    try:
-        return next(batches)
-    except StopIteration:
-        if num_steps is not None:
-            warnings.warn(
-                f"the loader ended after {num_done} of {num_steps} steps.",
-                stacklevel=3,
-            )
-        return None
-
-
-def _check_first_batch(i: int, batch: Batch) -> None:
-    """Check the loader precision once."""
-    if i == 0:
-        check_batch_dtype(batch)
+def _training_batches(
+    loader: Iterable[Batch], num_steps: int | None
+) -> Iterator[Batch]:
+    """Stop at the requested length, warning if the input ends early."""
+    batches = iter(loader)
+    for i in itertools.count() if num_steps is None else range(num_steps):
+        batch = next(batches, None)
+        if batch is None:
+            if num_steps is not None:
+                warnings.warn(
+                    f"the loader ended after {i} of {num_steps} steps.", stacklevel=3
+                )
+            return
+        if i == 0:
+            check_batch_dtype(batch)
+        yield batch
 
 
 def check_batch_dtype(batch: Batch, *, x64_enabled: bool | None = None) -> None:
@@ -307,7 +295,15 @@ class Trainer(Generic[M]):
         metrics: Metrics = {"loss": loss, **terms}
         for name, w in zip(self.loss.weight_names, weights):
             metrics[f"w/{name}"] = w
-        return state.take_step(grads, schedule_state), metrics
+        updated = state.take_step(grads, schedule_state)
+        # The typed PRNG key has no numeric error sentinel. Bind the
+        # guard to the step consumed by the schedule and returned state.
+        checked = eqx.error_if(
+            updated.step,
+            ~_finite(updated.model, loss),
+            "Nonfinite training loss or parameters",
+        )
+        return replace(updated, step=checked), metrics
 
     def _initial_state(
         self, model_or_state: M | TrainerState[M], key: PRNGKeyArray | None
@@ -370,32 +366,46 @@ class Trainer(Generic[M]):
         `ValueError` for a missing `key`, a non-positive `eval_every` or a negative
         `num_steps`; `FloatingPointError` as above."""
         state = self._initial_state(model_or_state, key)
-        _check_run_lengths(num_steps, eval_every)
+        check_interval(eval_every, "eval_every")
+        if num_steps is not None and num_steps < 0:
+            raise ValueError("num_steps must be non-negative or None.")
         log: Logger = NullLogger() if logger is None else logger
         ckpt: Checkpointer = (
             NullCheckpointer() if checkpointer is None else checkpointer
         )
         _check_selection(ckpt, required_losses, save_every)
         saved_step = int(state.step) if isinstance(model_or_state, TrainerState) else -1
-        batches = iter(train_loader)
+        batches = _training_batches(train_loader, num_steps)
         step = int(state.step)  # Python-side counter: the device value is never read
         _check_finite(state.model, jnp.asarray(0.0), step)
         with log, ckpt:
-            for i in itertools.count():
-                if num_steps is not None and i >= num_steps:
-                    break
-                batch = _next_batch(batches, i, num_steps)
-                if batch is None:
-                    break
-                _check_first_batch(i, batch)
-                # Delay an off-schedule snapshot until another batch exists.
+            for batch in batches:
+                # Delay a periodic save until another batch exists.
                 # A final batch always gets a fresh validation instead.
-                if _snapshot_due(step, saved_step, ckpt.save_every):
-                    ckpt.save(step, state, {}, force=True)
-                    saved_step = step
-                state, metrics = self.train_step(state, batch)
+                if (
+                    ckpt.save_every is not None
+                    and step > 0
+                    and step != saved_step
+                    and step % ckpt.save_every == 0
+                ):
+                    saved_step = _evaluate_and_save(
+                        None,
+                        state,
+                        step,
+                        log=log,
+                        ckpt=ckpt,
+                        saved_step=saved_step,
+                        required_losses=required_losses,
+                    )
+                try:
+                    state, metrics = self.train_step(state, batch)
+                except eqx.EquinoxRuntimeError as exc:
+                    if "Nonfinite training loss or parameters" not in str(exc):
+                        raise
+                    raise FloatingPointError(
+                        f"Nonfinite update at step {step + 1}, last save {saved_step}"
+                    ) from exc
                 step += 1
-                _check_finite(state.model, metrics["loss"], step)
                 log.log(metrics, step)
                 if evaluate is not None and step % eval_every == 0:
                     saved_step = _evaluate_and_save(
@@ -410,17 +420,14 @@ class Trainer(Generic[M]):
             # the final state is always evaluated and checkpointed (``force`` overrides
             # the save policy), unless the loop's last step already did both
             if step != saved_step:
-                if evaluate is not None:
-                    _evaluate_and_save(
-                        evaluate,
-                        state,
-                        step,
-                        log=log,
-                        ckpt=ckpt,
-                        saved_step=saved_step,
-                        required_losses=required_losses,
-                        force=True,
-                    )
-                else:
-                    ckpt.save(step, state, {}, force=True)
+                _evaluate_and_save(
+                    evaluate,
+                    state,
+                    step,
+                    log=log,
+                    ckpt=ckpt,
+                    saved_step=saved_step,
+                    required_losses=required_losses,
+                    force=True,
+                )
         return state

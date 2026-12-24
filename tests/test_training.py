@@ -714,7 +714,7 @@ def test_retention_union_after_reopen(tmp_path, names) -> None:
         OrbaxCheckpointer(tmp_path / "run", criteria={"other": ("mean", "min")})
     expected = {k: {"mean": 2, "final": 4}[k] for k in names}
     with OrbaxCheckpointer(tmp_path / "run") as ck:
-        assert ck.winners == expected
+        assert ck.best_steps == expected
         assert set(ck.steps) == {3, 6, *expected.values()}
         for name, step in expected.items():
             assert int(ck.restore(template, best=name).step) == step
@@ -820,3 +820,48 @@ def test_validation_event_flush(tmp_path) -> None:
         (4, 3.0),
     ]
     assert rows[-1]["reference"] == "abc" and rows[-1]["metrics"]["epoch"] == 2.0
+
+
+@pytest.mark.protects("a failed update would displace the last resumable state")
+@pytest.mark.parametrize("failure", ["loss", "parameters"])
+@pytest.mark.parametrize("boundary", ["ordinary", "validation", "periodic", "final"])
+def test_failed_update_reopens_previous_state(tmp_path, failure, boundary) -> None:
+    """Inject a bad second step and reopen the durable first step."""
+    from deep_isochron.training.checkpoint import Criterion
+
+    rate = lambda count: jnp.where(
+        (count == 1) & (failure == "parameters"), jnp.nan, 0.01
+    )
+    trainer = Trainer(optax.sgd(rate), LinearLoss())
+    initial = trainer.init(linear_model(), key=jax.random.key(0))
+    batches = list(linear_batches(3))
+    good, _ = trainer.train_step(initial, batches[0])
+    if failure == "loss":
+        batches[1]["t"].fill(1e200)
+    directory = tmp_path / "run"
+    with OrbaxCheckpointer(directory, criteria={"fit": ["val/mse", "min"]}) as ck:
+        ck.save(1, good, {"val/mse": 1.0})
+    called = []
+
+    def evaluate(model):
+        called.append(model)
+        return {"val/mse": 0.0}, {}
+
+    saver = OrbaxCheckpointer(
+        directory, save_every=2 if boundary == "periodic" else None
+    )
+    with pytest.raises(FloatingPointError, match="step 2"):
+        trainer.train(
+            good,
+            batches[1:],
+            num_steps=1 if boundary == "final" else 2,
+            checkpointer=saver,
+            evaluate=evaluate,
+            eval_every=2 if boundary == "validation" else 4,
+        )
+    assert not called
+    with OrbaxCheckpointer(directory) as reopened:
+        assert reopened.steps == [1] and reopened.best_steps == {"fit": 1}
+        assert reopened.custom_metadata["_criteria"] == {"fit": ["val/mse", "min"]}
+        assert isinstance(reopened.policy.criteria["fit"], Criterion)
+        assert eqx.tree_equal(reopened.restore(initial), good)
