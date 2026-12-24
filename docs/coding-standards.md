@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-12-05
+updated: 2026-12-24
 ---
 
 # Coding standards

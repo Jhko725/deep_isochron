@@ -237,3 +237,26 @@ def test_phase_autoencoder_learns_the_hopf_phase():
         f"(exact {float(nf.floquet_exponent()):.3f}); switched = "
         f"{bool(state.schedule_state)}"
     )
+
+
+def test_reconstruction_gradient_and_zero_lag():
+    """A biased decoder changes every reconstruction including the supplied start."""
+    from deep_isochron.analysis.conjugacy import predict_flow
+
+    nf = HopfNormalForm(1.0, 2.0, 0.5)
+    exact = exact_autoencoder(nf)
+    batch = _window_batch(nf, n=3, length=4)
+
+    def biased(b):
+        return eqx.tree_at(lambda m: m.decoder, exact, lambda z: exact.decode(z) + b)
+
+    def reconstruction(b):
+        return PhaseAutoencoderLoss().terms(biased(b), batch)[0]["recon"]
+
+    bias = jnp.array([0.25, -0.5])
+    value, gradient = jax.value_and_grad(reconstruction)(bias)
+    assert_close(value, jnp.dot(bias, bias), atol=TOL["vector_roundtrip"])
+    assert_close(gradient, 2 * bias, atol=TOL["vector_roundtrip"])
+    initial = batch["u"][:, 0]
+    pred = predict_flow(biased(bias), initial, jnp.zeros(1))
+    assert_close(pred.physical[:, 0], initial + bias, atol=TOL["vector_roundtrip"])

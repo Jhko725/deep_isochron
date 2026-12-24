@@ -29,6 +29,8 @@ def phase_crossings(transect: PhaseTransect, target: float | Array) -> MaskedArr
     Interpolate integer translates on each connected lift. A segment shorter
     than half a turn cannot contain two levels. Plateaus contribute no hits.
     """
+    if not transect.arclength.size:
+        return MaskedArray(transect.arclength, transect.phase.valid)
     p = unwrap(transect.phase.mask_nonfinite())
     s = transect.arclength
     y = p.filled() - target

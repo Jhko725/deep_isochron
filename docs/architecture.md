@@ -1,7 +1,7 @@
 ---
 type: architecture
 status: current
-updated: 2026-11-25
+updated: 2026-12-24
 sources:
   - "code"
 ---
@@ -154,7 +154,7 @@ deep_isochron
 │       │                    the field (Optimistix), for the phaseless point of a cycle
 │       ├── phase.py         asymptotic_phase(cycle, x, t_end=) → AsymptoticPhase (phase,
 │       │                    distance, discrepancy): flow, read off the cycle twice;
-│       │                    phase_at_points (host-side, lax.map chunks) → field, mask, result
+│       │                    phase_at_points (host-side, lax.map chunks) → convergence mask and raw result
 │       └── floquet.py       floquet(cycle, method=) → Floquet, dispatching over
 │                            floquet_periodic_schur (seeded chain on the segment
 │                            Jacobians: the method, with Floquet vectors at every mesh
@@ -501,7 +501,7 @@ in which the data define the run, and the loader transfers them with `to_device`
 Validation is `validation_windows` over the held-out trajectories, finite and
 deterministic and exhausted at each validation. The checkpointer sees only
 observation losses. The latest resumable step, the earliest winner for each
-criterion and optional snapshots survive. Scientific references are opt-in.
+criterion and periodic checkpoints survive. Scientific references are opt-in.
 See [evaluation](guides/evaluation.md) and [ADR-0021](decisions/0021-scientific-evaluation.md).
 
 ## Tests

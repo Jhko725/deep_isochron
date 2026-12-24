@@ -80,14 +80,15 @@ def wrap_phase(
     The phase is a fraction of the period, so one turn is 1 (ADR-0020, decision 1).
     The floor is exact, and the subtraction that follows rounds once; a negative `phase`
     within half an ulp of 0, smaller in magnitude than about ``1.1e-16``, rounds to 1
-    and is sent to 0, so that the range holds. The derivative is 1.
+    and is shifted down by one. Subtraction preserves the unit derivative of
+    the local lift even when rounding puts the result exactly on the seam.
 
     Written against the array API through `_array_and_namespace`: a JAX array in is a
     JAX array out, and a NumPy array or a Python scalar in is a NumPy array out.
     """
     array, xp = _array_and_namespace(phase)
     r = array - xp.floor(array)
-    return xp.asarray(xp.where(r >= 1, xp.zeros_like(r), r))
+    return xp.asarray(xp.where(r >= 1, r - 1, r))
 
 
 @overload

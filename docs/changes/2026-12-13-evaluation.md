@@ -309,6 +309,8 @@ Paths are relative to `tests/`.
 
 - 10. Guard compiled updates and retain earliest best and periodic checkpoints (after `97c5deb`). 56 dev tests passed, including eight injected failures with reopen. The guard uses the returned step because typed keys reject numeric sentinels. Orbax callbacks supply CheckpointInfo, so use the common read-only record protocol. Next check integration and replay.
 
+- 11. Integrate replay and preserve phase derivatives at rounding seams (after `f4e882e`). The new seam oracle found a zero derivative near a negative sub-ulp turn. Shifting a rounded one down by one preserves the lift derivative. Direct and unit-circle derivatives now agree for both model types. Next run complete profiles and replay.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -487,3 +489,6 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/model/invertible/splines/rational_quadratic.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
 | `src/deep_isochron/training/checkpoint.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
 | `tests/test_check_containers.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
+| `configs/phase_field/fhn-easy.yaml` — Integrate replay and preserve phase derivatives at rounding seams | | |
+| `configs/phase_field/fhn.yaml` — Integrate replay and preserve phase derivatives at rounding seams | | |
+| `docs/guides/experiments.md` — Integrate replay and preserve phase derivatives at rounding seams | | |

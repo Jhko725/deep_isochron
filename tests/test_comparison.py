@@ -320,3 +320,29 @@ def test_signed_rotations() -> None:
         assert winding(1.0, 2 * sign, 3 * sign) == 1
         assert winding(1.0, -2 * sign, 3 * sign) == 5
     assert jnp.isnan(winding(1.0, jnp.nan, 3.0))
+
+
+def test_phase_rate_seam() -> None:
+    """Both model charts advance at the analytical rate across the wrap seam."""
+    from tests.helpers import exact_autoencoder, TOL
+
+    nf = HopfNormalForm(a=1.0, w=2.0)
+    model = ConjugateLatentDynamics(
+        nf, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
+    )
+    angles = jnp.array([0.0, -1e-16, 1e-16, -1e-8, 1e-8, 1.0])
+    points = jnp.stack((jnp.cos(angles), jnp.sin(angles)), axis=-1)
+    for chart in (model, exact_autoencoder(nf)):
+        velocities = jax.vmap(lambda x: phase_velocity(chart.phase, x, nf.rhs(0.0, x)))(
+            points
+        )
+
+        def circular(x):
+            z, dz = jax.jvp(
+                lambda y: jnp.exp(2j * jnp.pi * chart.phase(y)), (x,), (nf.rhs(0.0, x),)
+            )
+            return jnp.imag(jnp.conj(z) * dz) / (2 * jnp.pi)
+
+        lifted = jax.vmap(circular)(points)
+        np.testing.assert_allclose(lifted, 1 / jnp.pi, atol=TOL["scalar_roundtrip"])
+        np.testing.assert_allclose(velocities, 1 / jnp.pi, atol=TOL["scalar_roundtrip"])

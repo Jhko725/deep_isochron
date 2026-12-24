@@ -1,7 +1,7 @@
 ---
 type: roadmap
 status: current
-updated: 2026-12-15
+updated: 2026-12-24
 sources:
   - "joon"
   - "claude"
@@ -315,3 +315,4 @@ the rows, and the branch that takes it.
 | 2026-12-24 | `evaluation` | Coordinate observation losses and independent numerical monitors. |
 | 2026-12-24 | `evaluation` | Forward explicit validation events and migrate diagnostic keys. |
 | 2026-12-24 | `evaluation` | Guard compiled updates and retain earliest best and periodic checkpoints. |
+| 2026-12-24 | `evaluation` | Integrate replay and preserve phase derivatives at rounding seams. |

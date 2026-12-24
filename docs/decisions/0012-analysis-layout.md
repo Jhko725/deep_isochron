@@ -2,7 +2,7 @@
 type: decision
 id: ADR-0012
 status: amended
-updated: 2026-12-21
+updated: 2026-12-24
 verified_by: pending (Joon; the split and the ordering were decided in discussion 2026-10-06)
 ---
 
@@ -161,7 +161,7 @@ Alternatives rejected for a single decision are listed under that decision.
   [ADR-0019](0019-adrs-describe-the-current-design.md).
 - 2026-10-29 (`docs-layout`): `design/analysis.md` split into one document per item.
 - 2026-10-29 (`plotting`): `analysis/model.py` added for analyses of a trained model
-  against a reference (`phase_offset`), the seam between `model/` and `analysis.ode`;
+  against a reference (`align_phase_at_section`), the seam between `model/` and `analysis.ode`;
   `analysis.ode.find_equilibrium` beside `find_limit_cycle`.
 - 2026-10-29 (`plotting`, review): Decision 3's axis restated as "pytree or not", the
   equinox ecosystem's; results that any transform sees are `eqx.Module`s, values kept

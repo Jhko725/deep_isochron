@@ -1,4 +1,4 @@
-# The asymptotic phase field of configs/data/fhn.yaml by analysis.ode.phase_grid, route
+# The asymptotic phase field of configs/data/fhn.yaml by analysis.ode.phase_at_points, route
 # (a) of docs/design/phase-field.md §3.1 (schema: experiment.PhaseFieldConfig). Composed
 # on its own: compose_group("phase_field", "fhn").
 defaults:

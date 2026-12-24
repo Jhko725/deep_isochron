@@ -6,6 +6,8 @@ This module is the seam between ``model/``, which knows no reference, and
 
 from __future__ import annotations
 
+from typing import Protocol, runtime_checkable
+
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -19,8 +21,20 @@ from .calibration import fit_phase_alignment, PhaseAlignment
 from .ode.limit_cycle import LimitCycle, TIME_TOL
 
 
+@runtime_checkable
+class PhaseModel(Protocol):
+    """Pointwise raw phase capability, without assuming a known basin."""
+
+    def phase(self, x: Float[Array, " dim"], /) -> Float[Array, ""]:
+        """Return raw model turns."""
+        ...
+
+
 def phase_field(
-    model, points: Float[Array, "*domain dim"], *, batch_size: int | None = None
+    model: PhaseModel,
+    points: Float[Array, "*domain dim"],
+    *,
+    batch_size: int | None = None,
 ) -> MaskedArray:
     """Read raw turns with known basin restrictions. Unknown support is unrestricted."""
     require(model, "phase field", "phase")
@@ -28,13 +42,16 @@ def phase_field(
     valid = jnp.ones(values.shape, bool)
     if getattr(type(model), "in_basin", None) not in (None, AbstractODE.in_basin):
         valid = batch_map(
-            model.in_basin, points, ndim=points.ndim - 1, batch_size=batch_size
+            getattr(model, "in_basin"),
+            points,
+            ndim=points.ndim - 1,
+            batch_size=batch_size,
         )
     return MaskedArray(values, valid)
 
 
 def align_phase_on_cycle(
-    model, cycle: LimitCycle, *, orientation: int = 1, n_samples: int = 256
+    model: PhaseModel, cycle: LimitCycle, *, orientation: int = 1, n_samples: int = 256
 ) -> PhaseAlignment:
     """Use one endpoint-free period of reference turns and known model support."""
     times, points = cycle.sample(n_samples)

@@ -1,7 +1,7 @@
 ---
 type: guide
 status: current
-updated: 2026-12-21
+updated: 2026-12-24
 verified_by: "scripts/evaluation_replay.py, tests/test_experiment.py and tests/test_replay.py"
 sources:
   - "ADR-0021"
@@ -29,7 +29,7 @@ uv run python scripts/evaluation_replay.py replay fhn runs/example-fhn
 ```
 
 Bautin supplies an analytic phase. For FitzHugh–Nagumo, the script computes and
-stores two numerical phase readings one period apart after 100 time units.
+uses two numerical phase readings one period apart after 100 time units.
 It checks their difference and the final distance to the cycle against 1e-6.
 Replay reads the original field. Only the optional refinement needs a new solve.
 Neither calculation uses AUTO. Full coverage on these coarse grids gives no
@@ -37,11 +37,23 @@ bound on the reliable inner radius.
 
 ## Configure the next run
 
-For a dataset generated with the matching data configuration, add
-`validation.phase.enabled=true validation.phase.size=6` to the training command
-to compute a uniform analytic grid. For a stored reference add
-`validation.phase.path=/absolute/path/to/<identity>.npz` as well. The filename is
-the digest of the resolved inputs. A missing file fails before training.
+Generate a standalone archive with either command.
+
+```bash
+uv run python scripts/generate_reference.py data=bautin reference=analytical
+uv run python scripts/generate_reference.py data=fhn reference=numerical
+```
+
+For a fresh run enable `validation.monitors.phase.enabled=true`. Set exactly
+one source. Use `validation.monitors.phase.build=true reference.grid.size=6`
+to build the configured reference, or set
+`validation.monitors.phase.path=/absolute/path/to/<identity>.npz` to load it.
+A missing external archive fails unless that identity is archived in the
+resumed run. Keep digest filenames. Version 3 separates recipe inputs from
+the measured origin and period and checks the payload independently.
+Use the reader at `104f14d` with older archives. They stay untouched.
+Weights and region change the score without changing the archive.
+
 A different physical system produces a warning. Convert coordinates and phase
 units to the physical state order and turns before constructing the comparison.
 
@@ -49,7 +61,7 @@ The default criteria are `mean` for `val/mse` and `final` for `val/final_mse`.
 Set `checkpoint.criteria.mean.enabled=false` or
 `checkpoint.criteria.final.enabled=false` before a new run to disable either.
 With both disabled the latest state remains available. Use
-`checkpoint.save_every=50` to retain additional snapshots. Equal scores keep
+`checkpoint.save_every=50` to retain periodic checkpoints. Equal scores keep
 the earlier step. The criteria only see observation losses.
 
 Each prediction error sums the squared component errors and averages over
@@ -71,43 +83,29 @@ from pathlib import Path
 import jax.numpy as jnp
 import numpy as np
 from deep_isochron.experiment import load_run, load_reference
-from deep_isochron.analysis import fit_phase_alignment
-from deep_isochron.analysis.domains import map_points
-from deep_isochron.analysis.comparison import compare_phase
+from deep_isochron.analysis.calibration import PhaseAlignment
+from deep_isochron.analysis.model import phase_field
+from deep_isochron.experiment.validation import build_phase_monitor
+from deep_isochron.utils.masked import masked_map
+from deep_isochron.utils.numerics import phase_difference
 
 directory = Path("runs/example-bautin/on")
 cfg, state = load_run(directory, best="mean")
 step = int(state.step)
 events = (directory / "evaluation.jsonl").read_text().splitlines()
 event = next(e for e in map(json.loads, events) if e["step"] == step)
-settings = event["validation"]["phase"]
+settings = event["validation"]["monitors"]["phase"]
 ref = load_reference(directory / "references" / (event["reference"] + ".npz"))
 model = state.model
-alignment = fit_phase_alignment(
-    map_points(model.phase, ref.calibration),
-    ref.labels,
-    points=ref.calibration,
-    orientation=settings["orientation"],
-    tolerance=settings["tolerance"],
-    weak_threshold=settings["weak_threshold"],
-)
-field = compare_phase(
-    model,
-    ref.points,
-    ref.phase,
-    alignment,
-    reference_membership=ref.membership,
-    converged=ref.converged,
-    weights=jnp.asarray(settings["weights"]),
-    region=jnp.asarray(settings["region"]),
-)
+scores = build_phase_monitor(ref, settings)(model)
 np.testing.assert_allclose(
-    field.mean_squared_error, event["metrics"]["phase/mse"], rtol=0, atol=1e-12
+    scores["phase/mse"], event["metrics"]["phase/mse"], rtol=0, atol=1e-12
 )
-print(step, field.score.count, field.reference_coverage, field.prediction_coverage)
+alignment = PhaseAlignment(scores["phase/orientation"], scores["phase/offset"])
+print(step, scores["phase/overlap_count"], scores["phase/prediction_coverage"])
 ```
 
-`field.error` is the signed shortest arc in turns. A positive half turn wins
+The signed shortest arc uses turns. A positive half turn wins
 the tie. The reference coverage uses the entire prescribed region. Prediction
 coverage uses its valid reference subset. The score uses their overlap.
 The analytic mask records known basin membership. Numerical convergence
@@ -129,43 +127,52 @@ the two means answer different questions. Refit only if the model or calibration
 changes.
 
 ```python
-from deep_isochron.experiment import compute_reference, save_reference
+from deep_isochron.experiment import build_reference, save_reference
 
-axis = jnp.linspace(-0.15, 0.15, 8)
-points = jnp.stack(jnp.meshgrid(axis, axis), axis=-1)
-fine = compute_reference(ref.inputs["system"], points, samples=ref.inputs["samples"])
-assert fine.identity != ref.identity
-np.testing.assert_array_equal(fine.calibration, ref.calibration)
-save_reference(fine, directory / "references")
-result = compare_phase(
-    model,
-    fine.points,
-    fine.phase,
-    alignment,
-    reference_membership=fine.membership,
-    converged=fine.converged,
+fine = build_reference(
+    dict(
+        system=ref.inputs["system"],
+        grid=dict(lower=-0.15, upper=0.15, size=8),
+        samples=ref.inputs["samples"],
+    )
 )
-print(step, fine.identity, result.mean_squared_error)
+assert fine.identity != ref.identity
+np.testing.assert_array_equal(fine.cycle_points, ref.cycle_points)
+save_reference(fine, directory / "references")
+pred = phase_field(model, jnp.asarray(fine.points)).mask_nonfinite()
+errors = masked_map(
+    lambda p, q: phase_difference(alignment.to_reference(p), q) ** 2,
+    pred,
+    fine.field.mask_nonfinite(),
+)
+print(step, fine.identity, errors.mean())
 ```
 
 For a numerical field use the original solver settings and cycle origin. The
 FitzHugh–Nagumo example centers the smaller square on the unstable equilibrium.
-For paired amplitudes, `compare_amplitude(predicted, reference)` fits a signed
-scale through zero and retains residuals. A free intercept would hide a shift
-of the zero-amplitude cycle.
+For paired amplitudes use `analysis.calibration.amplitude_scale` to fit a
+signed slope through zero. Apply it to both the amplitude and its residual.
 
 ## Check dynamics independently
 
-`compare_flow(model, initial, times, reference)` pairs each elapsed time with
-its reference state. Pass any order, including repeated or negative times.
-A concrete array can include zero. When tracing a dynamic time axis under JAX,
-remove zero first so the result length is static. Use `route="latent"` for
-Cartesian integration or `route="physical"` for the induced physical field.
-`compare_fields` reports reference minus learned velocity. At zero speed its
-angle and log ratio are undefined. At a nonsmooth knot, autodiff reports the
-selected branch, so also check a finite interval. `compare_transport` uses the
-learned rates. Pass `amplitude=False` for a phase-only model with a period.
-Use `deformation(model, points)` from `deep_isochron.analysis` without a reference.
+Import `predict_flow`, `compare_fields` and `phase_velocity` from
+`deep_isochron.analysis.conjugacy`. Each lag starts from zero. Repeated,
+negative and zero lags retain input order. Save the route and method with
+the experiment. Use the ordinary model call for prediction, or specify
+`route="latent", method="cartesian"` or `route="physical"` to integrate.
+Check solver success separately from finiteness and exclude zero when scoring.
+
+Physical error is prediction minus observation. Its first derivative is
+the negative of the physical field residual. The latent residual is mapped
+observation minus prediction, so its first derivative has the same sign
+as the latent field residual. At rest the absolute residual still applies.
+
+Compute phase velocity along the true field, multiply by relative orientation
+and subtract reciprocal learned period. For amplitude, use
+`a, rate = jax.jvp(model.amplitude, (x,), (velocity,))` and subtract
+`model.floquet_exponent() * a` from the rate. Give each derivative its own
+mask and a safe point before evaluation. Use the model's declared normalization
+when comparing magnitudes.
 
 ## Supply a closure or continue the experiment
 
@@ -181,7 +188,7 @@ from deep_isochron.experiment import Experiment
 from deep_isochron.training import ListLogger
 
 cfg.num_steps = 8
-cfg.validation.phase.size = 8
+cfg.reference.grid.size = 8
 continued_dir = copytree(directory, directory.parent / "continued")
 exp = Experiment.from_config(cfg, continued_dir, resume=True)
 
@@ -207,7 +214,7 @@ assert int(continued.step) == 8
 Use `exp.train()` instead of the manual loop for automatic event recording.
 The manual loop's logger owns its records. A resume restores the latest state
 and skips exactly the batches already consumed. It can extend the run, change
-logging or snapshot frequency and revise monitors. Changing the training
+logging or periodic save frequency and revise monitors. Changing the training
 recipe, held-out observations or selection criteria requires a new experiment.
 See [ADR-0021](../decisions/0021-scientific-evaluation.md) for the decision.
 

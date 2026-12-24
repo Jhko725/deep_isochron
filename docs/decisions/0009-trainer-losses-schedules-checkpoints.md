@@ -2,7 +2,7 @@
 type: decision
 id: ADR-0009
 status: amended
-updated: 2026-12-21
+updated: 2026-12-24
 verified_by: joon (review round 1, 2026-10-04); round 2 pending
 ---
 

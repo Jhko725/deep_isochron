@@ -2,7 +2,7 @@
 type: decision
 id: ADR-0011
 status: amended
-updated: 2026-12-21
+updated: 2026-12-24
 verified_by: pending (Joon; decisions taken in discussion 2026-10-05)
 ---
 
@@ -174,7 +174,7 @@ evaluator), and `train(cfg, run_dir)` is `Experiment.from_config(...).train()`.
   `resume=<directory>` selects the same operation. The latest state and
   deterministic batch offset restore the stream. Before changing metadata,
   compare the dataset identity and resolved configuration. A longer duration,
-  logging cadence, snapshot interval and monitor changes are allowed. A change
+  logging cadence, periodic save interval and monitor changes are allowed. A change
   to the training recipe, validation observations or selection criteria requires
   another experiment. The history records previous settings and reference
   identities. Analysis can load the latest, an explicit retained step, or a
@@ -242,7 +242,7 @@ Alternatives rejected for a single decision are listed under that decision.
   `configs/hydra/launcher/slurm.yaml` for training and isochron jobs alike.
 - 2026-10-29 (`docs-layout`): links follow the scripts into `scripts/diagnostics/`.
 - 2026-10-29 (`plotting`): the config group `configs/phase_field/` (schema
-  `PhaseFieldConfig`, `t_end` of `phase_grid` per system), composed on its own by
+  `PhaseFieldConfig`, `t_end` of `phase_at_points` per system), composed on its own by
   `compose_group`; the isochron configs do not carry it, since it is not theirs.
 - 2026-12-21 (`evaluation`) — amended for the contracts in [ADR-0021](0021-scientific-evaluation.md).
 - 2026-12-24 (`evaluation`) — separate reference construction from scoring.

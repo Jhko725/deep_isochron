@@ -1,7 +1,7 @@
 ---
 type: guide
 status: current
-updated: 2026-10-29
+updated: 2026-12-24
 sources:
   - "ADR-0011"
   - "src/deep_isochron/experiment/"
@@ -95,3 +95,14 @@ cfg, state = load_run(
 The reference isochrons of a system have a config group of their own,
 `configs/isochrons/`, with `compute_isochrons` and `load_isochrons` as the pair of
 functions; [`isochrons.md`](isochrons.md) covers them.
+
+## Choose diagnostics independently
+
+The defaults enable `validation.monitors.physics` and
+`validation.monitors.latent`. For a conditioning grid enable
+`validation.monitors.conditioning.enabled` and optionally `per_layer`.
+Set `bounds` to two coordinate vectors or use the held-out bounds.
+The [evaluation guide](evaluation.md) covers phase archives and replay.
+Only observation losses select checkpoints. Read `best_steps` on the open
+checkpointer for the earliest strict best per criterion. Changing an active
+criterion or the observation definition requires a separate run.

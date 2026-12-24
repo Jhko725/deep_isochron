@@ -19,7 +19,7 @@ class FlowPrediction(eqx.Module):
     """Physical and optional latent states, with separate solver status."""
 
     physical: Float[Array, "*domain lag dim"]
-    latent: Array | None
+    latent: Float[Array, "*domain lag latent_dim"] | None
     success: Bool[Array, "*domain lag"]
 
 
@@ -103,23 +103,28 @@ def log_speed_ratio(reference: Array, learned: Array) -> Array:
 
 
 def phase_velocity(
-    phase: Callable[[Array], Array],
+    phase: Callable[[Float[Array, " dim"]], Float[Array, ""]],
     x: Float[Array, " dim"],
     velocity: Float[Array, " dim"],
 ) -> Float[Array, ""]:
-    """Rate in raw turns per time via the unit circle, before relative orientation."""
-    z, dz = jax.jvp(lambda y: jnp.exp(2j * jnp.pi * phase(y)), (x,), (velocity,))
-    return jnp.imag(jnp.conj(z) * dz) / (2 * jnp.pi)
+    """Directional derivative in raw turns per time, before relative orientation.
+
+    The local lift of wrap_phase has unit derivative even at the rounding
+    seam. Require a finite reading, since a masked constant NaN can have
+    zero tangent. Callers apply basin masks and safe inputs before the JVP.
+    """
+    value, rate = jax.jvp(phase, (x,), (velocity,))
+    return jnp.where(jnp.isfinite(value), rate, jnp.nan)
 
 
 class FieldComparison(eqx.Module):
     """Fields before and after the coordinate change."""
 
-    points: Array
-    field: Array
-    learned_field: Array
-    pushed_field: Array
-    latent_field: Array
+    points: Float[Array, "*domain dim"]
+    field: Float[Array, "*domain dim"]
+    learned_field: Float[Array, "*domain dim"]
+    pushed_field: Float[Array, "*domain latent"]
+    latent_field: Float[Array, "*domain latent"]
 
     @property
     def residual(self) -> Array:

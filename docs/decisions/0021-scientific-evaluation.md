@@ -2,7 +2,7 @@
 type: decision
 id: ADR-0021
 status: accepted
-updated: 2026-12-21
+updated: 2026-12-24
 verified_by: pending (Joon, implementation review round 3)
 ---
 
@@ -252,7 +252,7 @@ observation criterion. Each criterion states whether a higher or a lower value i
 better. When two criteria select the same step, the step remains available until every
 reason to keep it has expired. Every validation event is a candidate for each
 criterion. Periodic saves are optional and independent of that rule, and
-`save_every=None` is the default, so a setting of `save_every` adds snapshots and
+`save_every=None` is the default, so a setting of `save_every` adds periodic checkpoints and
 never limits which steps can be selected. A researcher can restore a run by step, by the latest state or by
 criterion, and records the resolved step when publishing a comparison.
 
@@ -274,7 +274,7 @@ analytic normal form and then on a stored numerical reference.
 
 Five further tests follow from single rules of the decision.
 
-- **Shape.** `compare_phase` on a grid returns the leading spatial dimensions of the
+- **Shape.** `phase_field` on a grid returns the leading spatial dimensions of the
   grid, and its values agree with those of the flattened points in unequal batches
   (§1).
 - **Imports.** Importing `analysis` succeeds on a CPU without AUTO, and it imports

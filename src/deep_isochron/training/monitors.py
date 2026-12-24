@@ -228,14 +228,14 @@ class PhaseMonitor(eqx.Module):
     @eqx.filter_jit
     def __call__(self, model) -> dict[str, Array]:
         """Report arc MSE, conditional coverage and evidence on each domain."""
-        raw = phase_field(model, jnp.asarray(self.cycle_points)).filled(jnp.nan)
-        labels = jnp.asarray(self.cycle_phases)
+        raw = phase_field(model, self.cycle_points).filled(jnp.nan)
+        labels = self.cycle_phases
         tolerance = self.tolerance
         if self.orientation == "search":
             fit, losses, tie = search_phase_orientation(
                 raw, labels, tolerance=tolerance
             )
-            resultant = 1 - jnp.min(losses) / 2
+            resultant = 1 - jnp.where(fit.orientation == 1, losses[0], losses[1]) / 2
         else:
             fit, resultant = fit_phase_alignment(
                 raw, labels, orientation=int(self.orientation), tolerance=tolerance
@@ -245,7 +245,7 @@ class PhaseMonitor(eqx.Module):
         weights = self.weights
         region = self.region
         ref = self.reference.restrict(region).mask_nonfinite()
-        pred = phase_field(model, jnp.asarray(self.points)).mask_nonfinite()
+        pred = phase_field(model, self.points).mask_nonfinite()
         error = masked_map(
             lambda p, q: phase_difference(fit.to_reference(p), q) ** 2, pred, ref
         )

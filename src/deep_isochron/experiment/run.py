@@ -151,7 +151,9 @@ class Run:
         `FileExistsError` when `run_dir` already holds a run and `resume` is off;
         `FileNotFoundError` when it holds no checkpoint to resume from."""
         if resume:
-            return cls._resume(cfg, run_dir, metadata)
+            run = cls._resume(cfg, run_dir, metadata)
+            run._write()
+            return run
         d = Path(run_dir)
         if cls.exists(d):
             raise FileExistsError(
@@ -194,9 +196,7 @@ class Run:
                 ],
             },
         }
-        run = cls(previous.dir, cfg, meta)
-        run._write()
-        return run
+        return cls(previous.dir, cfg, meta)
 
     @classmethod
     def open(cls, run_dir: str | Path) -> Run:
@@ -422,6 +422,12 @@ class Experiment:
                 "trajectories": source.num_trajectories,
             },
             "x64": bool(cfg.x64),
+            "prediction": {
+                "route": "model",
+                "method": cfg.model.latent_dynamics.get("integration", "closed_form")
+                if cfg.model.kind == "conjugacy"
+                else "model",
+            },
             "git": dict(zip(("sha", "dirty"), git_state())),
         }
 
@@ -432,7 +438,11 @@ class Experiment:
         reference = prepare_reference(
             cfg, directory / "references" if continuing else None
         )
-        run = Run.from_config(cfg, directory, metadata, resume=continuing)
+        run = (
+            Run._resume(cfg, directory, metadata)
+            if continuing
+            else Run.from_config(cfg, directory, metadata)
+        )
         state = _template(cfg, trainer)
         if continuing:
             state = run.restore(state)
@@ -440,17 +450,17 @@ class Experiment:
 
         loaders = Loaders.from_config(cfg, source, device, start_step=start_step)
         run.metadata["batches_per_epoch"] = loaders.batches_per_epoch
-        run._write()
-        if reference is not None:
-            save_reference(reference, run.dir / "references")
-            run.metadata["reference"] = reference.identity
-            run._write()
+
         evaluator = build_validation(
             cfg.validation,
             windows=loaders.val,
             references=reference,
             t_split=validation_t_split(cfg, source),
         )
+        if reference is not None:
+            save_reference(reference, run.dir / "references")
+            run.metadata["reference"] = reference.identity
+        run._write()
         print(
             f"run {run.dir}: {cfg.num_steps} steps from step {start_step}; "
             f"{loaders.num_windows} windows per epoch in {loaders.batches_per_epoch} "

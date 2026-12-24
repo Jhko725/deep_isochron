@@ -66,7 +66,23 @@ def demonstrate(root: Path, system: str) -> None:
     cfg.validation.monitors.phase.enabled = True
     monitored = train(cfg, root / "on")
     cfg.validation.monitors.phase.enabled = False
+    cfg.validation.monitors.physics = False
+    cfg.validation.monitors.latent = False
     control = train(cfg, root / "off")
+
+    def selection(directory: Path):
+        """Read both observation losses from every validation."""
+        events = (directory / "evaluation.jsonl").read_text().splitlines()
+        return [
+            (
+                event["step"],
+                event["metrics"]["val/mse"],
+                event["metrics"]["val/final_mse"],
+            )
+            for event in map(json.loads, events)
+        ]
+
+    assert selection(root / "on") == selection(root / "off")
     assert eqx.tree_equal(
         jax.tree.leaves(eqx.filter(monitored, eqx.is_array)),
         jax.tree.leaves(eqx.filter(control, eqx.is_array)),
@@ -121,6 +137,12 @@ def replay(root: Path, system: str) -> None:
 
     scalar, coverage, prediction = score(
         ref, jnp.asarray(settings["region"]), jnp.asarray(settings["weights"])
+    )
+    np.testing.assert_allclose(
+        coverage, event["metrics"]["phase/reference_coverage"], rtol=0, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        prediction, event["metrics"]["phase/prediction_coverage"], rtol=0, atol=1e-12
     )
     assert np.isfinite(scalar)
     np.testing.assert_allclose(
