@@ -17,7 +17,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from deep_isochron.analysis import phase_offset
+from deep_isochron.analysis.model import align_phase_at_section
 from deep_isochron.analysis.ode import (
     asymptotic_phase,
     find_equilibrium,
@@ -185,9 +185,9 @@ def test_find_equilibrium_finds_the_normal_forms_origin(normal_form_cycle):
     assert bool(converged)
 
 
-def test_phase_offset_is_the_reference_origins_angle_in_the_models_phase():
+def test_align_phase_at_section_is_the_reference_origins_angle_in_the_models_phase():
     """For a model conjugate to the cycle's own normal form by the identity, with the
-    phase origin moved off ``(1, 0)``, `phase_offset` returns the polar angle of
+    origin moved off ``(1, 0)``, `align_phase_at_section` returns the polar angle of
     ``x0s[0]``, which is the normal form's own phase there: the polar angle over $2\\pi$
     for the counterclockwise form and its negative, wrapped, for the clockwise one. The
     sense is $+1$ for both, since a conjugacy model's phase increases with time whatever
@@ -198,7 +198,8 @@ def test_phase_offset_is_the_reference_origins_angle_in_the_models_phase():
         model = ConjugateLatentDynamics(
             form, BiLipschitzLinear(dim=2, max_lipschitz=2.0, key=jax.random.key(0))
         )
-        offset, sense = phase_offset(model, cycle)
+        fit = align_phase_at_section(model, cycle)
+        offset, sense = fit.offset, fit.orientation
         x0 = np.asarray(cycle.x0s[0])
         angle = np.arctan2(x0[1], x0[0])
         expected = wrap_phase(np.sign(float(form.w)) * angle / (2 * np.pi))
@@ -302,3 +303,26 @@ def test_fitzhugh_nagumo_phase_on_the_coworkers_isochrons(k):
     assert near.shape[0] >= 10
     result = _phase(cycle, near, PHASE_T_END["fitzhugh_nagumo"])
     assert _gap(result.phase, golden_phase(k)).max() < TOL["golden_phase"]
+
+
+def test_batched_section(hopf_cycle) -> None:
+    """Temporal order selects opposite hits, with missing and stationary lanes."""
+    from types import SimpleNamespace
+
+    from deep_isochron.analysis.model import align_phase_at_section
+
+    def fit(sign, height):
+        cycle = hopf_cycle
+        model = SimpleNamespace(
+            phase_direction=lambda: sign,
+            cycle_point=lambda t: (
+                cycle.section.point
+                + cycle.section.normal * (jnp.sin(2 * jnp.pi * t) - height)
+            ),
+        )
+        return align_phase_at_section(model, cycle, n_samples=16).offset
+
+    offsets = jax.jit(jax.vmap(fit))(
+        jnp.array([1.0, -1.0, 0.0, 1.0]), jnp.array([0.0, 0.0, 0.0, 2.0])
+    )
+    np.testing.assert_allclose(offsets, [0.0, 0.5, jnp.nan, jnp.nan])

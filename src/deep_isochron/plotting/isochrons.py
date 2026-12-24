@@ -30,11 +30,11 @@ from matplotlib.axes import Axes
 from matplotlib.colors import Colormap, Normalize
 
 from ..analysis.calibration import PhaseAlignment
-from ..analysis.comparison import compare_phase
-from ..analysis.model import align_phase_on_cycle
+from ..analysis.model import align_phase_on_cycle, phase_field
 from ..analysis.ode import find_equilibrium, Isochron, IsochronFoliation, LimitCycle
 from ..model.base import AbstractPhaseAmplitudeModel
 from ..model.conjugacy import ConjugateLatentDynamics
+from ..utils.masked import masked_map, MaskedArray
 from ..utils.numerics import phase_difference, wrap_phase
 from .style import colored_curve, pale
 from .trajectories import cycle_curve
@@ -100,7 +100,7 @@ def plot_phase_field(
 
 
 @dataclass(frozen=True)
-class PhaseComparison:
+class PhasePlotDiagnostics:
     """What `plot_phase_comparison` found beside its figure.
 
     **Attributes:**
@@ -115,7 +115,7 @@ class PhaseComparison:
     isochron_gaps: Float[np.ndarray, " k"]
 
 
-def _calibration(
+def _resolve_alignment(
     model, cycle: LimitCycle, alignment: PhaseAlignment | None
 ) -> PhaseAlignment:
     """Only the reference orbit may supply a missing calibration."""
@@ -132,7 +132,7 @@ def plot_phase_comparison(
     *,
     alignment: PhaseAlignment | None = None,
     name: str = "",
-) -> tuple[plt.Figure, PhaseComparison]:
+) -> tuple[plt.Figure, PhasePlotDiagnostics]:
     r"""The reference phase field, the model's phase field and their aligned difference,
     side by side.
 
@@ -152,14 +152,18 @@ def plot_phase_comparison(
 
     **Returns:**
 
-    The figure and the `PhaseComparison`.
+    The figure and the `PhasePlotDiagnostics`.
     """
-    alignment = _calibration(model, cycle, alignment)
+    alignment = _resolve_alignment(model, cycle, alignment)
     grid = jnp.stack(jnp.meshgrid(jnp.asarray(xs), jnp.asarray(ys)), axis=-1)
-    result = compare_phase(model, grid, jnp.asarray(field), alignment)
-    model_field = np.asarray(result.raw)
-    mask = np.asarray(result.reference_valid & result.predicted_valid)
-    residual = np.asarray(result.error)
+    raw = phase_field(model, grid).mask_nonfinite()
+    reference = MaskedArray(jnp.asarray(field), jnp.isfinite(field))
+    error = masked_map(
+        lambda p, q: phase_difference(alignment.to_reference(p), q), raw, reference
+    ).mask_nonfinite()
+    model_field = np.asarray(raw.values)
+    mask = np.asarray(error.valid)
+    residual = np.asarray(error.filled(jnp.nan))
     sense, offset = float(alignment.orientation), float(alignment.offset)
 
     fig, axes = plt.subplots(
@@ -198,7 +202,7 @@ def plot_phase_comparison(
         gaps.append(
             float(np.abs(phase_difference(phase, sense * iso.phase + offset)).max())
         )
-    return fig, PhaseComparison(alignment, np.asarray(gaps))
+    return fig, PhasePlotDiagnostics(alignment, np.asarray(gaps))
 
 
 def plot_isochron_match(
@@ -238,7 +242,7 @@ def plot_isochron_match(
     lo, hi = points.min(axis=0), points.max(axis=0)
     gaps: list[float] = []
     if model is not None:
-        alignment = _calibration(model, cycle, alignment)
+        alignment = _resolve_alignment(model, cycle, alignment)
         ax.plot(*_learned_curve(model).T, color="0.5", lw=1.0, ls="--")
         corners = np.array([[x, y] for x in (lo[0], hi[0]) for y in (lo[1], hi[1])])
         r_max = 1.1 * float(
@@ -354,7 +358,7 @@ def plot_isochron_hairpins(
         raise ValueError(f"no equilibrium by Newton from the centroid {centroid}.")
     q = np.asarray(q_array)
     q_model = np.asarray(model.equilibrium())
-    alignment = _calibration(model, cycle, alignment)
+    alignment = _resolve_alignment(model, cycle, alignment)
     isos = foliation.isochrons
     k = (
         int(np.argmin([np.linalg.norm(iso.points - q, axis=1).min() for iso in isos]))
@@ -462,7 +466,7 @@ __all__ = [
     "MASKED_COLOR",
     "PHASE_CMAP",
     "PHASE_NORM",
-    "PhaseComparison",
+    "PhasePlotDiagnostics",
     "plot_isochron_hairpins",
     "plot_isochron_match",
     "plot_phase_comparison",

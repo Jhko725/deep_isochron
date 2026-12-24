@@ -46,6 +46,10 @@ class ConjugateLatentDynamics(AbstractPhaseAmplitudeModel, AbstractODE):
 
     dim: int = eqx.field(static=True, init=False)
 
+    def phase_direction(self) -> Float[Array, ""]:
+        """Sign of raw phase advance along model predictions."""
+        return jnp.asarray(1.0)
+
     def phase(self, x):
         """``Θ_NF(H(x))``, in turns in ``[0, 1)`` as the normal form's phase is."""
         return self.latent_dynamics.phase(self.bijection(x))

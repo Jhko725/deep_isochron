@@ -14,13 +14,14 @@ from deep_isochron.analysis.comparison import (
     compare_phase,
     compare_transport,
     phase_errors,
-    phase_transect,
-    transect_crossings,
 )
 from deep_isochron.analysis.domains import map_points, reduce_region
+from deep_isochron.analysis.model import phase_field
+from deep_isochron.analysis.transect import phase_crossings, PhaseTransect
 from deep_isochron.model import ConjugateLatentDynamics
 from deep_isochron.model.invertible import BiLipschitzLinear
 from deep_isochron.systems import HopfNormalForm
+from deep_isochron.utils.masked import MaskedArray, unwrap
 from deep_isochron.utils.numerics import squared_distance
 
 
@@ -95,12 +96,26 @@ def test_transect_and_batches() -> None:
     for size in (None, 7):
         score = compare_phase(LinearPhase(), x, 2.5 * x[..., 0], fit, batch_size=size)
         np.testing.assert_allclose(score.mean_squared_error, 0.04)
-    zero, _ = fit_phase_alignment(p, p)
-    t = phase_transect(LinearPhase(), jnp.zeros(1), jnp.ones(1), zero, num_points=21)
-    np.testing.assert_allclose(transect_crossings(t, 0.25), [0.1, 0.5, 0.9])
-    gap = type(t)(t.parameter, t.points, t.raw, t.aligned, t.valid.at[10].set(False))
-    np.testing.assert_allclose(transect_crossings(gap, 0.25), [0.1, 0.9])
-    assert gap.lift[11] == gap.aligned[11]
+    u = jnp.linspace(0.0, 1.0, 21)
+    points = u[:, None]
+    raw = phase_field(LinearPhase(), points)
+    t = PhaseTransect(u, points, raw)
+    hits = phase_crossings(t, 0.25)
+    np.testing.assert_allclose(hits.values[hits.valid], [0.1, 0.5, 0.9])
+    gap = PhaseTransect(u, points, raw.restrict(raw.valid.at[10].set(False)))
+    hits = phase_crossings(gap, 0.25)
+    np.testing.assert_allclose(hits.values[hits.valid], [0.1, 0.9])
+    assert unwrap(gap.phase).values[11] == raw.values[11]
+
+
+def test_isolated_hits() -> None:
+    """Keep both endpoints and a tangent, excluding both edges of a plateau."""
+    x = jnp.array([0.0, 0.25, 0.0, 0.25, 0.0, 0.0, 0.25, 0.0])
+    s = 2.0 * jnp.arange(x.size)
+    hits = phase_crossings(
+        PhaseTransect(s, s[:, None], MaskedArray(x, jnp.ones_like(x, bool))), 0.0
+    )
+    np.testing.assert_array_equal(hits.values[hits.valid], [0.0, 4.0, 14.0])
 
 
 def test_deformation() -> None:

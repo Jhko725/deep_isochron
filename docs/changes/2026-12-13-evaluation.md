@@ -295,6 +295,8 @@ Paths are relative to `tests/`.
 
 - 3. Separate circular alignment and signed amplitude fits (after `84e9422`). Six targeted tests passed. Replace the remaining spatial comparison callers next.
 
+- 4. Align model phases and interpolate isolated crossings in physical distance (after `e3cf21c`). Four plotting, section and transect tests passed. A batched section test passed after replacing an invalid test fixture with the real Hopf cycle. Next separate flow prediction.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -422,3 +424,9 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/experiment/validation.py` — Separate circular alignment and signed amplitude fits | | |
 | `src/deep_isochron/plotting/isochrons.py` — Separate circular alignment and signed amplitude fits | | |
 | `tests/test_plotting.py` — Separate circular alignment and signed amplitude fits | | |
+| `src/deep_isochron/analysis/comparison/phase.py` — Align model phases and interpolate isolated crossings in physical distance | | |
+| `src/deep_isochron/analysis/transect.py` — Align model phases and interpolate isolated crossings in physical distance | | |
+| `src/deep_isochron/model/autoencoder.py` — Align model phases and interpolate isolated crossings in physical distance | | |
+| `src/deep_isochron/model/conjugacy.py` — Align model phases and interpolate isolated crossings in physical distance | | |
+| `src/deep_isochron/plotting/__init__.py` — Align model phases and interpolate isolated crossings in physical distance | | |
+| `tests/test_phase.py` — Align model phases and interpolate isolated crossings in physical distance | | |

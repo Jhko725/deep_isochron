@@ -1,14 +1,5 @@
 r"""Analyses of a trained model against a reference cycle.
 
-A model's phase has its own origin and may run either way round the cycle, so before a
-learned phase field, isochron or metric is compared with a reference, the two phases
-have to be aligned: ``phase_offset(model, cycle)`` gives the model's phase ``offset``
-where its learned cycle crosses the reference cycle's section in the direction of the
-flow, and the ``sense`` in which the model's phase advances in time, so that the
-reference phase $\vartheta$ corresponds to the model phase
-$\mathrm{sense}\cdot\vartheta + \mathrm{offset}$.
-Use ``compare_phase`` for the aligned error.
-
 This module is the seam between ``model/``, which knows no reference, and
 ``analysis.ode``, which knows no model (ADR-0012).
 """
@@ -18,92 +9,86 @@ from __future__ import annotations
 import equinox as eqx
 import jax
 import jax.numpy as jnp
-import optimistix as optx
 from jaxtyping import Array, Float
 
-from ..model.base import AbstractPhaseAmplitudeModel
-from ..utils.numerics import phase_difference, wrap_phase
+from ..systems import AbstractODE
+from ..utils.batching import batch_map
+from ..utils.masked import MaskedArray
+from ..utils.numerics import wrap_phase
 from .calibration import fit_phase_alignment, PhaseAlignment
-from .domains import map_points
 from .ode.limit_cycle import LimitCycle, TIME_TOL
 
 
-def phase_sense(
-    model: AbstractPhaseAmplitudeModel, cycle: LimitCycle
-) -> Float[Array, ""]:
-    """``+1`` when the model's phase increases along its own prediction, ``−1`` when it
-    decreases: the sign of the shortest-arc phase change over a thousandth of the
-    reference period from the reference cycle's phase origin."""
-    ts = jnp.array([0.0, 1e-3]) * cycle.period
-    xt, _ = model(ts, cycle.x0s[0])
-    return jnp.sign(phase_difference(model.phase(xt[1]), model.phase(xt[0])))
-
-
-def phase_offset(
-    model: AbstractPhaseAmplitudeModel,
-    cycle: LimitCycle,
-    *,
-    n_samples: int = 1024,
-    newton_steps: int = 8,
-) -> tuple[Float[Array, ""], Float[Array, ""]]:
-    r"""The model's phase at the reference cycle's phase 0, and the sense of its phase.
-
-    The learned cycle is sampled at `n_samples` phases; among its crossings of
-    ``cycle.section`` in the direction of the flow (the signed distance increasing
-    with the phase, in the model's sense), the one nearest ``cycle.x0s[0]`` is taken
-    and polished by ``optimistix.Newton`` on the signed distance.
-
-    **Arguments:**
-
-    - `model`: The trained model.
-    - `cycle`: The reference cycle, whose section and phase origin define phase 0.
-    - `n_samples`: The phases at which the learned cycle is sampled.
-    - `newton_steps`: The Newton steps allowed for the polish.
-
-    **Returns:**
-
-    ``(offset, sense)``: the model phase of the crossing, in turns, wrapped to
-    $[0, 1)$, and `phase_sense`. A reference phase $\vartheta$ is the model phase
-    $\mathrm{sense}\cdot\vartheta + \mathrm{offset}$.
-
-    A missing forward crossing or a failed polish returns an undefined offset.
-    """
-    sense = phase_sense(model, cycle)
-
-    def distance(theta, args):
-        del args
-        return cycle.section.signed_distance(model.cycle_point(theta))
-
-    thetas = jnp.linspace(0.0, 1.0, n_samples, endpoint=False)
-    values = jax.vmap(lambda t: distance(t, None))(thetas)
-    following = jnp.roll(values, -1)
-    forward = (values * following <= 0) & (sense * (following - values) > 0)
-    if not bool(forward.any()):
-        return jnp.asarray(jnp.nan), sense
-    points = jax.vmap(model.cycle_point)(thetas)
-    gap = jnp.linalg.norm(points - cycle.x0s[0], axis=1)
-    seed = thetas[jnp.argmin(jnp.where(forward, gap, jnp.inf))]
-    sol = optx.root_find(
-        distance,
-        optx.Newton(rtol=0.0, atol=TIME_TOL),
-        seed,
-        max_steps=newton_steps,
-        throw=False,
-    )
-    return jnp.where(
-        sol.result == optx.RESULTS.successful, wrap_phase(sol.value), jnp.nan
-    ), sense
+def phase_field(
+    model, points: Float[Array, "*domain dim"], *, batch_size: int | None = None
+) -> MaskedArray:
+    """Read raw turns with known basin restrictions. Unknown support is unrestricted."""
+    require(model, "phase field", "phase")
+    values = batch_map(model.phase, points, ndim=points.ndim - 1, batch_size=batch_size)
+    valid = jnp.ones(values.shape, bool)
+    if getattr(type(model), "in_basin", None) not in (None, AbstractODE.in_basin):
+        valid = batch_map(
+            model.in_basin, points, ndim=points.ndim - 1, batch_size=batch_size
+        )
+    return MaskedArray(values, valid)
 
 
 def align_phase_on_cycle(
     model, cycle: LimitCycle, *, orientation: int = 1, n_samples: int = 256
 ) -> PhaseAlignment:
-    """Fit once on an endpoint-free orbit in increasing reference turns."""
+    """Use one endpoint-free period of reference turns and known model support."""
     times, points = cycle.sample(n_samples)
+    raw = phase_field(model, points)
     fit, _ = fit_phase_alignment(
-        map_points(model.phase, points), times / cycle.period, orientation=orientation
+        raw.filled(jnp.nan), times / cycle.period, orientation=orientation
     )
     return fit
+
+
+def align_phase_at_section(
+    model, cycle: LimitCycle, *, n_samples: int = 1024, newton_steps: int = 8
+) -> PhaseAlignment:
+    """Polish the closest forward crossing in temporal order.
+
+    Missing crossings, zero direction or failed Newton steps give NaN offsets.
+    Fixed iteration counts permit batched failures under jit and vmap.
+    """
+    require(model, "section alignment", "cycle_point", "phase_direction")
+    if n_samples < 2 or newton_steps < 0:
+        raise ValueError("Invalid section sampling")
+    direction = model.phase_direction()
+    theta = wrap_phase(
+        jnp.where(direction < 0, -1.0, 1.0) * jnp.arange(n_samples) / n_samples
+    )
+    points = jax.vmap(model.cycle_point)(theta)
+    signed = cycle.section.signed_distance
+    d = jax.vmap(signed)(points)
+    forward = (d <= 0) & (jnp.roll(d, -1) > 0) & (jnp.abs(direction) == 1)
+    gap = jnp.linalg.norm(points - cycle.x0s[0], axis=-1)
+    seed = theta[jnp.argmin(jnp.where(forward, gap, jnp.inf))]
+
+    def distance(t):
+        """Evaluate the section in raw turns."""
+        return signed(model.cycle_point(wrap_phase(t)))
+
+    def step(_, state):
+        """Freeze failed lanes at a finite argument."""
+        t, ok = state
+        f, slope = jax.value_and_grad(distance)(t)
+        usable = ok & jnp.isfinite(f) & jnp.isfinite(slope) & (slope != 0)
+        candidate = t - jnp.where(usable, f, 0.0) / jnp.where(usable, slope, 1.0)
+        good = usable & jnp.isfinite(candidate)
+        return jnp.where(good, candidate, 0.0), good
+
+    t, ok = jax.lax.fori_loop(0, newton_steps, step, (seed, forward.any()))
+    f, slope = jax.value_and_grad(distance)(t)
+    ok = (
+        ok
+        & (jnp.abs(f) <= TIME_TOL)
+        & (slope * direction > 0)
+        & (jnp.abs(t - seed) <= 1 / n_samples + TIME_TOL)
+    )
+    return PhaseAlignment(direction, jnp.where(ok, wrap_phase(t), jnp.nan))
 
 
 def require(model, operation: str, *names: str) -> None:
@@ -130,9 +115,11 @@ def deformation(model, points: Array, *, batch_size: int | None = None) -> Defor
     """Evaluate the map alone, keeping singular and poorly conditioned points."""
     require(model, "deformation", "bijection")
     h = model.bijection
-    jac = map_points(jax.jacfwd(h), points, batch_size)
+    jac = batch_map(jax.jacfwd(h), points, ndim=points.ndim - 1, batch_size=batch_size)
     sv = jnp.linalg.svd(jac, compute_uv=False)
-    radius = jnp.linalg.norm(map_points(h, points, batch_size), axis=-1)
+    radius = jnp.linalg.norm(
+        batch_map(h, points, ndim=points.ndim - 1, batch_size=batch_size), axis=-1
+    )
     return Deformation(
         points, jac, sv, jnp.linalg.det(jac), sv[..., 0] / sv[..., -1], radius
     )

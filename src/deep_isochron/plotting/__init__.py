@@ -38,7 +38,7 @@ from .inn_stack import (
 )
 from .isochrons import (
     HairpinMatch as HairpinMatch,
-    PhaseComparison as PhaseComparison,
+    PhasePlotDiagnostics as PhasePlotDiagnostics,
     plot_isochron_hairpins as plot_isochron_hairpins,
     plot_isochron_match as plot_isochron_match,
     plot_phase_comparison as plot_phase_comparison,

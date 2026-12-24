@@ -1,9 +1,7 @@
 """Pointwise phase errors and lifts in a single calibrated convention."""
 
 import equinox as eqx
-import jax
 import jax.numpy as jnp
-import numpy as np
 from jaxtyping import Array
 
 from ...systems import AbstractODE
@@ -151,56 +149,3 @@ def compare_phase(
         predicted_membership=basin,
         converged=converged,
     )
-
-
-class PhaseTransect(eqx.Module):
-    """A segment in physical space with phase in both conventions."""
-
-    parameter: Array
-    points: Array
-    raw: Array
-    aligned: Array
-    valid: Array
-
-    @property
-    def lift(self) -> Array:
-        """Restart the lift at every gap."""
-
-        def advance(previous, current):
-            """Extend one interval by the shortest arc."""
-            q, ok = current
-            value = jnp.where(
-                ok,
-                jnp.where(
-                    jnp.isfinite(previous), previous + phase_difference(q, previous), q
-                ),
-                jnp.nan,
-            )
-            return value, value
-
-        return jax.lax.scan(advance, jnp.asarray(jnp.nan), (self.aligned, self.valid))[
-            1
-        ]
-
-
-def phase_transect(
-    model, start: Array, end: Array, alignment: PhaseAlignment, *, num_points: int
-) -> PhaseTransect:
-    """Sample both endpoints and the interior at uniform spacing."""
-    u = jnp.linspace(0.0, 1.0, num_points)
-    points = start + u[:, None] * (end - start)
-    field = compare_phase(model, points, jnp.zeros_like(u), alignment)
-    assert field.raw is not None
-    return PhaseTransect(u, points, field.raw, field.aligned, field.predicted_valid)
-
-
-def transect_crossings(transect: PhaseTransect, phase: float) -> np.ndarray:
-    """Interpolate isolated crossings of all integer translates on the host."""
-    u = np.asarray(transect.parameter)
-    y = np.asarray(transect.lift) - phase
-    hits = set(u[np.isfinite(y) & (y == np.rint(y))])
-    for i, (a, b) in enumerate(zip(y, y[1:])):
-        if np.isfinite(a) and np.isfinite(b) and a != b:
-            for level in range(int(np.floor(min(a, b))) + 1, int(np.ceil(max(a, b)))):
-                hits.add(u[i] + (level - a) / (b - a) * (u[i + 1] - u[i]))
-    return np.asarray(sorted(hits))

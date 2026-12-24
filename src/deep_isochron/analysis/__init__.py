@@ -8,7 +8,7 @@ trajectories: the cycle, the settling time, the winding direction. ``Cycle``
 2026-10-15 (ADR-0012 amendment) the ODE half comes first and starts from
 ``CrossSection``, ``PoincareMap`` and ``LimitCycle``, with ``Cycle`` one object among
 several rather than the organizing one. ``analysis.model`` holds the analyses of a
-trained model against a reference: ``phase_offset`` aligns the model's phase with a
+trained model: ``align_phase_on_cycle`` aligns the model's phase with a
 cycle's.
 """
 
@@ -17,6 +17,4 @@ from .errors import NotConvergedError as NotConvergedError
 from .model import (
     Deformation as Deformation,
     deformation as deformation,
-    phase_offset as phase_offset,
-    phase_sense as phase_sense,
 )

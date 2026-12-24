@@ -107,6 +107,10 @@ class PhaseAmplitudeAutoencoder(AbstractPhaseAmplitudeModel):
         """``f_dec``: the decoder MLP."""
         return self.decoder(y)
 
+    def phase_direction(self) -> Float[Array, ""]:
+        """Sign of raw phase advance along model predictions."""
+        return jnp.sign(self.latent_dynamics.omega)
+
     def phase(self, x: Float[Array, " obs_dim"]) -> Float[Array, ""]:
         """The learned asymptotic phase ``Θ(X) = atan2(Y2, Y1) / 2π`` wrapped to
         ``[0, 1)``, in turns (Eq. 19 in the angle form)."""

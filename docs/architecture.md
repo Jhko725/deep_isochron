@@ -96,6 +96,7 @@ deep_isochron
 │                            training-run path
 ├── analysis/                the limit cycle and its neighborhood, numerically  ── ADR-0012
 │   ├── domains.py           spatial batching, weighted sums, counts and masses
+│   ├── transect.py          isolated phase crossings in physical arc length
 │   ├── calibration.py       paired phase and amplitude fits
 │   ├── comparison/          pointwise comparisons
 │   │   ├── conjugacy.py     flows, fields, transport rates and invariants
@@ -108,8 +109,8 @@ deep_isochron
 │   │                        PTP phase → period by regression → Fourier curve → converged;
 │   │                        orientation(points) (signed area of a closed polygon)
 │   ├── errors.py            NotConvergedError (stage, message, last iterate)
-│   ├── model.py             a trained model against a reference: phase_offset(model, cycle)
-│   │                        -> (offset, sense), phase_sense — the seam between model/ and
+│   ├── model.py             raw phase fields, cycle and section alignment,
+│   │                        deformation and model capabilities shared with
 │   │                        analysis.ode (neither knows the other)
 │   └── ode/                 from an AbstractODE (status: roadmap Phase E)     ── ADR-0014/15
 │       │                    results are fixed-shape eqx.Modules; functions of them
