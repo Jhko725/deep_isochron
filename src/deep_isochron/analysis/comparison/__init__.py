@@ -1,15 +1,6 @@
 """Pointwise comparisons of models, reference fields and observations."""
 
-from .conjugacy import (
-    compare_fields as compare_fields,
-    compare_flow as compare_flow,
-    compare_invariants as compare_invariants,
-    compare_transport as compare_transport,
-    FieldComparison as FieldComparison,
-    FlowComparison as FlowComparison,
-    InvariantComparison as InvariantComparison,
-    TransportComparison as TransportComparison,
-)
+from .conjugacy import compare_invariants as compare_invariants
 from .phase import (
     compare_phase as compare_phase,
     phase_errors as phase_errors,

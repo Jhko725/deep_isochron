@@ -148,6 +148,9 @@ class ClosedFormIntegration(AbstractFlowIntegration):
 
     The phase is in turns and increases with time for either sign of $\omega_1$
     (ADR-0020).
+
+    DG(0) is the latent vector field Jacobian at the equilibrium. The
+    trajectory stays zero there but its derivative is exp(t DG(0)).
     """
 
     @eqx.filter_jit

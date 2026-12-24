@@ -97,9 +97,10 @@ deep_isochron
 ├── analysis/                the limit cycle and its neighborhood, numerically  ── ADR-0012
 │   ├── domains.py           spatial batching, weighted sums, counts and masses
 │   ├── transect.py          isolated phase crossings in physical arc length
+│   ├── conjugacy.py         flow prediction, fields and phase velocity
 │   ├── calibration.py       paired phase and amplitude fits
 │   ├── comparison/          pointwise comparisons
-│   │   ├── conjugacy.py     flows, fields, transport rates and invariants
+│   │   ├── conjugacy.py     legacy invariant comparison
 │   │   ├── phase.py         aligned phases, coverage, lifts and crossings
 │   ├── cycle.py             Cycle: planar closed curve as a Fourier series in a phase
 │   │                        uniform in time, + period; from_points, circle, distance,

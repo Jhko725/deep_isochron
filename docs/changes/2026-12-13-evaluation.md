@@ -297,6 +297,8 @@ Paths are relative to `tests/`.
 
 - 4. Align model phases and interpolate isolated crossings in physical distance (after `e3cf21c`). Four plotting, section and transect tests passed. A batched section test passed after replacing an invalid test fixture with the real Hopf cycle. Next separate flow prediction.
 
+- 5. Separate signed lag prediction from field and transport residuals (after `c50cd2e`). The comparison suite passed all 15 tests. Keep the unit-circle JVP pending evidence for both seam conventions. Next verify invariant orientation.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -430,3 +432,6 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/model/conjugacy.py` — Align model phases and interpolate isolated crossings in physical distance | | |
 | `src/deep_isochron/plotting/__init__.py` — Align model phases and interpolate isolated crossings in physical distance | | |
 | `tests/test_phase.py` — Align model phases and interpolate isolated crossings in physical distance | | |
+| `src/deep_isochron/analysis/comparison/conjugacy.py` — Separate signed lag prediction from field and transport residuals | | |
+| `src/deep_isochron/analysis/conjugacy.py` — Separate signed lag prediction from field and transport residuals | | |
+| `src/deep_isochron/systems/normal_forms/integration.py` — Separate signed lag prediction from field and transport residuals | | |
