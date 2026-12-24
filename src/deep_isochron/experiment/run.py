@@ -92,7 +92,9 @@ def _check_resume(changes: dict, cfg: DictConfig, step: int) -> None:
         "resume",
     }
     for key in changes:
-        if key not in allowed and not key.startswith(("validation.phase.", "wandb.")):
+        if key not in allowed and not key.startswith(
+            ("validation.phase.", "reference.", "wandb.")
+        ):
             raise ValueError(f"{key} requires a separate run")
     if cfg.num_steps <= step or cfg.num_steps < changes.get("num_steps", [0])[0]:
         raise ValueError("Extend num_steps beyond the last checkpoint")
@@ -414,7 +416,7 @@ class Experiment:
         _validate_policy(cfg)
         source = build_source(cfg.data)
         trainer = build_trainer(cfg)
-        reference = prepare_reference(cfg)
+
         assert source.metadata is not None
         metadata: dict[str, Any] = {
             "config": config,
@@ -429,7 +431,11 @@ class Experiment:
         if resume and cfg.resume:
             raise ValueError("Specify resume=True or cfg.resume, not both")
         continuing = resume or bool(cfg.resume)
-        run = Run.from_config(cfg, cfg.resume or run_dir, metadata, resume=continuing)
+        directory = Path(cfg.resume or run_dir)
+        reference = prepare_reference(
+            cfg, directory / "references" if continuing else None
+        )
+        run = Run.from_config(cfg, directory, metadata, resume=continuing)
         state = _template(cfg, trainer)
         if continuing:
             state = run.restore(state)

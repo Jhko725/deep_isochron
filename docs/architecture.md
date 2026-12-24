@@ -154,7 +154,7 @@ deep_isochron
 │       │                    the field (Optimistix), for the phaseless point of a cycle
 │       ├── phase.py         asymptotic_phase(cycle, x, t_end=) → AsymptoticPhase (phase,
 │       │                    distance, discrepancy): flow, read off the cycle twice;
-│       │                    phase_grid (host-side, lax.map chunks) → field, mask, result
+│       │                    phase_at_points (host-side, lax.map chunks) → field, mask, result
 │       └── floquet.py       floquet(cycle, method=) → Floquet, dispatching over
 │                            floquet_periodic_schur (seeded chain on the segment
 │                            Jacobians: the method, with Floquet vectors at every mesh
@@ -253,11 +253,12 @@ paper/                       the manuscript, as a git submodule: the private rep
 
 configs/train.yaml + {data,model,loss,schedule,optimizer,wandb}/   the composed experiment
 configs/cycle/ (schema CycleConfig)                                a system's cycle and phase 0
-configs/phase_field/ (schema PhaseFieldConfig)                     t_end of phase_grid, per system
+configs/phase_field/ (schema PhaseFieldConfig)                     t_end of phase_at_points, per system
 configs/isochrons/ (schema IsochronConfig; composes data + cycle)  reference isochrons
 configs/hydra/launcher/slurm.yaml                                  SLURM jobs (submitit)
 scripts/                                        the command-line entry points (scripts/README.md)
 ├── train.py                                    Hydra entry point: one training run
+├── generate_reference.py (+ configs/reference/) independent phase archive generation
 ├── generate_data.py (+ configs/data/)          Hydra entry point for data generation
 ├── compute_isochrons.py (+ configs/isochrons/) Hydra entry point for AUTO isochrons
 ├── install_auto.sh                             AUTO-07p's Fortran tree at the pinned commit

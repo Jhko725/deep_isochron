@@ -69,7 +69,7 @@ class CycleConfig:
 @dataclass
 class PhaseFieldConfig:
     """The schema of ``configs/phase_field/``: how a system's asymptotic phase field is
-    read off by `phase_grid` (route (a) of ``docs/design/phase-field.md`` §3.1).
+    read off by `phase_at_points` (route (a) of ``docs/design/phase-field.md`` §3.1).
 
     **Attributes:**
 

@@ -14,16 +14,18 @@ from ..training.validation import Validation
 from ..utils.masked import masked_map, MaskedArray, spatial_weights
 from ..utils.numerics import phase_difference
 from .references import (
-    compute_reference,
+    _digest,
+    build_reference,
     load_reference,
     PhaseReference,
+    reference_inputs,
 )
 
 
 def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
     """Fit on the orbit once and report error and both coverage fractions."""
-    raw = phase_field(model, jnp.asarray(reference.calibration)).filled(jnp.nan)
-    labels = jnp.asarray(reference.labels)
+    raw = phase_field(model, jnp.asarray(reference.cycle_points)).filled(jnp.nan)
+    labels = jnp.asarray(reference.cycle_phases)
     tolerance = settings["tolerance"]
     if settings["orientation"] == "search":
         fit, losses, tie = search_phase_orientation(raw, labels, tolerance=tolerance)
@@ -38,7 +40,7 @@ def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
     weights = spatial_weights(q.shape, jnp.asarray(settings["weights"]))
     region = jnp.broadcast_to(jnp.asarray(settings["region"], bool), q.shape)
     ref = MaskedArray(q, region).mask_nonfinite()
-    for support in (reference.membership, reference.converged):
+    for support in (reference.in_basin, reference.converged):
         if support is not None:
             ref = ref.restrict(jnp.asarray(support))
     pred = phase_field(model, jnp.asarray(reference.points)).mask_nonfinite()
@@ -71,19 +73,26 @@ def phase_monitor(model, reference: PhaseReference, settings: dict) -> dict:
     }
 
 
-def prepare_reference(cfg: DictConfig) -> PhaseReference | None:
+def prepare_reference(
+    cfg: DictConfig, archive: Path | None = None
+) -> PhaseReference | None:
     """Resolve an opt-in monitor before the run creates or rewrites any metadata."""
     v = cfg.validation.phase
     if not v.enabled:
         return None
     system = OmegaConf.to_container(cfg.data.system, resolve=True)
     assert isinstance(system, dict)
-    if v.path:
+    if bool(v.path) == bool(v.build):
+        raise ValueError("Choose a reference path or explicit build")
+    recipe = reference_inputs(cfg.reference) if v.build else None
+    identity = _digest(recipe) if recipe is not None else Path(v.path).stem
+    local = archive / f"{identity}.npz" if archive is not None else None
+    if local is not None and local.exists():
+        ref = load_reference(local, expected=recipe)
+    elif v.path:
         ref = load_reference(Path(v.path))
     else:
-        axis = jnp.linspace(v.lower, v.upper, v.size)
-        points = jnp.stack(jnp.meshgrid(axis, axis), axis=-1)
-        ref = compute_reference(system, points, samples=v.samples)
+        ref = build_reference(cfg.reference)
     if ref.inputs["system"] != system:
         warnings.warn("Reference system differs from the training system", stacklevel=2)
     return ref

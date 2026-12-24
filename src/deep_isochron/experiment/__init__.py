@@ -46,7 +46,7 @@ from .isochrons import (
 from .logging import build_logger as build_logger
 from .model import build_inn as build_inn, build_model as build_model
 from .references import (
-    compute_reference as compute_reference,
+    build_reference as build_reference,
     load_reference as load_reference,
     save_reference as save_reference,
 )

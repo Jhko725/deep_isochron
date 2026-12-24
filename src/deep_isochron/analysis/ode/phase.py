@@ -19,7 +19,7 @@ the period in $[0, 1)$ and increases along the flow (ADR-0020), as in
 ``model/base.py``. `asymptotic_phase` reads the phase off at $t_{\rm end}$ and again
 one period later and reports the gap between the two readings and the distance from
 the cycle, so that a point whose orbit has not converged is flagged rather than given
-a wrong phase. `phase_grid` evaluates it on a grid in chunks and masks the flagged
+a wrong phase. `phase_at_points` evaluates it on a grid in chunks and masks the flagged
 points.
 """
 
@@ -124,55 +124,37 @@ def asymptotic_phase(
     )
 
 
-def phase_grid(
+def phase_at_points(
     cycle: LimitCycle,
-    xs: Float[ArrayLike, " nx"],
-    ys: Float[ArrayLike, " ny"],
+    points: Float[ArrayLike, "*domain dim"],
     *,
     t_end: float,
-    batch_size: int = 4096,
+    batch_size: int | None = 4096,
     tol_phase: float = 1e-6,
     tol_distance: float = 1e-6,
     n_samples: int = 1024,
     newton_steps: int = 4,
-) -> tuple[Float[Array, "ny nx"], Bool[Array, "ny nx"], AsymptoticPhase]:
-    r"""The asymptotic phase on the grid ``xs`` $\times$ ``ys`` of a planar cycle,
-    with the points whose read-off is not trusted masked.
+) -> tuple[Bool[Array, "*domain"], AsymptoticPhase]:
+    """Read raw phase at arbitrary physical points of an attracting cycle.
 
-    A host-side driver: it jits `asymptotic_phase` over chunks of `batch_size` points
-    (``jax.lax.map``), so the memory of one chunk bounds the memory of the grid.
-
-    **Arguments:**
-
-    - `cycle`: An attracting planar orbit, with phase 0 at ``cycle.x0s[0]``.
-    - `xs`, `ys`: The grid coordinates, shapes ``(nx,)`` and ``(ny,)``.
-    - `t_end`: As for `asymptotic_phase`.
-    - `batch_size`: The number of points per chunk.
-    - `tol_phase`: A point is kept when its two readings differ by less than this.
-    - `tol_distance`: A point is kept when its orbit ends closer to the cycle than this.
-    - `n_samples`, `newton_steps`: As for `nearest_cycle_time`.
-
-    **Returns:**
-
-    ``(field, mask, result)``: the phase with ``nan`` where masked, shape
-    ``(ny, nx)`` with ``field[i, j]`` at ``(xs[j], ys[i])``; the mask of the kept
-    points; and the `AsymptoticPhase` of every point, masked or not.
-
-    **Raises:**
-
-    `RuntimeError` when float64 is off, since the read-off needs the cycle to rounding;
-    `ValueError` for a cycle that is not planar or was found in reverse time.
+    Return convergence separately, applying both the distance in physical
+    units and the one-period discrepancy in turns. The host driver compiles
+    bounded batches. Sampling for nearest-point Newton is independent of
+    the calibration orbit.
     """
+    from ...utils.batching import batch_map
+
     if not jax.config.read("jax_enable_x64"):
         raise RuntimeError(
-            "phase_grid needs float64: set jax.config.update('jax_enable_x64', True)."
+            "Enable float64 with jax.config.update('jax_enable_x64', True)."
         )
-    if cycle.dim != 2:
-        raise ValueError(
-            f"phase_grid needs a planar cycle; this one has dim {cycle.dim}."
-        )
-    grid_x, grid_y = jnp.meshgrid(jnp.asarray(xs, float), jnp.asarray(ys, float))
-    points = jnp.stack([grid_x.ravel(), grid_y.ravel()], axis=1)
+    points = jnp.asarray(points, dtype=float)
+    if points.shape[-1] != cycle.dim or cycle.reverse_time:
+        raise ValueError("Expected points matching the attracting cycle")
+    if not (
+        tol_phase >= 0 and tol_distance >= 0 and n_samples > 0 and newton_steps >= 0
+    ):
+        raise ValueError("Invalid read-off settings")
 
     @eqx.filter_jit
     def evaluate(cycle, points, t_end):
@@ -181,13 +163,11 @@ def phase_grid(
                 cycle, x, t_end=t_end, n_samples=n_samples, newton_steps=newton_steps
             )
 
-        return jax.lax.map(phase_of, points, batch_size=batch_size)
+        return batch_map(phase_of, points, ndim=points.ndim - 1, batch_size=batch_size)
 
     result = evaluate(cycle, points, jnp.asarray(t_end, dtype=float))
-    result = jax.tree.map(lambda a: a.reshape(grid_x.shape), result)
     mask = (result.discrepancy < tol_phase) & (result.distance < tol_distance)
-    field = jnp.where(mask, result.phase, jnp.nan)
-    return field, mask, result
+    return mask, result
 
 
-__all__ = ["AsymptoticPhase", "asymptotic_phase", "phase_grid"]
+__all__ = ["AsymptoticPhase", "asymptotic_phase", "phase_at_points"]

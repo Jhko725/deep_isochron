@@ -311,3 +311,4 @@ the rows, and the branch that takes it.
 | 2026-12-24 | `evaluation` | Align model phases and interpolate isolated crossings in physical distance. |
 | 2026-12-24 | `evaluation` | Separate signed lag prediction from field and transport residuals. |
 | 2026-12-24 | `evaluation` | Separate intrinsic invariants and require signed rotation data. |
+| 2026-12-24 | `evaluation` | Build and verify independent version 3 phase archives. |

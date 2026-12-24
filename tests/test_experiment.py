@@ -350,12 +350,18 @@ def test_resume_preserves_monitor_events_and_updates(data_dir, tmp_path):
     from deep_isochron.experiment.validation import phase_monitor
 
     directory = tmp_path / "continued"
-    cfg = tiny(data_dir, "validation.phase.enabled=true", "validation.phase.size=4")
+    cfg = tiny(
+        data_dir,
+        "validation.phase.enabled=true",
+        "validation.phase.build=true",
+        "reference.grid.size=4",
+    )
     train(cfg, directory)
     extended = tiny(
         data_dir,
         "validation.phase.enabled=true",
-        "validation.phase.size=6",
+        "validation.phase.build=true",
+        "reference.grid.size=6",
         "checkpoint.save_every=1",
         "num_steps=5",
     )

@@ -1,0 +1,8 @@
+system: ${data.system}
+numerical: false
+samples: 64
+grid:
+  lower: -1.5
+  upper: 1.5
+  size: 8
+batch_size: 64

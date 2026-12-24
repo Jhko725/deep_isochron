@@ -14,8 +14,8 @@ from deep_isochron.analysis.calibration import (
 )
 from deep_isochron.analysis.model import phase_field
 from deep_isochron.experiment import (
+    build_reference,
     compose,
-    compute_reference,
     generate_dataset,
     load_reference,
     load_run,
@@ -43,22 +43,26 @@ def demonstrate(root: Path, system: str) -> None:
         "validation.batch=8",
         "num_steps=6",
         "eval_every=2",
-        "validation.phase.size=6",
+        "reference.grid.size=6",
     )
     generate_dataset(cfg.data)
     if system == "fhn":
         axis = jnp.linspace(-1.5, 1.5, 6)
         points = jnp.stack(jnp.meshgrid(axis, axis), axis=-1)
-        ref = compute_reference(
-            dict(cfg.data.system),
-            points,
-            numerical=True,
-            start=(3.0, 3.0),
-            t_end=100.0,
-            samples=128,
-            batch_size=6,
+        ref = build_reference(
+            dict(
+                system=dict(cfg.data.system),
+                points=points,
+                numerical=True,
+                start=(3.0, 3.0),
+                t_end=100.0,
+                samples=128,
+                batch_size=6,
+            ),
         )
         cfg.validation.phase.path = str(save_reference(ref, root / "cache"))
+    else:
+        cfg.validation.phase.build = True
     cfg.validation.phase.enabled = True
     monitored = train(cfg, root / "on")
     cfg.validation.phase.enabled = False
@@ -86,8 +90,8 @@ def replay(root: Path, system: str) -> None:
     event = next(row for row in events if row["step"] == int(state.step))
     ref = load_reference(directory / "references" / (event["reference"] + ".npz"))
     settings = event["validation"]["phase"]
-    raw = phase_field(state.model, jnp.asarray(ref.calibration)).filled(jnp.nan)
-    labels = jnp.asarray(ref.labels)
+    raw = phase_field(state.model, jnp.asarray(ref.cycle_points)).filled(jnp.nan)
+    labels = jnp.asarray(ref.cycle_phases)
     tolerance = settings["tolerance"]
     if settings["orientation"] == "search":
         fit, losses, tie = search_phase_orientation(raw, labels, tolerance=tolerance)
@@ -101,7 +105,7 @@ def replay(root: Path, system: str) -> None:
         raw = phase_field(state.model, jnp.asarray(reference.points), batch_size=7)
         q = jnp.asarray(reference.phase)
         valid = jnp.isfinite(q) & region
-        for support in (reference.membership, reference.converged):
+        for support in (reference.in_basin, reference.converged):
             if support is not None:
                 valid = valid & support
         overlap = valid & raw.valid & jnp.isfinite(raw.values)
@@ -136,17 +140,19 @@ def replay(root: Path, system: str) -> None:
     axis = jnp.linspace(-0.15, 0.15, 8)
     center = jnp.array([0.90656707, -0.25820883]) if system == "fhn" else jnp.zeros(2)
     points = center + jnp.stack(jnp.meshgrid(axis, axis), axis=-1)
-    fine = compute_reference(
-        ref.inputs["system"],
-        points,
-        numerical=system == "fhn",
-        start=(3.0, 3.0),
-        t_end=100.0,
-        samples=ref.inputs["samples"],
-        batch_size=8,
+    fine = build_reference(
+        dict(
+            system=ref.inputs["system"],
+            points=points,
+            numerical=system == "fhn",
+            start=(3.0, 3.0),
+            t_end=100.0,
+            samples=ref.inputs["samples"],
+            batch_size=8,
+        ),
     )
     assert fine.identity != ref.identity
-    np.testing.assert_array_equal(fine.calibration, ref.calibration)
+    np.testing.assert_array_equal(fine.cycle_points, ref.cycle_points)
     save_reference(fine, directory / "references")
     print("refined", fine.identity, *map(float, score(fine, True, 1.0)))
 

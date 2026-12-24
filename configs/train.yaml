@@ -3,6 +3,7 @@
 # dataset file is located by the hash of that config and must already exist.
 defaults:
   - data: bautin
+  - reference: analytical
   - model: conjugacy
   - loss: conjugacy
   - schedule: constant
@@ -32,10 +33,7 @@ validation:
   phase:
     enabled: false
     path: null
-    size: 8
-    lower: -1.5
-    upper: 1.5
-    samples: 64
+    build: false
     orientation: 1
     weights: 1.0
     region: true

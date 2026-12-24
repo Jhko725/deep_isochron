@@ -75,7 +75,7 @@ def plot_phase_field(
     **Arguments:**
 
     - `ax`: The axes to draw on.
-    - `xs`, `ys`: The grid, as for `analysis.ode.phase_grid`.
+    - `xs`, `ys`: The grid, as for `analysis.ode.phase_at_points`.
     - `field`: The phases on the grid, ``nan`` where masked.
     - `cycle`: The reference cycle.
     - `isochrons`: The reference isochrons; none draws the field alone.

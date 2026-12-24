@@ -159,6 +159,9 @@ evaluator), and `train(cfg, run_dir)` is `Experiment.from_config(...).train()`.
   include physical system, coordinates, phase origin, calibration sampling, grid,
   numerical settings and algorithm version. A numerical field depends on its
   shooting recipe and cycle. A different grid leaves existing files available.
+  Build a reference explicitly or supply a digest-named archive. Version 3
+  stores the realized orbit and period outside the recipe. Verify the local
+  payload before resume and retain each earlier archive when settings change.
   Each evaluation records the reference identity, weights, region, thresholds,
   score, coverage and step in `evaluation.jsonl`. See [ADR-0021](0021-scientific-evaluation.md).
 - **The final step is always checkpointed**: `Checkpointer.save(..., force=True)`
@@ -242,3 +245,4 @@ Alternatives rejected for a single decision are listed under that decision.
   `PhaseFieldConfig`, `t_end` of `phase_grid` per system), composed on its own by
   `compose_group`; the isochron configs do not carry it, since it is not theirs.
 - 2026-12-21 (`evaluation`) — amended for the contracts in [ADR-0021](0021-scientific-evaluation.md).
+- 2026-12-24 (`evaluation`) — separate reference construction from scoring.

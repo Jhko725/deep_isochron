@@ -1,0 +1,5 @@
+defaults:
+  - data: bautin
+  - reference: analytical
+  - _self_
+directory: references

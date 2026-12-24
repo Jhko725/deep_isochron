@@ -301,6 +301,8 @@ Paths are relative to `tests/`.
 
 - 6. Separate intrinsic invariants and require signed rotation data (after `1850254`). Review found no remaining Python callers of retired modules. All 27 targeted checks passed. Fixed tuple typing and unsupported latent dynamics, then ty passed. Next archive independent references.
 
+- 7. Build and verify independent version 3 phase archives (after `bd5031a`). Both generation commands ran and seven targeted tests passed, including moved and damaged archives. Version 2 files retain their original reader at 104f14d. Next bind numerical monitor inputs.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -443,3 +445,18 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/analysis/invariants.py` — Separate intrinsic invariants and require signed rotation data | | |
 | `src/deep_isochron/experiment/references.py` — Separate intrinsic invariants and require signed rotation data | | |
 | `tests/test_analysis_ode.py` — Separate intrinsic invariants and require signed rotation data | | |
+| `configs/generate_reference.yaml` — Build and verify independent version 3 phase archives | | |
+| `configs/reference/analytical.yaml` — Build and verify independent version 3 phase archives | | |
+| `configs/reference/numerical.yaml` — Build and verify independent version 3 phase archives | | |
+| `configs/train.yaml` — Build and verify independent version 3 phase archives | | |
+| `docs/decisions/0011-experiment-layer.md` — Build and verify independent version 3 phase archives | | |
+| `ksiam_animations.ipynb` — Build and verify independent version 3 phase archives | | |
+| `prototype_analysis.ipynb` — Build and verify independent version 3 phase archives | | |
+| `scripts/generate_reference.py` — Build and verify independent version 3 phase archives | | |
+| `src/deep_isochron/analysis/ode/__init__.py` — Build and verify independent version 3 phase archives | | |
+| `src/deep_isochron/analysis/ode/phase.py` — Build and verify independent version 3 phase archives | | |
+| `src/deep_isochron/experiment/__init__.py` — Build and verify independent version 3 phase archives | | |
+| `src/deep_isochron/experiment/isochrons.py` — Build and verify independent version 3 phase archives | | |
+| `src/deep_isochron/experiment/run.py` — Build and verify independent version 3 phase archives | | |
+| `tests/test_experiment.py` — Build and verify independent version 3 phase archives | | |
+| `tests/test_replay.py` — Build and verify independent version 3 phase archives | | |

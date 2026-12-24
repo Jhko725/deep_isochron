@@ -10,12 +10,12 @@ shooting) are exported for reuse and whose result ``LimitCycle`` samples itself;
 and exponents of a ``LimitCycle`` by the seeded periodic Schur chain, with the
 monodromy and Liouville routes as checks. O3 is ``asymptotic_phase``, the asymptotic
 phase of a point by forward integration and a read-off on the cycle, and
-``phase_grid``, its masked field on a grid; ``find_equilibrium`` finds the equilibrium
+``phase_at_points``, its readings on a grid; ``find_equilibrium`` finds the equilibrium
 near a guess by Newton on the field, for the phaseless point of a planar cycle.
 Results are fixed-shape ``eqx.Module``
 pytrees; the functions of them, ``f(cycle, ...)``, are jit- and vmap-compatible and
 left unjitted, and the host-side drivers ``find_limit_cycle``, ``reanchor``,
-``fixed_point`` and ``phase_grid`` jit the stages they call. O7 is
+``fixed_point`` and ``phase_at_points`` jit the stages they call. O7 is
 ``isochron_foliation``, the isochrons of a planar cycle by AUTO-07p continuation
 (``auto``, ``docs/design/isochrons.md``), whose results are host-side dataclasses.
 """
@@ -62,7 +62,7 @@ from .limit_cycle import (
 from .phase import (
     asymptotic_phase as asymptotic_phase,
     AsymptoticPhase as AsymptoticPhase,
-    phase_grid as phase_grid,
+    phase_at_points as phase_at_points,
 )
 from .poincare import (
     Direction as Direction,

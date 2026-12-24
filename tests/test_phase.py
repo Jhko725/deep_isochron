@@ -24,7 +24,7 @@ from deep_isochron.analysis.ode import (
     find_limit_cycle,
     LimitCycle,
     nearest_cycle_time,
-    phase_grid,
+    phase_at_points,
     reanchor,
 )
 from deep_isochron.model import ConjugateLatentDynamics
@@ -258,14 +258,17 @@ def test_asymptotic_phase_refuses_a_repelling_cycle(hopf_cycle):
         )
 
 
-# ------------------------------------------------------------- 4. phase_grid --
-def test_phase_grid_orients_the_field_and_masks_the_equilibrium(hopf_cycle):
+# ------------------------------------------------------------- 4. phase_at_points --
+def test_phase_at_points_orients_the_field_and_masks_the_equilibrium(hopf_cycle):
     """``field[i, j]`` is the phase at ``(xs[j], ys[i])``; the equilibrium at the
     origin, whose orbit never reaches the cycle, is the one masked point, with
     ``nan`` in the field and its diagnostics returned."""
     xs, ys = jnp.linspace(-1.5, 1.5, 5), jnp.linspace(-1.0, 1.0, 3)
     t_end = PHASE_T_END["normal_forms"]
-    field, mask, result = phase_grid(hopf_cycle, xs, ys, t_end=t_end, batch_size=4)
+    mask, result = phase_at_points(
+        hopf_cycle, jnp.stack(jnp.meshgrid(xs, ys), axis=-1), t_end=t_end, batch_size=4
+    )
+    field = jnp.where(mask, result.phase, jnp.nan)
     assert field.shape == mask.shape == result.phase.shape == (3, 5)
     expected = np.ones((3, 5), dtype=bool)
     expected[1, 2] = False
@@ -276,10 +279,10 @@ def test_phase_grid_orients_the_field_and_masks_the_equilibrium(hopf_cycle):
 
 
 @pytest.mark.protects("in float32 the grid would return wrong phases without warning")
-def test_phase_grid_refuses_float32(hopf_cycle):
-    """`phase_grid` raises `RuntimeError` when float64 is off."""
+def test_phase_at_points_refuses_float32(hopf_cycle):
+    """`phase_at_points` raises `RuntimeError` when float64 is off."""
     with jax.enable_x64(False), pytest.raises(RuntimeError, match="float64"):
-        phase_grid(hopf_cycle, jnp.zeros(2), jnp.zeros(2), t_end=1.0)
+        phase_at_points(hopf_cycle, jnp.zeros(2), t_end=1.0)
 
 
 # ------------------------------------------------------------ 5. FitzHugh–Nagumo --
