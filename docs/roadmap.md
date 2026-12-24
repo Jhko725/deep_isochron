@@ -305,3 +305,4 @@ the rows, and the branch that takes it.
 | 2026-12-21 | `evaluation` | Validation separates losses on observations from scientific monitors and records independent reference identities. |
 | 2026-12-21 | `evaluation` | Mean and final prediction errors each select the earliest minimum by default. Resuming keeps the criteria fixed. Replay and monitor independence were checked on analytic and stored numerical references. |
 | 2026-12-21 | `evaluation` | Training, plots and the evaluation guide use the shared comparisons. ADR-0021 records the decision. |
+| 2026-12-24 | `evaluation` | Map arrays over shared domains and carry explicit support. |

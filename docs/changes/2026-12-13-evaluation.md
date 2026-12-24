@@ -1,7 +1,7 @@
 ---
 type: change
 status: landed
-updated: 2026-12-21
+updated: 2026-12-24
 sources:
   - "[Evaluation handoff](../plans/2026-12-21-evaluation.md)"
   - "Evaluation design interview, Q1–Q33"
@@ -287,6 +287,10 @@ Paths are relative to `tests/`.
 | `test_training.py::test_retention_union_after_reopen` | keep | | `test_training.py:670` A literal score sequence fixes the retained set and protects the first winner across reopening. |
 | `test_training.py::test_validation_failure_propagation` | keep | | `test_training.py:702` The required set is checked before a broken diagnostic can mask the error. |
 
+### Round 4 progress
+
+- 1. Map arrays over shared domains and carry explicit support (after `104f14d`). Four primitive tests passed. Migrate observation scores next.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -388,3 +392,15 @@ replication remain future work. Joon reviews the implementation and merges.
 | `docs/guides/experiments.md` — update experiment creation and checkpoint restoration examples | Confirmed | None |
 | `tests/test_check_changes.py` — distinguish agent commits from human review commits in a fresh repository | Confirmed | None |
 | `tests/test_plotting.py` — verify that plotting and grid scoring preserve an imposed eighth-turn bias | Confirmed | None |
+
+### Round 4: from `104f14d`
+
+| Change | Thoughts | Modifications |
+|---|---|---|
+| `docs/architecture.md` — Map arrays over shared domains and carry explicit support | | |
+| `docs/changes/2026-12-13-evaluation.md` — Map arrays over shared domains and carry explicit support | | |
+| `docs/roadmap.md` — Map arrays over shared domains and carry explicit support | | |
+| `src/deep_isochron/utils/batching.py` — Map arrays over shared domains and carry explicit support | | |
+| `src/deep_isochron/utils/masked.py` — Map arrays over shared domains and carry explicit support | | |
+| `src/deep_isochron/utils/numerics.py` — Map arrays over shared domains and carry explicit support | | |
+| `tests/test_masked.py` — Map arrays over shared domains and carry explicit support | | |

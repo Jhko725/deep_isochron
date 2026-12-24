@@ -137,3 +137,28 @@ def arclength(points: Float[ArrayLike, "n dim"]) -> Float[Array, " n"]:
     points = jnp.asarray(points, dtype=float)
     steps = jnp.linalg.norm(jnp.diff(points, axis=0), axis=1)
     return jnp.cumulative_sum(steps, include_initial=True)
+
+
+def squared_distance(
+    x: Float[Array, "*batch dim"], y: Float[Array, "*batch dim"]
+) -> Float[Array, "*batch"]:
+    """Squared Euclidean distance at each point, without broadcasting."""
+    if x.shape != y.shape:
+        raise ValueError("Expected matching coordinate arrays")
+    return jnp.sum((x - y) ** 2, axis=-1)
+
+
+def angle_between(
+    x: Float[Array, "*batch dim"], y: Float[Array, "*batch dim"]
+) -> Float[Array, "*batch"]:
+    """Unsigned angle in radians. Either zero vector gives NaN."""
+
+    def unit(v: Array) -> Array:
+        """Scale first to avoid overflow in the norm."""
+        v = v / jnp.max(jnp.abs(v), axis=-1, keepdims=True)
+        return v / jnp.linalg.norm(v, axis=-1, keepdims=True)
+
+    a, b = unit(x), unit(y)
+    return 2 * jnp.arctan2(
+        jnp.linalg.norm(a - b, axis=-1), jnp.linalg.norm(a + b, axis=-1)
+    )

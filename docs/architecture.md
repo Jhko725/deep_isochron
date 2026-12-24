@@ -238,6 +238,8 @@ deep_isochron
 │       └── sync.py          animate_isochron_sync: points seeded on isochrons that turn
 │                            with the cycle; φ labels placed clear of the curves
 └── utils/                   shared helpers
+    ├── batching.py          bounded maps over shared domain axes
+    ├── masked.py            pointwise support, weighted reductions and phase lifts
     ├── numerics.py          inv_softplus, squashed_exp, polar ↔ cartesian, wrap_phase
     │                        (constraints, normal forms, analysis)
     └── provenance.py        git_state(), package_version() — for dataset and run metadata
