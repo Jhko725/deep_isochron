@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 # Document conventions
@@ -90,7 +90,8 @@ Every branch has a companion document `changes/<YYYY-MM-DD>-<branch>.md`, commit
 - The change document has no *Files* section. *Review notes* is the only list of changes. It is a log of review rounds, appended at the end: each round has a subheading ``### Round <n>: from `<commit>` `` and a table with the columns `Change | Thoughts | Modifications`.
 - A round lists the files changed since the commit it starts from. Round 1 starts from the merge base of `HEAD` with `origin/master`, or with the branch that the frontmatter names (see the next bullet). Each later round starts from a review commit that comes after the start of the round before it, and the open round starts from the latest review commit. A file other than the change document that a review commit changes is listed in the round that the commit closes or in the round that it opens.
 - A change document's frontmatter may carry `base: <branch>`. Round 1 of that document starts from the merge base of `origin/<branch>` and `HEAD`. Without the field the base is `master`. A branch cut from an unmerged branch names that branch, so that its first round lists only its own files.
-- A review commit is a commit to the change document that Claude did not write and that changes a *Thoughts* or *Modifications* cell. Claude wrote a commit when it is the author or when a `Co-Authored-By` trailer names `noreply@anthropic.com`, since a session in Joon's local clone commits under his identity.
+- A review commit changes a *Thoughts* or *Modifications* cell and has no implementation agent as author or co-author. The checker recognizes `noreply@anthropic.com` and `codex@openai.com` in the author email or a `Co-Authored-By` trailer.
+- GitHub may replay a bundle under the publisher’s identity. When a `Bundle-commit` trailer gives the full 40-digit hexadecimal ID of the source commit, adding only blank reviewer pairs leaves the round open. Filling or clearing a reviewer cell still counts as a review.
 - A round is reviewed, and so closed, once one of its *Thoughts* cells is filled. A filled *Modifications* cell does not close a round, because Claude fills that column when asked. The open round is the last subsection of *Review notes*, and every round before it is reviewed.
 - Joon reviews the open round only. The check takes his latest review commit as the start of the next round, so an edit of his to a *Thoughts* cell of an older round, made while a later round is open, would move that start; the check does not support it.
 - The rows of a closed round are never edited, so a verdict always sits beside the change it was about. A later change to the same file gets a row in the open round, and a change after the last round is reviewed opens a new round.

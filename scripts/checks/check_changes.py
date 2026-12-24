@@ -274,22 +274,37 @@ def review_commits(base: str, path: Path) -> list[str]:
     An agent wrote a commit when its author email, or the email of a ``Co-Authored-By``
     trailer, is in `AGENT_EMAILS`: a session in Joon's local clone commits under his
     identity, and only the trailer then names the agent.
+
+    GitHub can replay a bundle under the publisher's identity. With a full
+    Bundle-commit trailer, discount only additions of empty reviewer pairs.
+    A filled or cleared cell still counts as a review.
     """
     log = git(
         "log",
         "--reverse",
-        "--format=%H %ae %(trailers:key=Co-Authored-By,valueonly,separator=%x3B)",
+        "--format=%H %ae %(trailers:key=Co-Authored-By,valueonly,separator=%x3B)"
+        "%x09%(trailers:key=Bundle-commit,valueonly,separator=%x3B)",
         f"{base}..HEAD",
         "--",
         path.as_posix(),
     )
     closing: list[str] = []
     for line in log.splitlines():
-        commit, writers = line.split(" ", 1)
+        identity, _, bundle = line.partition("\t")
+        commit, writers = identity.split(" ", 1)
         if any(email in writers for email in AGENT_EMAILS):
             continue
         before = reviewer_cells(text_at(f"{commit}^", path))
-        if reviewer_cells(text_at(commit, path)) != before:
+        after = reviewer_cells(text_at(commit, path))
+        added = len(after) - len(before)
+        # reviewer_cells sorts empty pairs first.
+        if (
+            added > 0
+            and re.fullmatch(r"[0-9a-f]{40}", bundle)
+            and after == [("", "")] * added + before
+        ):
+            continue
+        if after != before:
             closing.append(commit)
     return closing
 

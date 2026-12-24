@@ -60,3 +60,30 @@ def test_review_commits_are_those_agents_did_not_write(
     _commit(_document(reviewed, two, three) + "\nA note.\n", JOON, "Text elsewhere")
 
     assert check_changes.review_commits(base, DOCUMENT) == [rows_by_joon, review]
+
+
+def test_bundle_replay_only_adds_blank_reviewer_cells(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A replay keeps its human publisher but only new blank pairs are exempt."""
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "--quiet"], check=True)
+    one = "| `a.py` — new. | Fine. | |"
+    two = "| `b.py` — new. | | |"
+    three = "| `c.py` — new. | | |"
+    base = _commit(_document(one), JOON, "Base")
+    replay = f"Replay implementation\n\nBundle-commit: {base}"
+    _commit(_document(one, two), JOON, replay)
+    revised = "| `a.py` — new. | Fine. | Done. |"
+    edit = _commit(_document(revised, two, three), JOON, replay)
+    cleared = _commit(_document(one, two, three), JOON, replay)
+    removal = _commit(_document(one, two), JOON, replay)
+    malformed = _commit(
+        _document(one, two, three), JOON, "Rows\n\nBundle-commit: unknown"
+    )
+    assert check_changes.review_commits(base, DOCUMENT) == [
+        edit,
+        cleared,
+        removal,
+        malformed,
+    ]

@@ -317,3 +317,4 @@ the rows, and the branch that takes it.
 | 2026-12-24 | `evaluation` | Guard compiled updates and retain earliest best and periodic checkpoints. |
 | 2026-12-24 | `evaluation` | Integrate replay and preserve phase derivatives at rounding seams. |
 | 2026-12-24 | `evaluation` | Record full evaluation checks and prepare Round 4 for review. |
+| 2026-12-24 | `evaluation` | Match Round 4 to the published commits, describe each file and keep blank rows from closing the review on bundle replay. |

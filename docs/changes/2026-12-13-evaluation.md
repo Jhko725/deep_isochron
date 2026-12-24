@@ -289,35 +289,37 @@ Paths are relative to `tests/`.
 
 ### Round 4 progress
 
-- 1. Map arrays over shared domains and carry explicit support (`7f9c497`). Four primitive tests passed. Migrate observation scores next.
+- 1. Map arrays over shared domains and carry explicit support (`ed5f1d3`). Four primitive tests passed. Migrate observation scores next.
 
-- 2. Score prediction horizons separately from reconstruction (`84e9422`). Four targeted loss and gradient checks passed. Next fit paired phases.
+- 2. Score prediction horizons separately from reconstruction (`88d51c4`). Four targeted loss and gradient checks passed. Next fit paired phases.
 
-- 3. Separate circular alignment and signed amplitude fits (`e3cf21c`). Six targeted tests passed. Replace the remaining spatial comparison callers next.
+- 3. Separate circular alignment and signed amplitude fits (`5319586`). Six targeted tests passed. Replace the remaining spatial comparison callers next.
 
-- 4. Align model phases and interpolate isolated crossings in physical distance (`c50cd2e`). Four plotting, section and transect tests passed. A batched section test passed after replacing an invalid test fixture with the real Hopf cycle. Next separate flow prediction.
+- 4. Align model phases and interpolate isolated crossings in physical distance (`6d86c02`). Four plotting, section and transect tests passed. A batched section test passed after replacing an invalid test fixture with the real Hopf cycle. Next separate flow prediction.
 
-- 5. Separate signed lag prediction from field and transport residuals (`1850254`). The comparison suite passed all 15 tests. Keep the unit-circle JVP pending evidence for both seam conventions. Next verify invariant orientation.
+- 5. Separate signed lag prediction from field and transport residuals (`d473dd4`). The comparison suite passed all 15 tests. Keep the unit-circle JVP pending evidence for both seam conventions. Next verify invariant orientation.
 
-- 6. Separate intrinsic invariants and require signed rotation data (`bd5031a`). Review found no remaining Python callers of retired modules. All 27 targeted checks passed. Fixed tuple typing and unsupported latent dynamics, then ty passed. Next archive independent references.
+- 6. Separate intrinsic invariants and require signed rotation data (`973a632`). Review found no remaining Python callers of retired modules. All 27 targeted checks passed. Fixed tuple typing and unsupported latent dynamics, then ty passed. Next archive independent references.
 
-- 7. Build and verify independent version 3 phase archives (`93ca5a1`). Both generation commands ran and seven targeted tests passed, including moved and damaged archives. Version 2 files retain their original reader at 104f14d. Next bind numerical monitor inputs.
+- 7. Build and verify independent version 3 phase archives (`ac83416`). Both generation commands ran and seven targeted tests passed, including moved and damaged archives. Version 2 files retain their original reader at 104f14d. Next bind numerical monitor inputs.
 
-- 8. Coordinate observation losses and independent numerical monitors (`d3acd9f`). Seven tests including B12 passed. After correcting a host grid fixture, three targeted checks passed including the earlier failure. Protocols are runtime checkable. Next migrate events.
+- 8. Coordinate observation losses and independent numerical monitors (`8c3d9b6`). Seven tests including B12 passed. After correcting a host grid fixture, three targeted checks passed including the earlier failure. Protocols are runtime checkable. Next migrate events.
 
-- 9. Forward explicit validation events and migrate diagnostic keys (`97c5deb`). At the second review 13 targeted tests, ty and diff checks passed. Checked final flush, duplicate keys, empty buckets and resumed event history. Next check compiled failures and retention.
+- 9. Forward explicit validation events and migrate diagnostic keys (`9febd16`). At the second review 13 targeted tests, ty and diff checks passed. Checked final flush, duplicate keys, empty buckets and resumed event history. Next check compiled failures and retention.
 
-- 10. Guard compiled updates and retain earliest best and periodic checkpoints (`f4e882e`). 56 dev tests passed, including eight injected failures with reopen. The guard uses the returned step because typed keys reject numeric sentinels. Orbax callbacks supply CheckpointInfo, so use the common read-only record protocol. Next check integration and replay.
+- 10. Guard compiled updates and retain earliest best and periodic checkpoints (`77e770b`). 56 dev tests passed, including eight injected failures with reopen. The guard uses the returned step because typed keys reject numeric sentinels. Orbax callbacks supply CheckpointInfo, so use the common read-only record protocol. Next check integration and replay.
 
-- 11. Integrate replay and preserve phase derivatives at rounding seams (`8c2399e`). The new seam oracle found a zero derivative near a negative sub-ulp turn. Shifting a rounded one down by one preserves the lift derivative. Direct and unit-circle derivatives now agree for both model types. Next run complete profiles and replay.
+- 11. Integrate replay and preserve phase derivatives at rounding seams (`8354bdf`). The new seam oracle found a zero derivative near a negative sub-ulp turn. Shifting a rounded one down by one preserves the lift derivative. Direct and unit-circle derivatives now agree for both model types. Next run complete profiles and replay.
 
-- 12. Record full evaluation checks and prepare Round 4 for review (after `8c2399e`). All CPU profiles, AUTO, smoke and replay passed with the known expected failure in both main profiles. Next Joon reviews the local branch.
+- 12. Record full evaluation checks and prepare Round 4 for review (`4a3e344`). All CPU profiles, AUTO, smoke and replay passed with the known expected failure in both main profiles. Joon reviews the published branch.
 
 ### Round 4 verification
 
-The branch started at `104f14d`. Units 1–11 above identify their commits.
-The final documentation commit records the runs on `8c2399e`. The executable
-tree, configs and tests are identical. The six targeted baseline modules
+The branch started at `104f14d`. The unit entries above use the published
+commit IDs. GitHub assigned new IDs when replaying the bundle. Each of
+the twelve published trees matches its source tree exactly. The full runs
+below used the tree now at `8354bdf`. Only documentation changed in
+`4a3e344`. The six targeted baseline modules
 passed 79 tests before implementation. Counts below are separate runs and
 overlap. No thresholds changed for verification.
 
@@ -384,7 +386,7 @@ to 8 with the same identity and four events.
 
 #### Update cost and failure containment
 
-Compared `104f14d` and `f4e882e` with no competing test runs. Used
+Compared the trees at `104f14d` and `77e770b` with no competing test runs. Used
 `Trainer.train`, default optimizer, two conjugacy blocks or the default
 autoencoder, model and state seeds 0 and 1 and `DelayedLogger(ListLogger())`.
 Each batch repeated 32 unit-circle windows with 20 equally spaced times
@@ -433,6 +435,16 @@ the last good checkpoint.
   coefficients 1 and 5 in the agreed Bautin example. Spatial amplitude,
   curve distances, additional selection criteria and manuscript replication
   remain outside this review.
+
+#### Review after publication
+
+GitHub recorded the bundle publisher as the author. The review checker
+therefore counted the addition of blank rows as a review and reported
+`4a3e344` as the latest review commit. **[unconfirmed]** For a replay with
+a full `Bundle-commit` trailer, ignore only added blank reviewer pairs.
+The regression test failed before the fix. After the fix, `just check` passed and all three tests in
+`tests/test_check_changes.py` passed under both the dev and ci profiles.
+The original review at `104f14d` remains the start of Round 4.
 
 ## Open issues
 
@@ -540,81 +552,84 @@ replication remain future work. Joon reviews the implementation and merges.
 
 | Change | Thoughts | Modifications |
 |---|---|---|
-| `docs/architecture.md` — Map arrays over shared domains and carry explicit support | | |
-| `docs/changes/2026-12-13-evaluation.md` — Map arrays over shared domains and carry explicit support | | |
-| `docs/roadmap.md` — Map arrays over shared domains and carry explicit support | | |
-| `src/deep_isochron/utils/batching.py` — Map arrays over shared domains and carry explicit support | | |
-| `src/deep_isochron/utils/masked.py` — Map arrays over shared domains and carry explicit support | | |
-| `src/deep_isochron/utils/numerics.py` — Map arrays over shared domains and carry explicit support | | |
-| `tests/test_masked.py` — Map arrays over shared domains and carry explicit support | | |
-| `src/deep_isochron/analysis/comparison/__init__.py` — Score prediction horizons separately from reconstruction | | |
-| `src/deep_isochron/analysis/comparison/prediction.py` — Score prediction horizons separately from reconstruction | | |
-| `src/deep_isochron/training/losses.py` — Score prediction horizons separately from reconstruction | | |
-| `src/deep_isochron/training/validation.py` — Score prediction horizons separately from reconstruction | | |
-| `tests/test_comparison.py` — Score prediction horizons separately from reconstruction | | |
-| `tests/test_training.py` — Score prediction horizons separately from reconstruction | | |
-| `scripts/evaluation_replay.py` — Separate circular alignment and signed amplitude fits | | |
-| `src/deep_isochron/analysis/__init__.py` — Separate circular alignment and signed amplitude fits | | |
-| `src/deep_isochron/analysis/calibration.py` — Separate circular alignment and signed amplitude fits | | |
-| `src/deep_isochron/analysis/comparison/amplitude.py` — Separate circular alignment and signed amplitude fits | | |
-| `src/deep_isochron/analysis/model.py` — Separate circular alignment and signed amplitude fits | | |
-| `src/deep_isochron/experiment/validation.py` — Separate circular alignment and signed amplitude fits | | |
-| `src/deep_isochron/plotting/isochrons.py` — Separate circular alignment and signed amplitude fits | | |
-| `tests/test_plotting.py` — Separate circular alignment and signed amplitude fits | | |
-| `src/deep_isochron/analysis/comparison/phase.py` — Align model phases and interpolate isolated crossings in physical distance | | |
-| `src/deep_isochron/analysis/transect.py` — Align model phases and interpolate isolated crossings in physical distance | | |
-| `src/deep_isochron/model/autoencoder.py` — Align model phases and interpolate isolated crossings in physical distance | | |
-| `src/deep_isochron/model/conjugacy.py` — Align model phases and interpolate isolated crossings in physical distance | | |
-| `src/deep_isochron/plotting/__init__.py` — Align model phases and interpolate isolated crossings in physical distance | | |
-| `tests/test_phase.py` — Align model phases and interpolate isolated crossings in physical distance | | |
-| `src/deep_isochron/analysis/comparison/conjugacy.py` — Separate signed lag prediction from field and transport residuals | | |
-| `src/deep_isochron/analysis/conjugacy.py` — Separate signed lag prediction from field and transport residuals | | |
-| `src/deep_isochron/systems/normal_forms/integration.py` — Separate signed lag prediction from field and transport residuals | | |
-| `docs/decisions/0012-analysis-layout.md` — Separate intrinsic invariants and require signed rotation data | | |
-| `docs/decisions/0021-scientific-evaluation.md` — Separate intrinsic invariants and require signed rotation data | | |
-| `src/deep_isochron/analysis/domains.py` — Separate intrinsic invariants and require signed rotation data | | |
-| `src/deep_isochron/analysis/invariants.py` — Separate intrinsic invariants and require signed rotation data | | |
-| `src/deep_isochron/experiment/references.py` — Separate intrinsic invariants and require signed rotation data | | |
-| `tests/test_analysis_ode.py` — Separate intrinsic invariants and require signed rotation data | | |
-| `configs/generate_reference.yaml` — Build and verify independent version 3 phase archives | | |
-| `configs/reference/analytical.yaml` — Build and verify independent version 3 phase archives | | |
-| `configs/reference/numerical.yaml` — Build and verify independent version 3 phase archives | | |
-| `configs/train.yaml` — Build and verify independent version 3 phase archives | | |
-| `docs/decisions/0011-experiment-layer.md` — Build and verify independent version 3 phase archives | | |
-| `ksiam_animations.ipynb` — Build and verify independent version 3 phase archives | | |
-| `prototype_analysis.ipynb` — Build and verify independent version 3 phase archives | | |
-| `scripts/generate_reference.py` — Build and verify independent version 3 phase archives | | |
-| `src/deep_isochron/analysis/ode/__init__.py` — Build and verify independent version 3 phase archives | | |
-| `src/deep_isochron/analysis/ode/phase.py` — Build and verify independent version 3 phase archives | | |
-| `src/deep_isochron/experiment/__init__.py` — Build and verify independent version 3 phase archives | | |
-| `src/deep_isochron/experiment/isochrons.py` — Build and verify independent version 3 phase archives | | |
-| `src/deep_isochron/experiment/run.py` — Build and verify independent version 3 phase archives | | |
-| `tests/test_experiment.py` — Build and verify independent version 3 phase archives | | |
-| `tests/test_replay.py` — Build and verify independent version 3 phase archives | | |
-| `prototype.ipynb` — Coordinate observation losses and independent numerical monitors | | |
-| `scripts/diagnostics/find_nan.py` — Coordinate observation losses and independent numerical monitors | | |
-| `src/deep_isochron/training/monitors.py` — Coordinate observation losses and independent numerical monitors | | |
-| `tests/test_baseline.py` — Coordinate observation losses and independent numerical monitors | | |
-| `docs/guides/evaluation.md` — Forward explicit validation events and migrate diagnostic keys | | |
-| `src/deep_isochron/experiment/logging.py` — Forward explicit validation events and migrate diagnostic keys | | |
-| `src/deep_isochron/training/loggers.py` — Forward explicit validation events and migrate diagnostic keys | | |
-| `src/deep_isochron/training/trainer.py` — Forward explicit validation events and migrate diagnostic keys | | |
-| `docs/coding-standards.md` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `docs/decisions/0009-trainer-losses-schedules-checkpoints.md` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `prek.toml` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `scripts/README.md` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `scripts/checks/check_containers.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `src/deep_isochron/model/invertible/affine.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `src/deep_isochron/model/invertible/analytic.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `src/deep_isochron/model/invertible/linear.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `src/deep_isochron/model/invertible/splines/cubic.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `src/deep_isochron/model/invertible/splines/linear.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `src/deep_isochron/model/invertible/splines/rational_quadratic.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `src/deep_isochron/training/checkpoint.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `tests/test_check_containers.py` — Guard compiled updates and retain earliest best and periodic checkpoints | | |
-| `configs/phase_field/fhn-easy.yaml` — Integrate replay and preserve phase derivatives at rounding seams | | |
-| `configs/phase_field/fhn.yaml` — Integrate replay and preserve phase derivatives at rounding seams | | |
-| `docs/guides/experiments.md` — Integrate replay and preserve phase derivatives at rounding seams | | |
-| `docs/design/conjugacy-residuals.md` — Correct the transport API and signed winding convention | | |
-| `docs/design/observation-measures.md` — Point observation scoring to the migrated loss functions | | |
-| `docs/design/phase-comparison.md` — Document paired calibration and spatial callers | | |
+| `configs/generate_reference.yaml` — compose the standalone generator with Bautin data, an analytical reference and a separate output directory | | |
+| `configs/phase_field/fhn-easy.yaml` — update the easy FitzHugh–Nagumo preset’s comment to name `phase_at_points` | | |
+| `configs/phase_field/fhn.yaml` — point the standard FitzHugh–Nagumo preset’s forward-integration comment to the pointwise reader | | |
+| `configs/reference/analytical.yaml` — set the analytical defaults to an 8 × 8 physical grid and 64 calibration samples from the selected system | | |
+| `configs/reference/numerical.yaml` — configure the shooting start, mesh and tolerances separately from the read-off resolution, Newton steps and convergence thresholds | | |
+| `configs/train.yaml` — move diagnostic switches under `validation.monitors`, enable physics and latent reports by default and separate reference generation from scoring | | |
+| `docs/architecture.md` — replace the comparison package in the module map with the files that fit phases, sample models and measure residuals, and show where validation builds on them | | |
+| `docs/changes/2026-12-13-evaluation.md` — record the published commits for each unit, the two replay scores, the failed-resume checks and the CPU timings | | |
+| `docs/coding-standards.md` — replace the `Params` suffix rule with a named positional consumer and a field list in declaration order | | |
+| `docs/decisions/0009-trainer-losses-schedules-checkpoints.md` — explain why the compiled guard uses the returned step and when periodic saves carry validation scores | | |
+| `docs/decisions/0011-experiment-layer.md` — require an explicit build or archive path and retain verified local copies when the monitored reference changes on resume | | |
+| `docs/decisions/0012-analysis-layout.md` — assign paired fits, transects, flows and intrinsic quantities to separate analysis modules and move shared masks and batching to utilities | | |
+| `docs/decisions/0021-scientific-evaluation.md` — specify how callers combine one alignment, explicit support and signed residuals while keeping observation losses separate from monitors | | |
+| `docs/design/conjugacy-residuals.md` — derive the winding coefficients 1 and 5 for identical spectra and state the sign of each physical and latent residual | | |
+| `docs/design/observation-measures.md` — work through the prediction denominator with the supplied start removed and identify the reconstruction term that keeps it | | |
+| `docs/design/phase-comparison.md` — distinguish relative orientation from model direction and explain how failed calibration, gaps and exact transect hits affect scoring | | |
+| `docs/document-conventions.md` — explain when a bundle replay under the publisher’s name leaves the current review round open | | |
+| `docs/guides/evaluation.md` — give runnable Bautin and FitzHugh–Nagumo replay examples and show how to recover the winning event’s reference and scoring settings | | |
+| `docs/guides/experiments.md` — show how to enable per-layer conditioning, choose grid bounds and inspect `best_steps` after reopening a run | | |
+| `docs/roadmap.md` — record the twelve evaluation units and the follow-up review of the published branch in the Done ledger | | |
+| `ksiam_animations.ipynb` — build the animation mesh explicitly and mask unconverged `phase_at_points` readings before drawing the field | | |
+| `prek.toml` — rename the container hook’s summary to describe its check of `NamedTuple` field order | | |
+| `prototype.ipynb` — describe the notebook’s orientation choice by minimum circular spread after removal of the evaluator’s `phase/circ_std` key | | |
+| `prototype_analysis.ipynb` — update the O3 walkthrough and build its plotted field from the convergence mask and raw pointwise phase readings | | |
+| `scripts/README.md` — describe the tuple contract enforced by `check_containers.py` in the script index | | |
+| `scripts/checks/check_changes.py` — ignore added blank reviewer pairs on a replay with a full source ID and still detect edits to filled cells | | |
+| `scripts/checks/check_containers.py` — compare each `NamedTuple` declaration with the field order in its docstring, regardless of the class name | | |
+| `scripts/diagnostics/find_nan.py` — read the typed latent extent from `training.monitors` and skip absent diagnostics when printing a failing batch | | |
+| `scripts/evaluation_replay.py` — compare monitored and control runs, reopen the winning step and recompute phase MSE and both coverages before scoring a smaller region | | |
+| `scripts/generate_reference.py` — enable float64, build the configured reference and print the path of the saved archive | | |
+| `src/deep_isochron/analysis/__init__.py` — drop the phase helper re-exports and point callers to `align_phase_on_cycle` in `analysis.model` | | |
+| `src/deep_isochron/analysis/calibration.py` — fit a circular offset on paired readings, return both orientation losses with a deterministic tie rule and fit a signed amplitude scale | | |
+| `src/deep_isochron/analysis/comparison/__init__.py` — remove the package exports for prediction, phase, amplitude and conjugacy comparisons as their callers move to the defining modules | | |
+| `src/deep_isochron/analysis/comparison/amplitude.py` — remove `AmplitudeComparison` so callers can reuse a scale fitted on one domain to score another | | |
+| `src/deep_isochron/analysis/comparison/conjugacy.py` — remove the combined flow, field, transport and invariant comparisons after moving their numerical operations to separate modules | | |
+| `src/deep_isochron/analysis/comparison/phase.py` — remove `PhaseComparison` and its supplied-offset fitting path now that a known alignment can be applied directly | | |
+| `src/deep_isochron/analysis/comparison/prediction.py` — remove `PredictionErrors` and the window switch so each scoring site chooses its prediction horizons explicitly | | |
+| `src/deep_isochron/analysis/conjugacy.py` — predict signed lags independently from zero, keep solver status per lag and reuse the pushforward for field residuals | | |
+| `src/deep_isochron/analysis/domains.py` — retire `map_points`, `Reduction` and `reduce_region` in favor of `batch_map` and reductions on `MaskedArray` | | |
+| `src/deep_isochron/analysis/invariants.py` — compute reference and learned invariants separately and require signed equilibrium and cycle rates for winding | | |
+| `src/deep_isochron/analysis/model.py` — apply known basin masks to raw phase, fit on one open cycle or refine the nearest forward section crossing, and retain deformation diagnostics | | |
+| `src/deep_isochron/analysis/ode/__init__.py` — export `phase_at_points` instead of the mesh-specific `phase_grid` | | |
+| `src/deep_isochron/analysis/ode/phase.py` — evaluate arbitrary physical points in bounded batches and return raw phase, distance and discrepancy alongside the convergence mask | | |
+| `src/deep_isochron/analysis/transect.py` — interpolate target crossings in physical arc length, counting isolated endpoints and tangencies once and excluding plateaus and gaps | | |
+| `src/deep_isochron/experiment/__init__.py` — expose `build_reference` in place of `compute_reference` alongside the archive reader and writer | | |
+| `src/deep_isochron/experiment/isochrons.py` — point the description of the forward-integration route to `phase_at_points` | | |
+| `src/deep_isochron/experiment/logging.py` — show learned period, phase MSE and prediction coverage on the console alongside training and observation losses | | |
+| `src/deep_isochron/experiment/references.py` — separate the version 3 recipe digest from the payload checksum and verify coordinates, orbit labels and convergence evidence on load | | |
+| `src/deep_isochron/experiment/run.py` — record the prediction route and method, verify references before resume and save each selected identity with the run | | |
+| `src/deep_isochron/experiment/validation.py` — resolve a verified local reference before looking outside the run and bind the region, weights and conditioning grid when building monitors | | |
+| `src/deep_isochron/model/autoencoder.py` — read the sign of latent `omega` for section sampling and reject dynamics without a phase direction | | |
+| `src/deep_isochron/model/conjugacy.py` — return +1 from `phase_direction` because the normal form already accounts for rotation direction | | |
+| `src/deep_isochron/model/invertible/affine.py` — document how `Shift.constrain` passes `loc` and `Affine.constrain` passes `loc` before `scale` | | |
+| `src/deep_isochron/model/invertible/analytic.py` — list the positional parameters of `CubicRational`, `SinhConjugation` and `CubicConjugation` at their tuple definitions | | |
+| `src/deep_isochron/model/invertible/linear.py` — record the `(U, V, s)` order used by `BiLipschitzLinear.constrain` | | |
+| `src/deep_isochron/model/invertible/splines/cubic.py` — document that `CubicBSpline.constrain` passes knot widths before coefficient increments | | |
+| `src/deep_isochron/model/invertible/splines/linear.py` — record the x-widths then y-widths order used by `LinearSpline.constrain` | | |
+| `src/deep_isochron/model/invertible/splines/rational_quadratic.py` — document that `MonotonicRQSpline.constrain` passes derivatives after the two sets of bin widths | | |
+| `src/deep_isochron/plotting/__init__.py` — export `PhasePlotDiagnostics` in place of the plotting result named `PhaseComparison` | | |
+| `src/deep_isochron/plotting/isochrons.py` — reuse a supplied alignment for both plots, mask shortest-arc residuals on common support and return `PhasePlotDiagnostics` | | |
+| `src/deep_isochron/systems/normal_forms/integration.py` — explain why the flow derivative at the stationary origin is the matrix exponential of the latent field Jacobian | | |
+| `src/deep_isochron/training/checkpoint.py` — normalize ordered metric and direction pairs to `Criterion`, retain the earliest best, periodic and latest steps and read legacy `_snapshot` flags | | |
+| `src/deep_isochron/training/loggers.py` — forward the event kind through composed and delayed loggers and append every validation with its settings and reference to `evaluation.jsonl` | | |
+| `src/deep_isochron/training/losses.py` — exclude the supplied start from physical and latent prediction errors, retain the final horizon and include the start in reconstruction | | |
+| `src/deep_isochron/training/monitors.py` — accumulate latent extrema and nonfinite counts, report learned physics and conditioning, and distinguish reference coverage from prediction coverage | | |
+| `src/deep_isochron/training/trainer.py` — guard the compiled loss and updated parameters, synchronize before saving and avoid attaching stale scores to periodic saves | | |
+| `src/deep_isochron/training/validation.py` — reuse each batch of predictions for overall and early or late losses, weight by window count and reject duplicate monitor keys | | |
+| `src/deep_isochron/utils/batching.py` — add `batch_map` to flatten shared leading axes, map in bounded batches and restore those axes on every output leaf | | |
+| `src/deep_isochron/utils/masked.py` — keep raw samples beside a validity mask, fill all inputs on their joint invalid domain and restart phase unwrapping after gaps | | |
+| `src/deep_isochron/utils/numerics.py` — sum squared differences over the coordinate axis, compute angles in radians and preserve the phase derivative when a turn rounds to one | | |
+| `tests/test_analysis_ode.py` — compare periods and Floquet exponents at distinct rates and evaluate winding with explicit signed rates | | |
+| `tests/test_baseline.py` — measure Hopf phase spread over both signs on held-out states with the final model and check the reconstruction gradient with a biased decoder | | |
+| `tests/test_check_changes.py` — distinguish blank additions on replay from changes to reviewer text, removed rows and an invalid bundle trailer | | |
+| `tests/test_check_containers.py` — accept a documented tuple without a `Params` suffix and reject missing contracts and reversed fields | | |
+| `tests/test_comparison.py` — check isolated transect hits, opposite small-time residual signs, winding with equal spectra and phase derivatives at the wrap in both models | | |
+| `tests/test_experiment.py` — resume on a different grid and save interval, then reproduce the earlier score using that event’s archived inputs | | |
+| `tests/test_masked.py` — check gradients through joint fillers, signed and zero mass, mixed-rank batch outputs and half-turn ties across gaps | | |
+| `tests/test_phase.py` — check section alignment under batching, the equilibrium mask on a supplied mesh and rejection of float32 phase readings | | |
+| `tests/test_plotting.py` — check that an imposed eighth-turn offset survives both direct scoring and plotting without a second fit | | |
+| `tests/test_replay.py` — reuse a local archive when its source moves, check the system warning and reject a phase payload altered by an eighth of a turn | | |
+| `tests/test_training.py` — exercise validation key collisions, failed calibration with intact coverage, delayed event flushing and recovery from eight nonfinite updates | | |
