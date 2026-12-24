@@ -256,14 +256,20 @@ def text_at(commit: str, path: Path) -> str:
 
 
 def reviewer_cells(text: str) -> list[tuple[str, str]]:
-    """Every pair of *Thoughts* and *Modifications* cells under the *Review notes*
-    heading, sorted; rows outside a round included, since a document from before the
-    rounds existed has only those."""
+    """Return sorted feedback pairs from all review tables, including legacy ones.
+
+    Ignore a row when both reviewer cells are blank. Keep duplicate pairs so
+    clearing one of several identical comments still counts as an edit.
+    """
     review = review_section(text)
     if review is None:
         return []
     tables = (table for part in review.walk() for table in part.tables)
-    return sorted((row.thoughts, row.modifications) for row in review_rows(tables))
+    return sorted(
+        (row.thoughts, row.modifications)
+        for row in review_rows(tables)
+        if row.thoughts or row.modifications
+    )
 
 
 def review_commits(base: str, path: Path) -> list[str]:
@@ -274,37 +280,22 @@ def review_commits(base: str, path: Path) -> list[str]:
     An agent wrote a commit when its author email, or the email of a ``Co-Authored-By``
     trailer, is in `AGENT_EMAILS`: a session in Joon's local clone commits under his
     identity, and only the trailer then names the agent.
-
-    GitHub can replay a bundle under the publisher's identity. With a full
-    Bundle-commit trailer, discount only additions of empty reviewer pairs.
-    A filled or cleared cell still counts as a review.
     """
     log = git(
         "log",
         "--reverse",
-        "--format=%H %ae %(trailers:key=Co-Authored-By,valueonly,separator=%x3B)"
-        "%x09%(trailers:key=Bundle-commit,valueonly,separator=%x3B)",
+        "--format=%H %ae %(trailers:key=Co-Authored-By,valueonly,separator=%x3B)",
         f"{base}..HEAD",
         "--",
         path.as_posix(),
     )
     closing: list[str] = []
     for line in log.splitlines():
-        identity, _, bundle = line.partition("\t")
-        commit, writers = identity.split(" ", 1)
+        commit, writers = line.split(" ", 1)
         if any(email in writers for email in AGENT_EMAILS):
             continue
         before = reviewer_cells(text_at(f"{commit}^", path))
-        after = reviewer_cells(text_at(commit, path))
-        added = len(after) - len(before)
-        # reviewer_cells sorts empty pairs first.
-        if (
-            added > 0
-            and re.fullmatch(r"[0-9a-f]{40}", bundle)
-            and after == [("", "")] * added + before
-        ):
-            continue
-        if after != before:
+        if reviewer_cells(text_at(commit, path)) != before:
             closing.append(commit)
     return closing
 

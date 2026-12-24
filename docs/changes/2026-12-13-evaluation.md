@@ -438,13 +438,15 @@ the last good checkpoint.
 
 #### Review after publication
 
-GitHub recorded the bundle publisher as the author. The review checker
-therefore counted the addition of blank rows as a review and reported
-`4a3e344` as the latest review commit. **[unconfirmed]** For a replay with
-a full `Bundle-commit` trailer, ignore only added blank reviewer pairs.
-The regression test failed before the fix. After the fix, `just check` passed and all three tests in
-`tests/test_check_changes.py` passed under both the dev and ci profiles.
-The original review at `104f14d` remains the start of Round 4.
+The checker counted blank review rows as feedback and reported
+`4a3e344` as the latest review commit. The first fix handled bundle
+replays alone. The same problem arose when a human added a blank row
+in an ordinary commit or staged it for review.
+
+The checker now ignores rows whose *Thoughts* and *Modifications* cells
+are both empty. The tests for staged and committed changes failed before
+this fix. All four tests in `tests/test_check_changes.py` passed under
+the dev and ci profiles after it. Round 4 still starts at `104f14d`.
 
 ## Open issues
 
@@ -568,7 +570,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `docs/design/conjugacy-residuals.md` — derive the winding coefficients 1 and 5 for identical spectra and state the sign of each physical and latent residual | | |
 | `docs/design/observation-measures.md` — work through the prediction denominator with the supplied start removed and identify the reconstruction term that keeps it | | |
 | `docs/design/phase-comparison.md` — distinguish relative orientation from model direction and explain how failed calibration, gaps and exact transect hits affect scoring | | |
-| `docs/document-conventions.md` — explain when a bundle replay under the publisher’s name leaves the current review round open | | |
+| `docs/document-conventions.md` — distinguish changes to reviewer feedback from edits to descriptions, row order and blank rows | | |
 | `docs/guides/evaluation.md` — give runnable Bautin and FitzHugh–Nagumo replay examples and show how to recover the winning event’s reference and scoring settings | | |
 | `docs/guides/experiments.md` — show how to enable per-layer conditioning, choose grid bounds and inspect `best_steps` after reopening a run | | |
 | `docs/roadmap.md` — record the twelve evaluation units and the follow-up review of the published branch in the Done ledger | | |
@@ -577,7 +579,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `prototype.ipynb` — describe the notebook’s orientation choice by minimum circular spread after removal of the evaluator’s `phase/circ_std` key | | |
 | `prototype_analysis.ipynb` — update the O3 walkthrough and build its plotted field from the convergence mask and raw pointwise phase readings | | |
 | `scripts/README.md` — describe the tuple contract enforced by `check_containers.py` in the script index | | |
-| `scripts/checks/check_changes.py` — ignore added blank reviewer pairs on a replay with a full source ID and still detect edits to filled cells | | |
+| `scripts/checks/check_changes.py` — filter out empty reviewer pairs before comparing the index or commit history and retain duplicate comments | | |
 | `scripts/checks/check_containers.py` — compare each `NamedTuple` declaration with the field order in its docstring, regardless of the class name | | |
 | `scripts/diagnostics/find_nan.py` — read the typed latent extent from `training.monitors` and skip absent diagnostics when printing a failing batch | | |
 | `scripts/evaluation_replay.py` — compare monitored and control runs, reopen the winning step and recompute phase MSE and both coverages before scoring a smaller region | | |
@@ -624,7 +626,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `src/deep_isochron/utils/numerics.py` — sum squared differences over the coordinate axis, compute angles in radians and preserve the phase derivative when a turn rounds to one | | |
 | `tests/test_analysis_ode.py` — compare periods and Floquet exponents at distinct rates and evaluate winding with explicit signed rates | | |
 | `tests/test_baseline.py` — measure Hopf phase spread over both signs on held-out states with the final model and check the reconstruction gradient with a biased decoder | | |
-| `tests/test_check_changes.py` — distinguish blank additions on replay from changes to reviewer text, removed rows and an invalid bundle trailer | | |
+| `tests/test_check_changes.py` — check blank rows in the index and history, clearing one of two identical comments and changing feedback under agent and human authors | | |
 | `tests/test_check_containers.py` — accept a documented tuple without a `Params` suffix and reject missing contracts and reversed fields | | |
 | `tests/test_comparison.py` — check isolated transect hits, opposite small-time residual signs, winding with equal spectra and phase derivatives at the wrap in both models | | |
 | `tests/test_experiment.py` — resume on a different grid and save interval, then reproduce the earlier score using that event’s archived inputs | | |

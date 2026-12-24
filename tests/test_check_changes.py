@@ -40,50 +40,64 @@ def _commit(text: str, author: tuple[str, str], message: str) -> str:
 def test_review_commits_are_those_agents_did_not_write(
     agent, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A commit that adds rows is a review only when neither its author nor a
-    ``Co-Authored-By`` trailer names an agent. A human review counts."""
+    """Ignore agent-authored and co-authored feedback, but count a human edit."""
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "--quiet"], check=True)
-    one = "| `a.py` — new. | | |"
-    two = "| `b.py` — new. | | |"
-    three = "| `c.py` — new. | | |"
-    base = _commit(_document(), JOON, "Base")
-    _commit(_document(one), agent, "Rows by agent as author")
+    blank = "| `a.py` — new. | | |"
+    fixed = "| `a.py` — new. | | Fixed. |"
+    base = _commit(_document(blank), JOON, "Base")
+    _commit(_document(fixed), agent, "Agent records a fix")
     _commit(
-        _document(one, two),
+        _document(blank),
         JOON,
-        f"Rows by agent under a trailer\n\nCo-Authored-By: {agent[0]} <{agent[1]}>",
+        f"Agent clears the note\n\nCo-Authored-By: {agent[0]} <{agent[1]}>",
     )
-    rows_by_joon = _commit(_document(one, two, three), JOON, "Rows by Joon")
-    reviewed = "| `a.py` — new. | Fine. | |"
-    review = _commit(_document(reviewed, two, three), JOON, "Review")
-    _commit(_document(reviewed, two, three) + "\nA note.\n", JOON, "Text elsewhere")
-
-    assert check_changes.review_commits(base, DOCUMENT) == [rows_by_joon, review]
+    reviewed = _document("| `a.py` — new. | Fine. | |")
+    review = _commit(reviewed, JOON, "Review")
+    _commit(reviewed + "\nA note.\n", JOON, "Text elsewhere")
+    assert check_changes.review_commits(base, DOCUMENT) == [review]
 
 
-def test_bundle_replay_only_adds_blank_reviewer_cells(
+def test_only_feedback_changes_count_as_reviews(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A replay keeps its human publisher but only new blank pairs are exempt."""
+    """Blank rows, descriptions and row order leave existing feedback intact."""
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "--quiet"], check=True)
     one = "| `a.py` — new. | Fine. | |"
     two = "| `b.py` — new. | | |"
-    three = "| `c.py` — new. | | |"
-    base = _commit(_document(one), JOON, "Base")
-    replay = f"Replay implementation\n\nBundle-commit: {base}"
-    _commit(_document(one, two), JOON, replay)
-    revised = "| `a.py` — new. | Fine. | Done. |"
-    edit = _commit(_document(revised, two, three), JOON, replay)
-    cleared = _commit(_document(one, two, three), JOON, replay)
-    removal = _commit(_document(one, two), JOON, replay)
-    malformed = _commit(
-        _document(one, two, three), JOON, "Rows\n\nBundle-commit: unknown"
-    )
+    three = "| `c.py` — new. | | Done. |"
+    base = _commit(_document(one, three), JOON, "Base")
+    _commit(_document(one, two, three), JOON, "Add a blank row")
+    renamed = one.replace("new.", "revised.")
+    _commit(_document(three, two, renamed), JOON, "Reorder and describe")
+    _commit(_document(three, renamed), JOON, "Remove the blank row")
+    revised = renamed.replace("Fine.", "Please check.")
+    edit = _commit(_document(three, revised, two), JOON, "Edit and add a blank row")
+    modified = "| `b.py` — new. | | Done. |"
+    duplicate = _commit(_document(three, revised, modified), JOON, "Same fix twice")
+    clear = _commit(_document(three, revised, two), JOON, "Clear one fix")
+    removal = _commit(_document(revised, two), JOON, "Delete a filled row")
     assert check_changes.review_commits(base, DOCUMENT) == [
         edit,
-        cleared,
+        duplicate,
+        clear,
         removal,
-        malformed,
     ]
+
+
+def test_staged_review_ignores_empty_pairs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The index and committed history use the same rule for blank rows."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", JOON[1])
+    monkeypatch.setenv("GIT_AUTHOR_NAME", JOON[0])
+    subprocess.run(["git", "init", "--quiet"], check=True)
+    _commit(_document(), JOON, "Base")
+    for feedback in ("", "Please check."):
+        DOCUMENT.write_text(
+            _document(f"| `a.py` — new. | {feedback} | |"), encoding="utf-8"
+        )
+        subprocess.run(["git", "add", str(DOCUMENT)], check=True)
+        assert check_changes.staged_review(DOCUMENT) == bool(feedback)
