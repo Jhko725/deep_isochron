@@ -39,7 +39,17 @@ def build_logger(
     ``(logger, wandb_run_or_None)``; the logger is one-step delayed, so the host never
     waits on the current step."""
     loggers: list[Logger] = [
-        PrintLogger(every=cfg.log_every, keys=("loss", "val/mse", "period", "epoch"))
+        PrintLogger(
+            every=cfg.log_every,
+            keys=(
+                "loss",
+                "val/mse",
+                "model/period",
+                "phase/mse",
+                "phase/prediction_coverage",
+                "epoch",
+            ),
+        )
     ]
     run = wandb_run
     mode = cfg.wandb.mode

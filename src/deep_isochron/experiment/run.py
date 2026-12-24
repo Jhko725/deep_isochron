@@ -41,13 +41,14 @@ from ..training import (
     TrainerState,
     Validation,
 )
+from ..training.loggers import EvaluationLogger
 from ..utils.provenance import git_state
 from .data import build_source, Loaders, validation_t_split
 from .logging import build_logger
 from .model import build_model
 from .references import save_reference
 from .training import build_trainer, resolved
-from .validation import build_validation, EvaluationLog, prepare_reference
+from .validation import build_validation, prepare_reference
 
 
 def configure_jax(cfg: DictConfig) -> jax.Device:
@@ -385,7 +386,7 @@ class Experiment:
                 # the loader covers whole epochs (>= num_steps batches); run num_steps
                 num_steps=cfg.num_steps - self.start_step,
                 logger=MultiLogger(
-                    logger, EvaluationLog(self.run.dir, self.run.metadata)
+                    logger, EvaluationLogger(self.run.dir, self.run.metadata)
                 ),
                 required_losses=("val/mse", "val/final_mse"),
                 checkpointer=checkpointer,

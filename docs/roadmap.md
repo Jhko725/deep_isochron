@@ -313,3 +313,4 @@ the rows, and the branch that takes it.
 | 2026-12-24 | `evaluation` | Separate intrinsic invariants and require signed rotation data. |
 | 2026-12-24 | `evaluation` | Build and verify independent version 3 phase archives. |
 | 2026-12-24 | `evaluation` | Coordinate observation losses and independent numerical monitors. |
+| 2026-12-24 | `evaluation` | Forward explicit validation events and migrate diagnostic keys. |

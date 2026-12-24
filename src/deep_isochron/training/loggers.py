@@ -1,6 +1,6 @@
 """Loggers for the trainer (roadmap C1, ADR-0009).
 
-A ``Logger`` receives ``log(metrics, step)`` with scalar metrics, JAX arrays or
+A ``Logger`` receives ``log(metrics, step, kind="training")`` with JAX arrays or
 floats, and is closed at the end of training. Converting an on-device scalar to a
 Python float blocks the host until that step's computation is done, so the loop never
 does it directly: ``DelayedLogger`` holds one step of metrics and forwards the
@@ -16,12 +16,15 @@ and ``WandbLogger`` wraps a ``wandb`` run that the caller created and owns.
 from __future__ import annotations
 
 import abc
+import json
 from collections.abc import Mapping
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 import jax
 
 
+EventKind = Literal["training", "validation"]
 Metrics = Mapping[str, Any]
 """Scalar metrics by name: JAX arrays or floats."""
 
@@ -32,7 +35,7 @@ class Logger(abc.ABC):
     `close` stays public for callers managing the lifetime themselves."""
 
     @abc.abstractmethod
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Record `metrics` for `step`."""
 
     def close(self) -> None:
@@ -54,7 +57,7 @@ def to_floats(metrics: Metrics) -> dict[str, float]:
 class NullLogger(Logger):
     """A logger that discards everything, for tests."""
 
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Discard."""
         pass
 
@@ -66,7 +69,7 @@ class ListLogger(Logger):
     def __init__(self) -> None:
         self.records: list[tuple[int, dict[str, float]]] = []
 
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Append ``(step, metrics)`` as floats."""
         self.records.append((step, to_floats(metrics)))
 
@@ -83,7 +86,7 @@ class PrintLogger(Logger):
     def __init__(self, every: int = 1, keys: tuple[str, ...] | None = None) -> None:
         self.every, self.keys = every, keys
 
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Print the selected metrics when `step` is a multiple of `every`."""
         if step % self.every:
             return
@@ -106,7 +109,7 @@ class WandbLogger(Logger):
     def __init__(self, run: Any, every: int = 1) -> None:
         self.run, self.every = run, every
 
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Forward to the run when `step` is a multiple of `every`."""
         if step % self.every == 0:
             self.run.log(to_floats(metrics), step=step)
@@ -119,13 +122,13 @@ class DelayedLogger(Logger):
 
     def __init__(self, inner: Logger) -> None:
         self.inner = inner
-        self._pending: tuple[Metrics, int] | None = None
+        self._pending: tuple[Metrics, int, EventKind] | None = None
 
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Forward the pending call and hold this one."""
         if self._pending is not None:
             self.inner.log(*self._pending)
-        self._pending = (metrics, step)
+        self._pending = (metrics, step, kind)
 
     def close(self) -> None:
         """Flush the pending call, then close `inner`."""
@@ -142,10 +145,10 @@ class MultiLogger(Logger):
     def __init__(self, *loggers: Logger) -> None:
         self.loggers = loggers
 
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Forward to every logger."""
         for logger in self.loggers:
-            logger.log(metrics, step)
+            logger.log(metrics, step, kind)
 
     def close(self) -> None:
         """Close every logger."""
@@ -167,9 +170,9 @@ class EpochLogger(Logger):
             raise ValueError("batches_per_epoch must be positive.")
         self.inner, self.batches_per_epoch = inner, batches_per_epoch
 
-    def log(self, metrics: Metrics, step: int) -> None:
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
         """Forward with the epoch added."""
-        self.inner.log({**metrics, "epoch": step / self.batches_per_epoch}, step)
+        self.inner.log({**metrics, "epoch": step / self.batches_per_epoch}, step, kind)
 
     def close(self) -> None:
         """Close `inner`."""
@@ -183,3 +186,25 @@ def block(metrics: Metrics) -> Metrics:
         if isinstance(v, jax.Array):
             v.block_until_ready()
     return metrics
+
+
+class EvaluationLogger(Logger):
+    """Record the resolved comparison settings and scores at each validation."""
+
+    def __init__(self, directory: Path, metadata: dict) -> None:
+        self.path = directory / "evaluation.jsonl"
+        self.settings = metadata["config"]["validation"]
+        self.reference = metadata.get("reference")
+
+    def log(self, metrics: Metrics, step: int, kind: EventKind = "training") -> None:
+        """Keep replay evidence independent of logger thinning."""
+        if kind == "validation":
+            event = dict(
+                kind=kind,
+                step=step,
+                validation=self.settings,
+                reference=self.reference,
+                metrics=to_floats(metrics),
+            )
+            with self.path.open("a") as stream:
+                stream.write(json.dumps(event) + "\n")

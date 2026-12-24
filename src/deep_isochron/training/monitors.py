@@ -158,9 +158,9 @@ def bijection_grid_metrics(
     bijection: AbstractBijection, grid: Float[Array, "m dim"], per_layer: bool = False
 ) -> dict[str, Float[Array, ""]]:
     """The maximum round-trip error ``H⁻¹(H(x)) − x`` and the minimum and maximum
-    Jacobian singular value of `bijection` on `grid`, as ``roundtrip/max``,
-    ``jac/sv_min`` and ``jac/sv_max``; per layer too for a ``SequentialINN``, as
-    ``jac/sv_min/<i>``, with the Jacobian of layer ``i`` at that layer's input."""
+    Jacobian singular value of `bijection` on `grid`, as ``bijection/roundtrip_max``,
+    ``bijection/sv_min`` and ``bijection/sv_max``. Optional layer metrics
+    use each layer’s own inputs, for example ``bijection/layer_0/sv_min``."""
 
     def layer_metrics(f, x):
         svs = jnp.linalg.svd(jax.vmap(f.jacobian)(x), compute_uv=False)
@@ -168,18 +168,22 @@ def bijection_grid_metrics(
 
     out: dict[str, Float[Array, ""]] = {}
     y = jax.vmap(bijection)(grid)
-    out["roundtrip/max"] = jnp.max(jnp.abs(jax.vmap(bijection.inverse)(y) - grid))
-    out["jac/sv_min"], out["jac/sv_max"] = layer_metrics(bijection, grid)
+    out["bijection/roundtrip_max"] = jnp.max(
+        jnp.abs(jax.vmap(bijection.inverse)(y) - grid)
+    )
+    out["bijection/sv_min"], out["bijection/sv_max"] = layer_metrics(bijection, grid)
     if per_layer and isinstance(bijection, SequentialINN):
         x = grid
         for i, layer in enumerate(bijection.transforms):
-            out[f"jac/sv_min/{i}"], out[f"jac/sv_max/{i}"] = layer_metrics(layer, x)
+            out[f"bijection/layer_{i}/sv_min"], out[f"bijection/layer_{i}/sv_max"] = (
+                layer_metrics(layer, x)
+            )
             x = jax.vmap(layer)(x)
     return out
 
 
 def learned_physics(model: AbstractPhaseAmplitudeModel) -> dict[str, Array]:
-    """``period`` and ``kappa`` of `model`: the normal form's closed forms for the
+    """Period and Floquet exponent of `model`: the normal form's closed forms for the
     conjugacy model, with its parameters as ``nf/<name>``; ``2π/|ω|`` and ``κ`` of
     ``PhaseAmplitudeLatentDynamics`` for the autoencoder; empty otherwise."""
     out: dict[str, Array] = {}
@@ -191,9 +195,9 @@ def learned_physics(model: AbstractPhaseAmplitudeModel) -> dict[str, Array]:
     ):
         return out
     if hasattr(model, "period") and callable(model.period):
-        out["period"] = cast(Array, model.period())
+        out["model/period"] = cast(Array, model.period())
     if hasattr(model, "floquet_exponent") and callable(model.floquet_exponent):
-        out["kappa"] = cast(Array, model.floquet_exponent())
+        out["model/floquet_exponent"] = cast(Array, model.floquet_exponent())
     return out
 
 
@@ -250,7 +254,8 @@ class PhaseMonitor(eqx.Module):
         overlap = error.mass(weights)
         metrics = {
             "phase/mse": error.mean(weights),
-            "phase/coverage": overlap / jnp.where(usable > 0, usable, jnp.nan),
+            "phase/prediction_coverage": overlap
+            / jnp.where(usable > 0, usable, jnp.nan),
             "phase/reference_coverage": usable / jnp.where(total > 0, total, jnp.nan),
             "phase/overlap_count": error.mass(),
             "phase/overlap_mass": overlap,

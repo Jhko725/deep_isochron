@@ -210,3 +210,21 @@ and skips exactly the batches already consumed. It can extend the run, change
 logging or snapshot frequency and revise monitors. Changing the training
 recipe, held-out observations or selection criteria requires a new experiment.
 See [ADR-0021](../decisions/0021-scientific-evaluation.md) for the decision.
+
+## Validation events
+
+Read each new `evaluation.jsonl` row as one explicit validation event.
+Training records default to `kind="training"`. The archive receives validation
+events before dashboard thinning, including the final step. Older rows may
+lack a kind. Keep their original keys when replaying them.
+
+| Earlier key | Current key |
+|---|---|
+| `period` | `model/period` |
+| `kappa` | `model/floquet_exponent` |
+| `nf/<parameter>` | unchanged |
+| `roundtrip/max` | `bijection/roundtrip_max` |
+| `jac/sv_min`, `jac/sv_max` | `bijection/sv_min`, `bijection/sv_max` |
+| `jac/sv_min/<i>`, `jac/sv_max/<i>` | `bijection/layer_<i>/sv_min`, `bijection/layer_<i>/sv_max` |
+| `phase/coverage` | `phase/prediction_coverage` |
+| `phase/circ_std`, `amplitude/scale` | offline checks only |

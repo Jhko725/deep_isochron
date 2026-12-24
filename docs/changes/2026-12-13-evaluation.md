@@ -305,6 +305,8 @@ Paths are relative to `tests/`.
 
 - 8. Coordinate observation losses and independent numerical monitors (after `93ca5a1`). Seven tests including B12 passed. After correcting a host grid fixture, three targeted checks passed including the earlier failure. Protocols are runtime checkable. Next migrate events.
 
+- 9. Forward explicit validation events and migrate diagnostic keys (after `d3acd9f`). At the second review 13 targeted tests, ty and diff checks passed. Checked final flush, duplicate keys, empty buckets and resumed event history. Next check compiled failures and retention.
+
 ## Open issues
 
 The manuscript's spatial measure, preferred losses and reliable inner radius
@@ -466,3 +468,7 @@ replication remain future work. Joon reviews the implementation and merges.
 | `scripts/diagnostics/find_nan.py` — Coordinate observation losses and independent numerical monitors | | |
 | `src/deep_isochron/training/monitors.py` — Coordinate observation losses and independent numerical monitors | | |
 | `tests/test_baseline.py` — Coordinate observation losses and independent numerical monitors | | |
+| `docs/guides/evaluation.md` — Forward explicit validation events and migrate diagnostic keys | | |
+| `src/deep_isochron/experiment/logging.py` — Forward explicit validation events and migrate diagnostic keys | | |
+| `src/deep_isochron/training/loggers.py` — Forward explicit validation events and migrate diagnostic keys | | |
+| `src/deep_isochron/training/trainer.py` — Forward explicit validation events and migrate diagnostic keys | | |

@@ -380,15 +380,15 @@ def test_evaluation_on_exact_models_is_exact():
 
     out = merged(evaluator(identity))
     assert out["val/mse"] < TOL["flow"] and out["val/final_mse"] < TOL["flow"]
-    assert out["roundtrip/max"] < TOL["vector_roundtrip"]
-    assert out["jac/sv_min"] == pytest.approx(1.0) == out["jac/sv_max"]
+    assert out["bijection/roundtrip_max"] < TOL["vector_roundtrip"]
+    assert out["bijection/sv_min"] == pytest.approx(1.0) == out["bijection/sv_max"]
     check_chart(identity)
 
     out = merged(evaluator(exact_autoencoder(NF)))
     assert out["val/mse"] < TOL["vector_roundtrip"]
-    assert out["period"] == pytest.approx(float(NF.period()))
+    assert out["model/period"] == pytest.approx(float(NF.period()))
     check_chart(exact_autoencoder(NF))
-    assert "roundtrip/max" not in out  # conjugacy-only metrics
+    assert "bijection/roundtrip_max" not in out  # conjugacy-only metrics
 
     # a wrong model is not exact
     wrong = ConjugateLatentDynamics(
@@ -788,5 +788,35 @@ def test_failed_alignment_preserves_coverage() -> None:
     )
     out = monitor(model)
     assert out["phase/tie"] and out["phase/indeterminate"]
-    assert out["phase/reference_coverage"] == 0.75 and out["phase/coverage"] == 1.0
+    assert (
+        out["phase/reference_coverage"] == 0.75
+        and out["phase/prediction_coverage"] == 1.0
+    )
     assert jnp.isnan(out["phase/mse"]) and out["phase/overlap_count"] == 2
+
+
+def test_validation_event_flush(tmp_path) -> None:
+    """Only explicit events reach the archive, including the final delayed one."""
+    import json
+
+    from deep_isochron.training.loggers import (
+        EpochLogger,
+        EvaluationLogger,
+        MultiLogger,
+    )
+
+    metadata = {"config": {"validation": {"monitors": {}}}, "reference": "abc"}
+    target = EvaluationLogger(tmp_path, metadata)
+    with DelayedLogger(EpochLogger(MultiLogger(target), 2)) as log:
+        log.log({"val/mse": 1.0}, 1)
+        log.log({"score": 2.0}, 3, kind="validation")
+        log.log({"score": 3.0}, 4, kind="validation")
+    rows = [
+        json.loads(line)
+        for line in (tmp_path / "evaluation.jsonl").read_text().splitlines()
+    ]
+    assert [(row["step"], row["metrics"]["score"]) for row in rows] == [
+        (3, 2.0),
+        (4, 3.0),
+    ]
+    assert rows[-1]["reference"] == "abc" and rows[-1]["metrics"]["epoch"] == 2.0

@@ -1,6 +1,5 @@
 """Bind a fixed scientific monitor to a validation schedule."""
 
-import json
 import warnings
 from pathlib import Path
 
@@ -10,7 +9,6 @@ import numpy as np
 from omegaconf import DictConfig, OmegaConf
 
 from ..data.device import single_threaded
-from ..training import Logger
 from ..training.monitors import (
     bounding_box_grid,
     ConditioningMonitor,
@@ -123,24 +121,3 @@ def _bounds(windows):
     if lo is None:
         raise ValueError("Empty validation data")
     return jnp.stack((jnp.asarray(lo), jnp.asarray(hi)))
-
-
-class EvaluationLog(Logger):
-    """Record the resolved comparison settings and scores at each validation."""
-
-    def __init__(self, directory: Path, metadata: dict) -> None:
-        self.path = directory / "evaluation.jsonl"
-        self.settings = metadata["config"]["validation"]
-        self.reference = metadata.get("reference")
-
-    def log(self, metrics, step: int) -> None:
-        """Keep replay evidence independent of logger thinning."""
-        if "val/mse" in metrics:
-            event = dict(
-                step=step,
-                validation=self.settings,
-                reference=self.reference,
-                metrics={k: float(v) for k, v in metrics.items()},
-            )
-            with self.path.open("a") as stream:
-                stream.write(json.dumps(event) + "\n")

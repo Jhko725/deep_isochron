@@ -192,7 +192,7 @@ def _evaluate_and_save(
     if not losses or losses.keys() & monitors.keys():
         raise ValueError("Expected nonempty observation losses and unique keys")
     val_metrics = {k: float(v) for k, v in losses.items()}
-    log.log({**val_metrics, **monitors}, step)
+    log.log({**val_metrics, **monitors}, step, kind="validation")
     bad = sorted(k for k, v in val_metrics.items() if not math.isfinite(v))
     if bad:
         raise FloatingPointError(
